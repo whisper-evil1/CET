@@ -533,6 +533,14 @@ async function deepProbeFfmpeg() {
       step: "which",
       ...(await execCapture("sh", ["-c", "command -v ffmpeg || echo none; ffmpeg -version 2>&1 | head -2"])),
     });
+    // 能解码 ≠ 能编码：精简构建常常去掉 libx264，烧字幕导出会直接失败
+    steps.push({
+      step: "encoders",
+      ...(await execCapture("sh", [
+        "-c",
+        "ffmpeg -hide_banner -encoders 2>/dev/null | grep -E '^ [VAS]\\.*' | grep -E ' (libx264|libopenh264|mpeg4|aac|libmp3lame|mp2) ' | head -8",
+      ])),
+    });
   } catch (e) {
     steps.push({ step: "error", error: String((e && e.message) || e) });
   } finally {

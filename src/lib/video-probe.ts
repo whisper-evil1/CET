@@ -66,6 +66,64 @@ function isAllowedExt(name: string): boolean {
   return ALLOWED_EXT.has(extname(name).toLowerCase());
 }
 
+/**
+ * 编码器探测：容器里的 ffmpeg 不一定编得了 H.264。
+ *
+ * 实测线上系统的 /usr/local/bin/ffmpeg 解码正常、但没有 libx264
+ * （精简构建为避开 GPL），烧字幕导出会直接报 Unknown encoder 'libx264'。
+ * 这里把可用编码器探一次并按优先级挑，缺 libx264 时退到 openh264 / mpeg4，
+ * 保证「能导出」这件事不依赖某个特定构建。
+ */
+export type EncoderPick = { video: string; audio: string };
+
+let encoderCache: EncoderPick | null = null;
+
+const VIDEO_PREFERENCE = ["libx264", "libopenh264", "mpeg4"];
+const AUDIO_PREFERENCE = ["aac", "libmp3lame", "mp2"];
+
+export async function pickEncoders(): Promise<EncoderPick> {
+  if (encoderCache) return encoderCache;
+  const bin = ffmpegBin();
+  let text = "";
+  try {
+    const done = await execFileAsync(bin, ["-hide_banner", "-encoders"], {
+      timeout: 20_000,
+      maxBuffer: 8 * 1024 * 1024,
+    });
+    text = done.stdout ?? "";
+  } catch (error) {
+    // 有些构建把 -encoders 打到 stderr，或返回非 0；能拿到文本就够用
+    text = (error as { stdout?: string }).stdout ?? "";
+  }
+  const has = (name: string) => new RegExp(`(^|\\s)${name}(\\s|$)`, "m").test(text);
+
+  encoderCache = {
+    video: VIDEO_PREFERENCE.find(has) ?? "",
+    audio: AUDIO_PREFERENCE.find(has) ?? "",
+  };
+  return encoderCache;
+}
+
+/** 视频编码参数；crf 只对 x264 系有意义，其余按码率/质量档给 */
+export function videoEncodeArgs(pick: EncoderPick, crf = "22"): string[] {
+  if (pick.video === "libx264") {
+    return ["-c:v", "libx264", "-preset", "veryfast", "-crf", crf, "-pix_fmt", "yuv420p"];
+  }
+  if (pick.video === "libopenh264") {
+    return ["-c:v", "libopenh264", "-b:v", "2000k", "-pix_fmt", "yuv420p"];
+  }
+  if (pick.video === "mpeg4") {
+    return ["-c:v", "mpeg4", "-q:v", "4", "-pix_fmt", "yuv420p"];
+  }
+  // 一个都没有：交给 ffmpeg 自己挑默认编码器，总比直接失败强
+  return ["-pix_fmt", "yuv420p"];
+}
+
+export function audioEncodeArgs(pick: EncoderPick): string[] {
+  if (!pick.audio) return [];
+  return ["-c:a", pick.audio, "-b:a", "128k"];
+}
+
 /** 从 ffmpeg -i 的 stderr 里解析时长与分辨率（ffmpeg 把元数据输出到 stderr） */
 function parseMeta(stderr: string): { durationSec: number; width: number; height: number } {
   const durMatch = stderr.match(/Duration:\s*(\d+):(\d+):(\d+(?:\.\d+)?)/);
