@@ -279,13 +279,27 @@ async function provision(env) {
     });
   }
 
-  if (!has("prisma", "dev.db")) {
-    phase = "installing";
-    log("数据库文件缺失，按 schema 建库");
+  /**
+   * schema 对齐：每次都跑，不再只在"库文件不存在"时跑。
+   *
+   * 容器里的 dev.db 是历史遗留（.gitignore 排除了 prisma/*.db，不会随源码上传），
+   * 它的表结构可能是几轮之前的版本。新增 Creation 表之后，旧库缺表，
+   * 保存作品就会 P2021 报错，而 withApi 只回一句「服务器开小差了」，
+   * 完全看不出是「表不存在」。
+   *
+   * db push 是幂等的：结构一致时几百毫秒返回，不会动数据。
+   * 真遇到破坏性变更而失败，也只记日志不阻塞启动——服务先能跑。
+   */
+  phase = "installing";
+  try {
     await run(NPM, ["exec", "--", "prisma", "db", "push", "--skip-generate"], "prisma db push", {
       env,
       timeoutMs: 300000,
+      capture: true,
     });
+    log("数据库结构已对齐");
+  } catch (e) {
+    log("数据库结构同步失败（不阻塞启动）:", e.message);
   }
 
   return installed;
@@ -309,6 +323,35 @@ async function startNext(env) {
     }
   });
   await waitForApp();
+}
+
+/**
+ * ffmpeg 是否就位。
+ *
+ * 视频探测、字幕烧录、封装导出全依赖 ffmpeg-static 的二进制。它在安装时
+ * 由 postinstall 从 GitHub Releases 下载（约 80MB），沙箱网络差时会静默失败，
+ * 包目录还在、可执行文件却没有——表现就是「上传视频报错」「导出视频失败」，
+ * 而且错误文案和文件本身无关，很难联想到是二进制缺失。
+ */
+function ffmpegReady() {
+  const name = process.platform === "win32" ? "ffmpeg.exe" : "ffmpeg";
+  return fs.existsSync(path.join("node_modules", "ffmpeg-static", name));
+}
+
+/** 尽力补装 ffmpeg 二进制；失败只记日志，不影响站点运行 */
+async function ensureFfmpeg(env) {
+  if (ffmpegReady()) return;
+  log("未找到 ffmpeg 二进制，后台尝试补装（约 80MB，可能较慢）");
+  try {
+    await run(process.execPath, [path.join("node_modules", "ffmpeg-static", "install.js")], "ffmpeg 下载", {
+      env,
+      timeoutMs: 600000,
+      capture: true,
+    });
+    log(ffmpegReady() ? "ffmpeg 已就位" : "ffmpeg 下载完成但文件仍缺失");
+  } catch (e) {
+    log("ffmpeg 补装失败（视频功能不可用）:", e.message);
+  }
 }
 
 /** 构建一次，成功后把指纹写进产物目录，下次启动据此判断是否复用 */
@@ -415,6 +458,8 @@ async function bootstrap() {
 
     phase = "ready";
     log(`服务就绪，外部端口 ${PORT} → 内部端口 ${APP_PORT}，总耗时 ${((Date.now() - startedAt) / 1000).toFixed(1)}s`);
+    // 先对外服务，再补 ffmpeg：它只影响视频功能，不该挡住全站
+    void ensureFfmpeg(env);
   } catch (e) {
     errMsg = e && e.message ? e.message : String(e);
     log("启动失败:", errMsg);
@@ -632,6 +677,8 @@ const server = http.createServer((req, res) => {
         distReady: fs.existsSync(BUILD_ID_FILE),
         // 压缩包在不在，决定容器被回收后能不能秒起；不在就只能现场编译
         bundle: fs.existsSync(BUNDLE),
+        // 视频探测与字幕烧录都靠它；false 时视频相关功能必然失败
+        ffmpeg: ffmpegReady(),
         stamp: readStamp(),
         detail: errLog ? errLog.slice(-1500) : null,
       })

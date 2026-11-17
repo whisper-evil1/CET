@@ -64,6 +64,8 @@ export function VideoStudio({ workId }: { workId?: string }) {
     durationSec: number; width: number; height: number; format: string; frames: string[];
   } | null>(null);
   const [probing, setProbing] = useState(false);
+  /** 上传专属错误：就近显示在上传按钮下方，别让用户去表单底部找 */
+  const [uploadError, setUploadError] = useState("");
   const [exporting, setExporting] = useState(false);
   const [muxing, setMuxing] = useState(false);
   const [previewOpen, setPreviewOpen] = useState(false);
@@ -116,6 +118,7 @@ export function VideoStudio({ workId }: { workId?: string }) {
     if (!file) return;
     setProbing(true);
     setError("");
+    setUploadError("");
     setVideoMeta(null);
     setVideoFile(file);
     setVideoName(file.name);
@@ -128,7 +131,7 @@ export function VideoStudio({ workId }: { workId?: string }) {
       setVideoMeta(meta);
       setVideoUrl(trackUrl(URL.createObjectURL(file)));
     } catch (err) {
-      setError(err instanceof Error ? err.message : "视频读取失败");
+      setUploadError(err instanceof Error ? err.message : "视频读取失败");
       setVideoFile(null);
       setVideoName("");
     } finally {
@@ -355,6 +358,21 @@ export function VideoStudio({ workId }: { workId?: string }) {
           <span aria-hidden>▶</span>
           {probing ? "正在读取视频…" : "上传视频（抽帧预览 · MP4/MOV/WebM ≤100MB）"}
         </button>
+        {/* 上传的结果必须就近说清楚：成功给正向确认，失败给原因，
+            否则用户只看到一句飘在底部的报错，以为"没反应" */}
+        {videoMeta && !uploadError && (
+          <p className="mt-1.5 flex items-center gap-1 text-[11px] text-[#2f6b4f]">
+            <span aria-hidden>✓</span> 已上传：{videoName}（{videoMeta.durationSec}s · {videoMeta.width}×{videoMeta.height}）
+          </p>
+        )}
+        {uploadError && (
+          <div className="mt-1.5 rounded-[9px] border border-accent/30 bg-accent/[0.04] px-2.5 py-2">
+            <p className="text-[11px] leading-[1.7] text-accent">上传失败：{uploadError}</p>
+            <p className="mt-1 text-[10.5px] leading-[1.6] text-ink-mute">
+              请换 MP4 / MOV / WebM 再试，单文件不超过 100MB。
+            </p>
+          </div>
+        )}
         {videoMeta && (
           <div className="mt-2 rounded-[10px] border border-line bg-paper/50 p-2.5">
             <p className="truncate text-[11px] text-ink-soft" title={videoName}>
