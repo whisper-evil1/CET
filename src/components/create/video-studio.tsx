@@ -32,14 +32,47 @@ const SAMPLE = `很多人以为火锅就是辣，其实成都人吃火锅讲究�
 涮的顺序也有讲究：毛肚七上八下，鸭肠十秒就好，牛肉最后放，汤才不浑。
 来成都，别只拍照，坐下来吃一顿，你才知道什么叫热气腾腾的生活。`;
 
+/**
+ * 用浏览器自己读时长与分辨率。
+ *
+ * 服务端抽帧依赖 ffmpeg，容器里一旦跑不起来，上传就会整个失败——
+ * 但「文件选好了、能不能预览」这件事浏览器本来就能做，不该被服务端拖累。
+ * 所以本地先读一份元数据，服务端结果只用来补缩略图。
+ */
+function readLocalMeta(file: File): Promise<{ durationSec: number; width: number; height: number } | null> {
+  return new Promise((resolve) => {
+    if (typeof document === "undefined") return resolve(null);
+    const url = URL.createObjectURL(file);
+    const video = document.createElement("video");
+    let settled = false;
+    const finish = (value: { durationSec: number; width: number; height: number } | null) => {
+      if (settled) return;
+      settled = true;
+      URL.revokeObjectURL(url);
+      video.removeAttribute("src");
+      resolve(value);
+    };
+    video.preload = "metadata";
+    video.onloadedmetadata = () =>
+      finish({
+        durationSec: Math.round((Number.isFinite(video.duration) ? video.duration : 0) * 10) / 10,
+        width: video.videoWidth,
+        height: video.videoHeight,
+      });
+    video.onerror = () => finish(null);
+    // 有些编码浏览器也解不动，别让上传卡在这里
+    window.setTimeout(() => finish(null), 8000);
+    video.src = url;
+  });
+}
+
 type SavedWork = {
   id: string;
   kind: string;
   title: string;
   sourceText: string;
   output: VideoOutput | null;
-  meta: VideoOptions | null;
-  createdAt: string;
+  meta: VideoOptions | null;  createdAt: string;
 };
 
 export function VideoStudio({ workId }: { workId?: string }) {
@@ -66,6 +99,8 @@ export function VideoStudio({ workId }: { workId?: string }) {
   const [probing, setProbing] = useState(false);
   /** 上传专属错误：就近显示在上传按钮下方，别让用户去表单底部找 */
   const [uploadError, setUploadError] = useState("");
+  /** 上传成功但服务端增强项失败（抽帧），只提示不阻断 */
+  const [uploadWarn, setUploadWarn] = useState("");
   const [exporting, setExporting] = useState(false);
   const [muxing, setMuxing] = useState(false);
   const [previewOpen, setPreviewOpen] = useState(false);
@@ -113,15 +148,27 @@ export function VideoStudio({ workId }: { workId?: string }) {
     return () => window.removeEventListener("keydown", onKey);
   }, [videoPreviewKind]);
 
-  /** 上传视频 → 服务端抽帧预览；改编仍以下方口播稿为准 */
+  /** 上传视频：浏览器先本地预览 + 读元数据，服务端抽帧只作增强 */
   const probe = async (file: File | undefined) => {
     if (!file) return;
     setProbing(true);
     setError("");
     setUploadError("");
+    setUploadWarn("");
     setVideoMeta(null);
     setVideoFile(file);
     setVideoName(file.name);
+    setVideoUrl(trackUrl(URL.createObjectURL(file)));
+
+    // 1) 本地读取：不依赖服务端，文件选对了就一定能看到画面
+    const local = await readLocalMeta(file);
+    const ext = (file.name.split(".").pop() || "").toLowerCase();
+    if (local) {
+      setVideoMeta({ ...local, format: ext, frames: [] });
+    }
+
+    // 2) 服务端抽帧：拿得到缩略图更好，拿不到也不该让上传失败
+    let serverOk = false;
     try {
       const form = new FormData();
       form.append("video", file);
@@ -129,14 +176,20 @@ export function VideoStudio({ workId }: { workId?: string }) {
         durationSec: number; width: number; height: number; format: string; frames: string[];
       }>("/api/create/video-probe", { method: "POST", body: form });
       setVideoMeta(meta);
-      setVideoUrl(trackUrl(URL.createObjectURL(file)));
+      serverOk = true;
     } catch (err) {
-      setUploadError(err instanceof Error ? err.message : "视频读取失败");
-      setVideoFile(null);
-      setVideoName("");
+      setUploadWarn(err instanceof Error ? err.message : "服务端读取失败");
     } finally {
       setProbing(false);
       if (videoFileRef.current) videoFileRef.current.value = "";
+    }
+
+    if (!local && !serverOk) {
+      setUploadError("这个文件浏览器也读不出画面，可能不是视频或编码不受支持");
+      setVideoMeta(null);
+      setVideoFile(null);
+      setVideoName("");
+      setVideoUrl("");
     }
   };
 
@@ -361,8 +414,16 @@ export function VideoStudio({ workId }: { workId?: string }) {
         {/* 上传的结果必须就近说清楚：成功给正向确认，失败给原因，
             否则用户只看到一句飘在底部的报错，以为"没反应" */}
         {videoMeta && !uploadError && (
-          <p className="mt-1.5 flex items-center gap-1 text-[11px] text-[#2f6b4f]">
-            <span aria-hidden>✓</span> 已上传：{videoName}（{videoMeta.durationSec}s · {videoMeta.width}×{videoMeta.height}）
+          <p className="mt-1.5 flex flex-wrap items-center gap-1 text-[11px] text-[#2f6b4f]">
+            <span aria-hidden>✓</span> 已上传：{videoName}
+            {videoMeta.durationSec
+              ? `（${videoMeta.durationSec}s${videoMeta.width ? ` · ${videoMeta.width}×${videoMeta.height}` : ""}）`
+              : ""}
+          </p>
+        )}
+        {uploadWarn && !uploadError && (
+          <p className="mt-1 text-[10.5px] leading-[1.6] text-ink-mute">
+            缩略图未生成：{uploadWarn}。不影响生成与保存。
           </p>
         )}
         {uploadError && (
@@ -378,12 +439,14 @@ export function VideoStudio({ workId }: { workId?: string }) {
             <p className="truncate text-[11px] text-ink-soft" title={videoName}>
               {videoName} · {videoMeta.durationSec}s · {videoMeta.width}×{videoMeta.height}
             </p>
-            <div className="mt-2 grid grid-cols-4 gap-1.5">
-              {videoMeta.frames.map((frame, i) => (
-                // eslint-disable-next-line @next/next/no-img-element
-                <img key={i} src={frame} alt={`视频关键帧 ${i + 1}`} className="w-full rounded border border-line object-cover" />
-              ))}
-            </div>
+            {videoMeta.frames.length > 0 && (
+              <div className="mt-2 grid grid-cols-4 gap-1.5">
+                {videoMeta.frames.map((frame, i) => (
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img key={i} src={frame} alt={`视频关键帧 ${i + 1}`} className="w-full rounded border border-line object-cover" />
+                ))}
+              </div>
+            )}
             {videoUrl && (
               <>
                 <video

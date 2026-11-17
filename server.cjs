@@ -129,9 +129,13 @@ function run(cmd, args, label, opts = {}) {
       if (timer) clearTimeout(timer);
       reject(e);
     });
-    p.on("exit", (code) => {
+    p.on("exit", (code, signal) => {
       if (timer) clearTimeout(timer);
-      code === 0 ? resolve() : reject(new Error(`${label} 退出码 ${code}`));
+      // code 为 null 说明是被信号干掉的（架构不符 / 动态库缺失常表现为 SIGSEGV），
+      // 只报"退出码 null"没法排查，把信号一起带上
+      code === 0
+        ? resolve()
+        : reject(new Error(`${label} 退出码 ${code}${signal ? `（信号 ${signal}）` : ""}`));
     });
   });
 }
@@ -728,6 +732,18 @@ const server = http.createServer((req, res) => {
         // 视频探测与字幕烧录都靠它；文件在 ≠ 能跑，这里报的是自检结果
         ffmpeg: ffmpegInfo.ok === true,
         ffmpegMsg: ffmpegInfo.msg,
+        // ffmpeg-static 发的是 glibc 版；容器若是 Alpine(musl) 就跑不起来，
+        // 这里直接报运行时 libc，省得靠猜
+        libc: (() => {
+          try {
+            const report = process.report && process.report.getReport();
+            return report && report.header && report.header.glibcVersionRuntime
+              ? `glibc ${report.header.glibcVersionRuntime}`
+              : "musl/unknown";
+          } catch {
+            return "unknown";
+          }
+        })(),
         stamp: readStamp(),
         detail: errLog ? errLog.slice(-1500) : null,
       })
