@@ -111,7 +111,17 @@ export async function probeVideo(
       }
     }
     const meta = parseMeta(stderr);
-    if (meta.durationSec <= 0) throw new Error("读不到视频时长，请换个文件试试");
+    if (meta.durationSec <= 0) {
+      // 把 ffmpeg 的原话带上：线上容器里拿不到日志，只能靠这条线索判断
+      // 是文件本身没时长信息，还是这个二进制有问题
+      const tail = stderr
+        .split("\n")
+        .filter((line) => /Duration|Input|Stream|Error|Invalid|moov/i.test(line))
+        .slice(0, 3)
+        .join(" | ")
+        .slice(0, 200);
+      throw new Error(`读不到视频时长${tail ? `（ffmpeg：${tail}）` : ""}`);
+    }
     if (meta.durationSec > VIDEO_MAX_SECONDS) {
       throw new Error(`视频超过 ${VIDEO_MAX_SECONDS / 60} 分钟，请剪短后再上传`);
     }
