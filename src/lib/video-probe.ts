@@ -171,8 +171,13 @@ export async function probeVideo(
     let meta = parseMeta(stderr);
     if (meta.durationSec <= 0) {
       if (!/Duration:|Input #/.test(stderr)) {
-        // ffmpeg 连容器都没认出来，说明确实不是它能解的视频
-        throw new Error(`不是有效的视频文件${killReason ? `：${killReason.slice(0, 90)}` : ""}`);
+        // ffmpeg 连容器都没认出来。输出字节数必须报出来：0B 说明二进制根本没跑
+        // 起来（或 stderr 没被捕获），非 0 才是文件本身解不动——两种情况的
+        // 处置完全不同，不能在用户面前糊成一句话。
+        const raw = stderr.replace(/\s+/g, " ").trim().slice(0, 160);
+        throw new Error(
+          `不是有效的视频文件（ffmpeg 输出 ${stderr.length}B：${raw || killReason || "空"}）`,
+        );
       }
       meta = await measureByDecode(bin, inputPath, stderr);
     }

@@ -75,3 +75,11 @@ prisma/*.db-journal
 # 生产启动器写下的依赖完成标记（运行时产物）
 .deps-ok
 prod-artifacts/
+
+# 本地联调残留（会话 cookie、测试账号、临时视频）
+.ck.txt
+.tuser.txt
+nodur.webm
+fake.mp4
+.tmp-vp/
+.chk/

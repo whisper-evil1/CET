@@ -363,9 +363,99 @@ async function probeFfmpeg() {
   }
 }
 
-/** 尽力补装/修复 ffmpeg；失败只记日志，不影响站点运行 */
-async function ensureFfmpeg(env) {
+/**
+ * 深度自检：`-version` 只证明二进制能启动，证明不了它能解文件。
+ *
+ * 线上实际踩到的坑是 `-version` 通过、`-i 视频` 立刻失败，错误再到上层被
+ * 归因成「不是有效的视频文件」，把用户引向反复换文件。容器里看不到日志，
+ * 所以这里跑一条完全自包含的链路（lavfi 造一段视频 → 再读回），
+ * 把每一步的退出码、信号和原始 stderr 挂在 /__boot 上，不登服务器就能判因。
+ */
+let ffmpegDeep = null;
+
+function execCapture(cmd, args, timeoutMs = 30000) {
+  return new Promise((resolve) => {
+    let stdout = "";
+    let stderr = "";
+    let settled = false;
+    const finish = (payload) => {
+      if (settled) return;
+      settled = true;
+      resolve(payload);
+    };
+    let p;
+    try {
+      // cwd 与 Next 进程一致，避免相对路径解析出两个不同的二进制
+      p = spawn(cmd, args, { stdio: ["ignore", "pipe", "pipe"], cwd: process.cwd() });
+    } catch (e) {
+      return finish({ code: null, signal: null, stdout: "", stderr: "", spawnError: String((e && e.message) || e) });
+    }
+    const timer = setTimeout(() => {
+      try { p.kill("SIGKILL"); } catch {}
+    }, timeoutMs);
+    p.stdout.on("data", (d) => { if (stdout.length < 200000) stdout += d.toString(); });
+    p.stderr.on("data", (d) => { if (stderr.length < 200000) stderr += d.toString(); });
+    p.on("error", (e) => {
+      clearTimeout(timer);
+      finish({ code: null, signal: null, stdout, stderr, spawnError: String((e && e.message) || e) });
+    });
+    p.on("close", (code, signal) => {
+      clearTimeout(timer);
+      finish({
+        code: code,
+        signal: signal,
+        stderrLen: stderr.length,
+        stderr: stderr.replace(/\s+/g, " ").trim().slice(-700),
+      });
+    });
+  });
+}
+
+async function deepProbeFfmpeg() {
+  const os = require("node:os");
   const bin = ffmpegBinPath();
+  const tmpFile = path.join(os.tmpdir(), `cet-selftest-${Date.now()}.mp4`);
+  const steps = [];
+  try {
+    steps.push({
+      step: "gen",
+      ...(await execCapture(bin, [
+        "-hide_banner", "-loglevel", "error", "-y",
+        "-f", "lavfi", "-i", "testsrc=duration=1:size=64x64:rate=5",
+        "-pix_fmt", "yuv420p", tmpFile,
+      ])),
+      exists: fs.existsSync(tmpFile),
+    });
+    steps.push({ step: "read", ...(await execCapture(bin, ["-hide_banner", "-nostdin", "-i", tmpFile])) });
+    // 关键对照：视频探测走的是 node 的 execFile，它和 spawn 在 stderr 归属上
+    // 不完全一样（退出码 0 时 stderr 只出现在回调参数里）。用同一 API 复现一次。
+    const probe = await execCapture(process.execPath, ["-e", `
+      const { execFile } = require("node:child_process");
+      const bin = ${JSON.stringify(bin)};
+      const file = ${JSON.stringify(tmpFile)};
+      execFile(bin, ["-hide_banner", "-nostdin", "-i", file], (e, so, se) => {
+        const stderr = se || (e && e.stderr) || "";
+        console.log(JSON.stringify({
+          exitCode: e ? e.code : 0,
+          killed: Boolean(e && e.killed),
+          hasError: Boolean(e),
+          stderrLen: stderr.length,
+          hasDuration: /Duration:/.test(stderr),
+          head: stderr.replace(/\\s+/g, " ").trim().slice(0, 160),
+        }));
+      });
+    `], 40000);
+    steps.push({ step: "node-execFile", ...probe });
+  } catch (e) {
+    steps.push({ step: "error", error: String((e && e.message) || e) });
+  } finally {
+    try { fs.unlinkSync(tmpFile); } catch {}
+  }
+  return { bin: bin, tmpdir: os.tmpdir(), steps: steps };
+}
+
+/** 尽力补装/修复 ffmpeg；失败只记日志，不影响站点运行 */
+async function ensureFfmpeg(env) {  const bin = ffmpegBinPath();
 
   if (fs.existsSync(bin)) {
     if (await probeFfmpeg()) return;
@@ -511,7 +601,18 @@ async function bootstrap() {
     phase = "ready";
     log(`服务就绪，外部端口 ${PORT} → 内部端口 ${APP_PORT}，总耗时 ${((Date.now() - startedAt) / 1000).toFixed(1)}s`);
     // 先对外服务，再补 ffmpeg：它只影响视频功能，不该挡住全站
-    void ensureFfmpeg(env);
+    void ensureFfmpeg(env)
+      .catch((e) => log("ffmpeg 准备异常:", (e && e.message) || e))
+      .finally(() => {
+        deepProbeFfmpeg()
+          .then((r) => {
+            ffmpegDeep = r;
+            log("ffmpeg 深度自检完成");
+          })
+          .catch((e) => {
+            ffmpegDeep = { error: String((e && e.message) || e) };
+          });
+      });
   } catch (e) {
     errMsg = e && e.message ? e.message : String(e);
     log("启动失败:", errMsg);
@@ -732,6 +833,9 @@ const server = http.createServer((req, res) => {
         // 视频探测与字幕烧录都靠它；文件在 ≠ 能跑，这里报的是自检结果
         ffmpeg: ffmpegInfo.ok === true,
         ffmpegMsg: ffmpegInfo.msg,
+        // 自包含的深度自检：造一段视频再读回，逐步留下退出码与原始 stderr。
+        // 「能跑 -version」和「能读文件」是两件事，只看前者会误判。
+        ffmpegDeep: ffmpegDeep,
         // ffmpeg-static 发的是 glibc 版；容器若是 Alpine(musl) 就跑不起来，
         // 这里直接报运行时 libc，省得靠猜
         libc: (() => {
