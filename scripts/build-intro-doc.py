@@ -148,7 +148,7 @@ class Doc:
             ("源码仓库", "https://github.com/whisper-evil1/CET"),
             ("题源规模", "2021.6—2026.6 四六级真题 66 套"),
             ("技术栈", "Next.js 15.5 + React 19 + TypeScript + Prisma + SQLite + NextAuth v5"),
-            ("文档版本", "v2.1 · 2026 年 11 月 17 日"),
+            ("文档版本", "v3.0 · 2026 年 11 月 17 日"),
         ]
         t = self.d.add_table(rows=len(rows), cols=2)
         t.alignment = WD_TABLE_ALIGNMENT.LEFT
@@ -175,26 +175,58 @@ class Doc:
         self.d.add_paragraph()
         p = self.d.add_paragraph()
         p.alignment = WD_ALIGN_PARAGRAPH.LEFT
-        set_font(p.add_run("本文件用于作品提交，共七节，与提交要求的七项一一对应。"),
+        set_font(p.add_run("本文件用于作品提交，正文七节与提交要求的七项一一对应；后附技术信息表与说明，供核对使用。"),
                  cn=CN_BODY, size=10, color=MUTED, italic=True)
         self.pagebreak()
 
     def pagebreak(self):
         self.d.add_page_break()
 
-    def h1(self, text):
+    def toc(self):
+        """目录页：插 TOC 域，按一级标题生成，页码由 Word 更新域时填入。"""
         p = self.d.add_paragraph()
+        p.paragraph_format.space_before = Pt(4)
+        p.paragraph_format.space_after = Pt(18)
+        set_font(p.add_run("目　录"), cn=CN_HEAD, size=15, bold=True, color=DEEP)
+
+        para = self.d.add_paragraph()
+        para.paragraph_format.line_spacing = 2.0
+        run = para.add_run()
+        begin = OxmlElement("w:fldChar")
+        begin.set(qn("w:fldCharType"), "begin")
+        instr = OxmlElement("w:instrText")
+        instr.set("{http://www.w3.org/XML/1998/namespace}space", "preserve")
+        instr.text = ' TOC \\o "1-1" \\h \\z \\u '
+        sep = OxmlElement("w:fldChar")
+        sep.set(qn("w:fldCharType"), "separate")
+        placeholder = OxmlElement("w:t")
+        placeholder.text = "（打开文档后按 F9 更新域即可显示目录与页码）"
+        end = OxmlElement("w:fldChar")
+        end.set(qn("w:fldCharType"), "end")
+        for node in (begin, instr, sep, placeholder, end):
+            run._r.append(node)
+
+        # 让 Word 打开时自动更新域，省掉手动按 F9
+        update = OxmlElement("w:updateFields")
+        update.set(qn("w:val"), "true")
+        self.d.settings.element.append(update)
+
+    def h1(self, text):
+        # 挂 Heading 1 而不是纯手工格式：目录域与导航窗格都靠大纲级别抓标题
+        p = self.d.add_paragraph(style="Heading 1")
         p.paragraph_format.space_before = Pt(20)
         p.paragraph_format.space_after = Pt(9)
         p.paragraph_format.keep_with_next = True
+        p.paragraph_format.line_spacing = 1.4
         border(p, "bottom", size=6, color="E2DCCD")
         set_font(p.add_run(text), cn=CN_HEAD, size=16, bold=True, color=DEEP)
 
     def h2(self, text):
-        p = self.d.add_paragraph()
+        p = self.d.add_paragraph(style="Heading 2")
         p.paragraph_format.space_before = Pt(13)
         p.paragraph_format.space_after = Pt(5)
         p.paragraph_format.keep_with_next = True
+        p.paragraph_format.line_spacing = 1.4
         set_font(p.add_run(text), cn=CN_HEAD, size=12.5, bold=True, color=INK)
 
     def p(self, text, indent=True, space_after=4, color=INK, size=10.5, keep_next=False):
@@ -239,7 +271,7 @@ class Doc:
         set_font(para.add_run(f"{idx}. "), cn=CN_HEAD, size=size, bold=True, color=DEEP)
         self._rich(para, text, size=size)
 
-    def table(self, headers, rows, widths, font=9.5):
+    def table(self, headers, rows, widths, font=9.5, first_bold=None):
         t = self.d.add_table(rows=len(rows) + 1, cols=len(headers))
         t.alignment = WD_TABLE_ALIGNMENT.CENTER
         t.autofit = False
@@ -274,7 +306,8 @@ class Doc:
                 para = c.paragraphs[0]
                 para.paragraph_format.line_spacing = 1.2
                 para.paragraph_format.space_after = Pt(0)
-                bold = j == 0 and len(headers) > 2
+                # 首列默认加粗（当“名词 → 说明”的键），纯文字型表格可关掉
+                bold = (first_bold if first_bold is not None else (j == 0 and len(headers) > 2))
                 set_font(para.add_run(val), cn=CN_BODY, size=font, bold=bold, color=INK)
         self.d.add_paragraph().paragraph_format.space_after = Pt(2)
         return t
@@ -338,23 +371,34 @@ def build():
     doc = Doc()
     doc.header_footer()
     doc.cover()
+    doc.toc()
+    doc.pagebreak()
 
     # ============ 一 ============
     doc.h1("一、项目详情及使用方式")
 
-    doc.p("「左文右题」是给四六级备考做的一个网站，打开就能做题，不用装客户端，也不用先注册才能看内容。")
+    doc.p("「左文右题」是给四六级备考做的一个网站，浏览器打开就能用，不装客户端；没注册也能先读文章、先看题。")
 
-    doc.p("它要解决的问题很具体。四六级阅读的题目在文章后面，多数刷题产品把文章和题目排在同一栏：读完第二段往下滚去答题，"
-          "答完再滚回来找依据。一个 section 五道题，光来回滚动就要十几次，注意力全耗在这上面。"
-          "这个站把文章放左边、题目放右边，**两栏各自滚动，滚哪边另一边都不动**；切到下一题，左栏还停在你刚才读的那一行。"
-          "其余功能都从这一屏延伸出来：读到的生词点一下就有释义，答错的题自动进错题本，答完还能就着原文追问 AI。")
+    doc.h2("（一）先把一栏拆成两栏")
+    doc.p("起点是一件很小的事。备考的时候，读完文章第一段，往下滚看第一题，选完再滚回去找依据；找到一半忘了题目问的是什么，"
+          "又滚下去看一眼。一篇文章五道题，这个来回十几次。每滚一次都丢一次位置感：刚才读到哪一行、那道题的证据在哪一段，全得重新找。")
+    doc.p("四六级这个题型把这件事放大了。仔细阅读单篇 300 到 400 词，长篇阅读更长，一屏放不下是常态；五道题连着出，依据句分散在不同段落，"
+          "跳着看躲不掉。滚动本来是这个题型里最频繁的动作，而多数刷题应用把文章和题目排在同一列，于是最频繁的动作变成最费劲的那个。")
+    doc.p("所以先定了一条规则，再谈界面：**左边永远是原文，右边永远是题目，两栏各自滚动，滚哪边另一边都不动**。"
+          "栏宽怎么分、字号几档、段落高亮怎么做、手机窄屏怎么收，都从这条规则推出来。切到下一题时右栏换内容，"
+          "左栏还停在刚才读的那一行——两个容器各自记自己的位置，切题不碰左栏。")
+    doc.p("顺带解决了两处一直不满的地方。解析通常只给一个答案，错在哪、依据在哪都不写，可错题的价值恰恰在后半截，"
+          "所以这里的解析固定给三段：正确答案、原文依据（具体到第几段第几句，把原句摘出来）、错项逐个说干扰点。"
+          "查词要跳出阅读去翻词典，切回来节奏就断了，所以查词做在原地：点一下词，音标、释义、例句和这个词在本文里的那句原话一起出来，能直接听。")
+    doc.p("其余功能都是从这一屏往外长的：生词点一下进生词本，答错的题自动归到错题本，答完可以就着原文追问 AI；"
+          "再往外是长期用才用得到的部分——背单词、听力、闯关、创作中心。")
 
-    doc.p("题源是 2021 年 6 月到 2026 年 6 月的 66 套四六级真题，按写作、听力、阅读、翻译四块拆开；"
-          "阅读下面再分选词填空、长篇阅读匹配、仔细阅读一、仔细阅读二，和考场卷面的结构对得上。"
-          "全站九个一级入口：首页、闯关、创作、生词本、搜题、错题、收藏、排行、我的。"
-          "首页不堆功能，只说今天做哪三件事——复习到期单词、限时阅读 5 题、写一段或创作一次，三件做完进度条走满。")
+    doc.h2("（二）能做什么")
+    doc.p("题源是 2021 年 6 月到 2026 年 6 月的 66 套四六级真题，按写作、听力、阅读、翻译四块拆开；阅读再分选词填空、"
+          "长篇阅读匹配、仔细阅读一、仔细阅读二，和考场卷面结构对得上。全站九个一级入口：首页、闯关、创作、生词本、"
+          "搜题、错题、收藏、排行、我的。首页不堆功能，只说今天做哪三件事——复习到期单词、限时阅读 5 题、写一段或创作一次，"
+          "三件做完进度条走满。", space_after=6)
 
-    doc.h2("1.1 功能清单")
     doc.table(
         ["模块", "具体能做什么"],
         [
@@ -374,7 +418,7 @@ def build():
         widths=[3.0, 12.6],
     )
 
-    doc.h2("1.2 使用方式")
+    doc.h2("（三）怎么用")
     doc.p("**先看效果**：登录页有一个「演示账号」按钮，点一下直接进，数据是预置的（27 道作答、51 个生词、20 道错题），"
           "不必注册，适合评审时快速过一遍。想看空账号的完整流程，用邮箱注册一个新号即可。")
     doc.p("**自己用，五步**：", indent=False, space_after=3)
@@ -386,7 +430,7 @@ def build():
     doc.p("**长期用**：首页今日任务每天刷新，三件事对应背、读、写三条线；错题本按知识点汇总薄弱项；"
           "排行榜按周、按月结算，四级和六级分开排，不跟不同级别的人比。", space_after=6)
 
-    doc.h2("1.3 本地运行")
+    doc.h2("（四）本地跑起来")
     doc.code([
         "git clone https://github.com/whisper-evil1/CET.git && cd CET/cet-reader",
         "npm install",
@@ -431,14 +475,14 @@ def build():
           "私密笔记的查询条件在服务端硬编码成「当前登录用户」，公开与否由服务端判，不听前端的。", space_after=8)
 
     doc.p("**7. 每个功能都配了自动化验收**", indent=False, space_after=2, keep_next=True)
-    doc.p("43 个验收脚本、450 多条断言。能跑接口的跑接口，要看界面的用无头浏览器跑真页面。"
+    doc.p("68 个验收脚本、880 多条断言。能跑接口的跑接口，要看界面的用无头浏览器跑真页面。"
           "改完一处跑一遍，比肉眼点一遍可靠——尤其是只在窄屏才犯的排版问题，肉眼根本测不出来。", space_after=2)
 
     # ============ 三 ============
     doc.h1("三、AI 测试技术落地使用情况概述")
     doc.p("AI 在这个项目里做两件事：进产品，也进研发。前者是给学生用的能力，后者是让代码改得动、改完敢发。")
 
-    doc.h2("3.1 产品里的 AI 落在哪")
+    doc.h2("（一）产品里的 AI 落在哪")
     doc.table(
         ["场景", "怎么做的", "没有 AI 时"],
         [
@@ -453,7 +497,7 @@ def build():
         font=9,
     )
 
-    doc.h2("3.2 三条不能让步的约束")
+    doc.h2("（二）三条不能让步的约束")
     doc.p("调用模型这件事看起来只是发个请求，实际上一半工作量在「失败怎么办」。写下来的是三条硬约束，"
           "每一条都对应一次踩过的坑。")
     doc.bullet("**免密钥**：走云服务的应用配额，终端用户不用自备 API Key。模型列表按可用性排序，flash 系优先；"
@@ -465,7 +509,7 @@ def build():
                "流式迭代自带超时竞速，不赌 SDK 有没有把 AbortSignal 接到 socket 上。"
                "只回一句「系统繁忙」的降级，等于没降级。")
 
-    doc.h2("3.3 AI 参与研发与验收")
+    doc.h2("（三）AI 参与研发与验收")
     doc.p("验收脚本一律判断「结果对不对」，不看「接口通没通」。接口返回 200 但内容是空的，这种情况太常见了。")
     doc.p("配音成片这条最典型：用 silencedetect 数人声段数（6 句字幕应当切出 7 段静音间隔），"
           "用 volumedetect 看平均音量（实测 −21.6 dB，说明音轨真的换成了人声，而不是一条静音轨混过了 200），"
@@ -475,8 +519,11 @@ def build():
                "行内 scrollWidth 是否大于 clientWidth，三条都过才算没竖排。")
     doc.bullet("**验收跑三档**：本地开发、本地生产构建、线上。三档都过才算完成——线上跑的是构建产物，"
                "和开发环境不是一回事，只在本地点一遍就发，等于没验。")
+    doc.p("这里也有过一次误判。页面巡检最初拿「This page could not be found」当判据，结果把好页面判成了 404："
+          "Next.js 会把 not-found 模板内联进 RSC 的飞行数据，正常页面的源码里也带着这行字。"
+          "改成看页面标题与响应体特征之后才准。判据本身也会犯错，这是写脚本时才明白的事。")
 
-    doc.h2("3.4 边界与已知限制")
+    doc.h2("（四）边界与已知限制")
     doc.bullet("答疑与批改的质量取决于模型；超长文章会截断上下文，只保留与当前题相关的段落。")
     doc.bullet("配音是「英文字幕驱动」：替换的是音轨，画面里的中文界面不会自动本地化；单次最多 30 句字幕。")
     doc.bullet("拍照搜题要求图片清晰、题面完整；模糊或缺题的图会要求重拍，而不是给一个像样的错答案。")
@@ -484,6 +531,9 @@ def build():
 
     # ============ 四 ============
     doc.h1("四、项目中涉及的关键技术")
+    doc.h2("（一）选型")
+    doc.p("选型只有一条原则：让工具替人记住「改一处别漏另一处」。下面每一行都是照这条挑的，不是为了把技术栈写长。",
+          space_after=5)
     doc.table(
         ["层", "选型", "为什么是它"],
         [
@@ -501,7 +551,59 @@ def build():
         widths=[2.4, 6.0, 7.2],
         font=9,
     )
-    doc.p("实现上有几处值得记下来：", indent=False, space_after=3)
+    doc.h2("（二）体量")
+    doc.p("18 张数据表、63 个接口路由、34 个页面（含首页、各关游戏页、创作工作室与动态练习页）；内置 66 套真题；"
+          "离线词库 14930 条约 2.3 MB，三级词书合计 3800 词（四级高频 1500、六级高频 1500、必备核心 800）；"
+          "自动化脚本 149 个。")
+
+    doc.h2("（三）环境给的三条硬限制")
+    doc.p("这套东西跑在反向代理后面，有三条限制是环境定的，绕不开，只能顺着它设计。", space_after=4)
+    doc.bullet("**分享码**：平台要求每个请求带 ?sharecode 或 __wb_rsc 这个 cookie，缺了直接返回 403 HTML「链接不完整」，"
+               "请求根本到不了应用层。而那个 cookie 是 SameSite=None，隐私模式、App 内置浏览器、清缓存都会丢。"
+               "做法是首次带码访问时把 sharecode 存进 sessionStorage，同源请求自动补参；真撞上 403 HTML 就引导回分享链接，"
+               "而不是丢一个看不懂的错误页。")
+    doc.bullet("**老内核**：Tailwind v4 的样式全部包在 @layer 里，Chrome 99 以下和部分安卓内置浏览器会把整层规则丢掉，"
+               "页面退化成蓝色下划线的裸链接。head 最前面放一个 ES5 探针检测 CSSLayerBlockRule，缺了就挂 data-css-fallback 走降级样式；"
+               "同时补上 Array.prototype.at、Object.hasOwn 这类 polyfill——Next 自己的运行时就在用，缺了连点击都没有反应。")
+    doc.bullet("**容器里的 NextAuth**：signOut 会向 0.0.0.0:3000 发起内部请求，容器里经常 ECONNREFUSED 抛错；"
+               "改走 server action 又被反代挡成 404。最后自建 POST /api/logout，把四个 session / callback cookie 置空立即过期，"
+               "不依赖它的内部机制。")
+
+    doc.h2("（四）跑起来之后才发现的坑")
+    doc.p("下面这几条都不是设计阶段能想到的：有的只在特定浏览器出现，有的只在线上出现。列在这里，是因为它们比功能本身更花时间。",
+          space_after=5)
+    doc.table(
+        ["现象", "根因", "怎么解决"],
+        [
+            ["加生词、交答案、发笔记偶尔弹「服务开小差了」",
+             "内部跳转把 sharecode 丢了，请求被反代拦成 403 并返回 HTML 错误页，前端按 JSON 解析就崩",
+             "提取并持久化 sharecode，请求自动携带；识别到 403 HTML 就引导回分享链接"],
+            ["点「退出登录」白屏",
+             "signOut 向容器内 0.0.0.0:3000 发请求常被拒，换 server action 又被反代 404",
+             "自建 POST /api/logout，四个 cookie 一次清干净"],
+            ["百度、迅雷内置浏览器点发音没声音",
+             "这类内核没有可用语音引擎，speak() 既不抛错也不出声，旧实现静默返回",
+             "顺序反过来：先播音频文件（两源依次试），再退 speechSynthesis，都不行就明说播不了"],
+            ["老内核打开是蓝色下划线的裸页",
+             "不支持 @layer，Tailwind v4 的样式整层失效",
+             "特性探测 + 降级样式表；降级表刻意不用通配选择器，避免把自定义栅格一起改坏"],
+            ["手机顶栏文字互相压",
+             "窄屏一行放不下，又不允许换行",
+             "允许换行，再用 order 把主入口留在第一行、次要项落到第二行"],
+            ["同一邮箱重新注册被拒",
+             "云端镜像表把 email 设成唯一键，本地库重建后 id 变了照样撞唯一约束",
+             "唯一键换成 local_user_id，email 降为普通索引；判错误码前先剥掉 SDK 加的 DATABASE_ 前缀"],
+            ["代码改完，线上还是旧版本",
+             "发布时不重新构建，产物与源码对不上，人工确认永远会漏",
+             "产物目录绑源码指纹，启动时比对，不一致就重建再起"],
+        ],
+        widths=[4.3, 5.7, 5.6],
+        font=9,
+        first_bold=False,
+    )
+
+    doc.h2("（五）实现细节")
+    doc.p("几处值得记下来的写法：", indent=False, space_after=3)
     doc.bullet("**双栏滚动**：两个容器各自 overflow 独立，切题只替换右栏子树。移动端用 Tab 切换，但两个容器都保留在 DOM 中，"
                "滚动位置天然保留，不写一行恢复逻辑。")
     doc.bullet("**查词链路**：四级依次命中，每级命中都回写缓存；词形还原用递归后缀剥离加 CVC 双写辅音还原，"
@@ -539,9 +641,97 @@ def build():
     doc.p("用到的只有通用开源依赖和公开词表，均在 package.json 里列明：Next.js、React、Prisma、NextAuth、"
           "Tailwind CSS、zustand、SWR、zod、msedge-tts、ffmpeg-static、puppeteer-core 等；"
           "离线词典基于开源 ECDICT 词表整理，词书按四六级词频筛选生成。这些是基础库与语料，不属于「在他人项目上优化」。")
-    doc.p("如果要说演进，有两处属于本项目内部的版本推进：听力模块和闯关模块都是在阅读模块跑通之后加的，"
+    doc.p("如果要说演进，有三处属于本项目内部的版本推进：听力模块和闯关模块都是在阅读模块跑通之后加的，"
           "复用同一套题目数据和生词本，没有另起一套数据结构；创作中心是学习流程做完整之后往外延的一步，"
-          "把「学」接到「用」上。两边都是自己的迭代，不涉及外部项目。")
+          "把「学」接到「用」上；拍照搜题是把答疑从「敲字提问」换成「拍张照片」。三处都是自己的迭代，不涉及外部项目。")
+
+    # ============ 附录 A ============
+    doc.pagebreak()
+    doc.h1("附录 A　技术信息")
+    doc.h2("A.1 运行环境")
+    doc.table(
+        ["项", "值"],
+        [
+            ["运行方式", "Web 应用，服务端渲染，浏览器直接访问，免安装"],
+            ["访问地址", "https://cet-reading-82947.app.workbuddy.host/?sharecode=XRRLK7HGZP"],
+            ["演示账号", "demo@cet.local（登录页有「演示账号」按钮，可一键进入）"],
+            ["作品包", "百度网盘永久链接，见封面信息表"],
+            ["源码仓库", "https://github.com/whisper-evil1/CET"],
+            ["支持平台", "Windows、macOS、Android、iOS 主流浏览器；含百度、迅雷等 App 内置浏览器"],
+            ["数据存储", "服务端 SQLite 单文件；离线词库随应用分发，断网可查"],
+        ],
+        widths=[3.4, 12.6],
+    )
+    doc.h2("A.2 依赖与版本")
+    doc.table(
+        ["依赖", "版本"],
+        [
+            ["Next.js", "15.5.28"],
+            ["React / React DOM", "19.1.0"],
+            ["TypeScript", "5.x（strict）"],
+            ["Tailwind CSS", "4.x"],
+            ["Prisma / @prisma/client", "6.16.2"],
+            ["NextAuth", "5.0.0-beta.32"],
+            ["bcryptjs", "3.0.3"],
+            ["zod", "4.6.7"],
+            ["SWR", "2.5.1"],
+            ["zustand", "5.0.16"],
+            ["react-markdown / remark-gfm", "10.1.0 / 4.0.1"],
+            ["msedge-tts", "2.1.1"],
+            ["ffmpeg-static", "5.3.0"],
+            ["puppeteer-core", "25.16.0"],
+        ],
+        widths=[6.2, 9.8],
+    )
+    doc.h2("A.3 体量数据")
+    doc.table(
+        ["项", "数量"],
+        [
+            ["数据表", "18 张"],
+            ["接口路由", "63 个"],
+            ["页面", "34 个（含动态练习页、各关游戏页、创作工作室）"],
+            ["一级入口", "9 个"],
+            ["内置试卷", "66 套（2021.6—2026.6 四六级真题）"],
+            ["词书", "3 级共 3800 词（1500 / 1500 / 800）"],
+            ["离线词库", "14930 条，约 2.3 MB"],
+            ["闯关关卡", "14 个"],
+            ["验收脚本", "68 个，断言 880 余条"],
+        ],
+        widths=[3.4, 12.6],
+    )
+    doc.h2("A.4 云服务")
+    doc.table(
+        ["模块", "用途", "说明"],
+        [
+            ["Database", "账号凭据镜像 app_accounts", "行级策略：可写、不可读、不可改、不可删；查询策略写死 USING (false)"],
+            ["Auth", "云侧身份能力", "云端不允许免验证密码注册，登录判定以本地 bcrypt 摘要为准"],
+            ["LLM", "AI 答疑、批改、查词兜底", "免密钥调用，流式输出，模型列表按可用性排序，flash 系优先"],
+            ["Storage", "静态资源", "按需使用"],
+        ],
+        widths=[2.6, 5.4, 8.0],
+        font=9,
+    )
+    doc.h2("A.5 验收脚本")
+    doc.table(
+        ["脚本", "命令", "覆盖"],
+        [
+            ["接口回归", "npm run e2e:api", "注册、登录、读卷、答题、解析、查词、生词本、复习、收藏、笔记、打卡、排行、统计、AI 答疑、退出，含越权 401 与错误密码"],
+            ["页面巡检", "npm run e2e:pages", "逐页拉取，判标题、响应体大小与内容类型，排除错误标记"],
+            ["词书与生词本", "npm run e2e:vocab / e2e:vocab:ui", "词表、刷词、复习队列，以及释义列的排版判据"],
+            ["云服务", "npm run verify:cloud", "凭据镜像四条边界与模型连通性"],
+            ["类型与规范", "npm run typecheck / lint", "strict 类型检查与 ESLint"],
+        ],
+        widths=[3.0, 5.2, 7.8],
+        font=9,
+    )
+
+    # ============ 附录 B ============
+    doc.h1("附录 B　说明")
+    doc.p("文中表数量、接口数、页面数、词库条数、词书词汇量、断言数，都是交付时从仓库源码与线上环境实测出来的，不是估算。"
+          "八张截图均在线上环境用演示账号实拍，未做后期修改。")
+    doc.p("文档本身也是生成出来的：正文由 scripts/build-intro-doc.py 用 python-docx 排出来，配图由 "
+          "scripts/shots-for-docx.mjs 自动抓取。改内容就改脚本再重出，不手工调格式——"
+          "手工排过的文档，下一轮改内容时格式一定会漂。")
 
     doc.p("本文件为作品提交说明材料，文中数据均来自演示环境，不含真实用户个人信息；"
           "涉及第三方服务与开源组件的地方已注明来源。", indent=True, color=MUTED, size=9.5)
