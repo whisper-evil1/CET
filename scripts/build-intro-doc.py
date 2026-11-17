@@ -141,13 +141,14 @@ class Doc:
 
         rows = [
             ("项目类型", "Web 应用，浏览器直接访问，无需安装"),
-            ("线上地址", "https://cet-reading-82947.app.workbuddy.host/?sharecode=XRRLK7HGZP"),
-            ("访问分享码", "XRRLK7HGZP（不带分享码打不开）"),
+            ("线上地址", "https://cet-reading-82947.app.workbuddy.host/?sharecode=XRRLK7HGZP"
+                         "（末尾 sharecode 即访问分享码，缺了打不开）"),
+            ("作品包下载", "https://pan.baidu.com/s/1GfAe7YCJOHL_KKadEOpCTA　提取码 5uw2（永久有效）"),
             ("演示账号", "demo@cet.local / demo1234（登录页亦可一键「演示账号」）"),
             ("源码仓库", "https://github.com/whisper-evil1/CET"),
             ("题源规模", "2021.6—2026.6 四六级真题 66 套"),
             ("技术栈", "Next.js 15.5 + React 19 + TypeScript + Prisma + SQLite + NextAuth v5"),
-            ("文档版本", "v2.0 · 2026 年 11 月 17 日"),
+            ("文档版本", "v2.1 · 2026 年 11 月 17 日"),
         ]
         t = self.d.add_table(rows=len(rows), cols=2)
         t.alignment = WD_TABLE_ALIGNMENT.LEFT
@@ -527,7 +528,8 @@ def build():
     doc.h1("六、项目之前是否发表过或获奖")
     doc.p("截至 2026 年 11 月，本项目**未公开发表、未参加任何评比、未获奖**。"
           "没有在期刊、会议、竞赛或应用商店上架，也没有以任何形式对外发布过。")
-    doc.p("目前对外可见的只有两处，都是为本次提交准备的：线上演示地址（带分享码访问）和 GitHub 代码仓库。"
+    doc.p("目前对外可见的只有三处，都是为本次提交准备的：线上演示地址（带分享码访问）、百度网盘作品包（源码、"
+          "文档、种子数据打包，见封面对应链接）和 GitHub 代码仓库。"
           "线上部署的是本仓库当前代码构建出的产物，评审可以直接打开试用，不必本地跑。")
 
     # ============ 七 ============
