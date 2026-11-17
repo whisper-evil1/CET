@@ -406,6 +406,8 @@ function execCapture(cmd, args, timeoutMs = 30000) {
         signal: signal,
         stderrLen: stderr.length,
         stderr: stderr.replace(/\s+/g, " ").trim().slice(-700),
+        stdoutLen: stdout.length,
+        stdout: stdout.replace(/\s+/g, " ").trim().slice(0, 300),
       });
     });
   });
@@ -417,6 +419,32 @@ async function deepProbeFfmpeg() {
   const tmpFile = path.join(os.tmpdir(), `cet-selftest-${Date.now()}.mp4`);
   const steps = [];
   try {
+    // 先认清这个文件到底是什么：能执行但什么都不做，最常见的原因是
+    // 下载到的其实不是二进制（半截文件 / 压缩包 / HTML 错误页），
+    // 靠「有没有文件」「退不退出 0」都判断不出来，只能看大小和魔数。
+    try {
+      const st = fs.statSync(bin);
+      steps.push({
+        step: "stat",
+        size: st.size,
+        mode: (st.mode & 0o777).toString(8),
+        isFile: st.isFile(),
+      });
+      const fd = fs.openSync(bin, "r");
+      const head = Buffer.alloc(16);
+      fs.readSync(fd, head, 0, 16, 0);
+      fs.closeSync(fd);
+      steps.push({
+        step: "magic",
+        hex: head.toString("hex"),
+        text: head.toString("latin1").replace(/[^\x20-\x7e]/g, "."),
+      });
+    } catch (e) {
+      steps.push({ step: "stat", error: String((e && e.message) || e) });
+    }
+
+    steps.push({ step: "version", ...(await execCapture(bin, ["-hide_banner", "-version"])) });
+
     steps.push({
       step: "gen",
       ...(await execCapture(bin, [
@@ -446,6 +474,17 @@ async function deepProbeFfmpeg() {
       });
     `], 40000);
     steps.push({ step: "node-execFile", ...probe });
+
+    // 容器若自带 ffmpeg，就没必要被这个坏掉的二进制拖住
+    steps.push({
+      step: "system",
+      usrBin: fs.existsSync("/usr/bin/ffmpeg"),
+      usrLocal: fs.existsSync("/usr/local/bin/ffmpeg"),
+    });
+    steps.push({
+      step: "which",
+      ...(await execCapture("sh", ["-c", "command -v ffmpeg || echo none; ffmpeg -version 2>&1 | head -2"])),
+    });
   } catch (e) {
     steps.push({ step: "error", error: String((e && e.message) || e) });
   } finally {
