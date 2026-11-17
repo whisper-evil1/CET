@@ -66,6 +66,60 @@ function parseMeta(stderr: string): { durationSec: number; width: number; height
 }
 
 /**
+ * 元数据里没有时长时的兜底：真解码一遍，从进度行的 time= 累加出总长。
+ *
+ * 有些封装（部分 webm/mkv、被剪辑工具导出的 mp4）头里写的是 `Duration: N/A`，
+ * 正则匹配得上却解析不出数字。这类文件本身没坏，能解码就能算时长，
+ * 不该被判成「不是有效的视频」把用户挡回去。
+ */
+async function measureByDecode(
+  bin: string,
+  inputPath: string,
+  fallbackStderr: string,
+): Promise<{ durationSec: number; width: number; height: number }> {
+  let stderr = "";
+  try {
+    const done = await execFileAsync(
+      bin,
+      ["-hide_banner", "-nostdin", "-i", inputPath, "-f", "null", "-"],
+      { timeout: 90_000, maxBuffer: 8 * 1024 * 1024 },
+    );
+    stderr = done.stderr ?? "";
+  } catch (error) {
+    const err = error as { stderr?: string; code?: string | number; killed?: boolean };
+    stderr = err.stderr ?? "";
+    if (err.killed) throw new Error("视频读取超时，请换个小一点的文件试试");
+    if (err.code === "EACCES" || err.code === "EPERM" || err.code === "ENOENT") {
+      throw new Error(`服务端 ffmpeg 无法执行（${err.code}），正在自动修复，请稍后重试`);
+    }
+    // 解码中途失败也要把已经解出来的部分算数：能解多少算多长
+  }
+
+  let durationSec = 0;
+  const re = /time=\s*(\d+):(\d+):(\d+(?:\.\d+)?)/g;
+  let m: RegExpExecArray | null;
+  while ((m = re.exec(stderr)) !== null) {
+    durationSec = Number(m[1]) * 3600 + Number(m[2]) * 60 + Number(m[3]);
+  }
+
+  if (durationSec <= 0) {
+    const raw = stderr.replace(/\s+/g, " ").trim().slice(-240);
+    const head = fallbackStderr.replace(/\s+/g, " ").trim().slice(0, 120);
+    throw new Error(
+      `读不到视频时长（解码输出 ${stderr.length}B：${raw || "空"}；探测输出：${head || "空"}）`,
+    );
+  }
+
+  const { width, height } = parseMeta(stderr);
+  const fromHead = parseMeta(fallbackStderr);
+  return {
+    durationSec,
+    width: width || fromHead.width,
+    height: height || fromHead.height,
+  };
+}
+
+/**
  * 探测视频并抽取关键帧。
  * @param name 原始文件名（仅用于校验扩展名）
  * @param buffer 视频字节
@@ -86,9 +140,17 @@ export async function probeVideo(
     await writeFile(inputPath, buffer);
 
     // 1. 读元数据（失败即视为非有效视频）
+    // ffmpeg 只给 -i 不给输出文件时，通常以退出码 1 结束，元数据全在 stderr；
+    // 但部分静态构建会返回 0。两条路径都必须取 stderr——以前只从 catch 里取，
+    // 退出码为 0 时 stderr 会一直是空串，于是把「读到了」误判成「读不到」。
     let stderr = "";
+    let killReason = "";
     try {
-      await execFileAsync(bin, ["-hide_banner", "-i", inputPath], { timeout: 15_000 });
+      const done = await execFileAsync(bin, ["-hide_banner", "-nostdin", "-i", inputPath], {
+        timeout: 15_000,
+        maxBuffer: 8 * 1024 * 1024,
+      });
+      stderr = done.stderr ?? "";
     } catch (error) {
       const err = error as {
         stderr?: string;
@@ -98,24 +160,21 @@ export async function probeVideo(
       };
       stderr = err.stderr ?? "";
       if (err.killed) throw new Error("视频读取超时，请换个小一点的文件试试");
-      if (!/Duration:/.test(stderr)) {
-        // 区分两种情况：文件真的不是视频，还是服务端 ffmpeg 根本没跑起来。
-        // 后者以前一律报「不是有效的视频文件」，把用户引向反复换文件，
-        // 而实际上换一百个也没用。
-        if (err.code === "EACCES" || err.code === "EPERM" || err.code === "ENOENT") {
-          throw new Error(`服务端 ffmpeg 无法执行（${err.code}），正在自动修复，请稍后重试`);
-        }
-        const tail =
-          stderr.trim().split("\n").filter(Boolean).pop() ?? (err.message || "").slice(0, 90);
-        throw new Error(`不是有效的视频文件${tail ? `：${tail.slice(0, 90)}` : ""}`);
+      if (err.code === "EACCES" || err.code === "EPERM" || err.code === "ENOENT") {
+        // 服务端跑不起来和用户文件无关，别让人反复换文件试
+        throw new Error(`服务端 ffmpeg 无法执行（${err.code}），正在自动修复，请稍后重试`);
       }
+      killReason = stderr.trim().split("\n").filter(Boolean).pop() ?? (err.message || "").slice(0, 90);
     }
-    const meta = parseMeta(stderr);
+
+    // 2. 时长：先看头信息；头里没有（Duration: N/A 之类）就真解码数一遍
+    let meta = parseMeta(stderr);
     if (meta.durationSec <= 0) {
-      // 把 ffmpeg 的原话带上：线上容器里拿不到日志，只能靠这条线索判断
-      // 是文件本身没时长信息，还是这个二进制有问题
-      const raw = stderr.replace(/\s+/g, " ").trim().slice(-220);
-      throw new Error(`读不到视频时长（stderr ${stderr.length}B：${raw || "空"}）`);
+      if (!/Duration:|Input #/.test(stderr)) {
+        // ffmpeg 连容器都没认出来，说明确实不是它能解的视频
+        throw new Error(`不是有效的视频文件${killReason ? `：${killReason.slice(0, 90)}` : ""}`);
+      }
+      meta = await measureByDecode(bin, inputPath, stderr);
     }
     if (meta.durationSec > VIDEO_MAX_SECONDS) {
       throw new Error(`视频超过 ${VIDEO_MAX_SECONDS / 60} 分钟，请剪短后再上传`);
@@ -127,17 +186,23 @@ export async function probeVideo(
     for (const ratio of points) {
       const at = Math.max(0.1, Math.min(meta.durationSec - 0.1, meta.durationSec * ratio));
       const outPath = join(dir, `frame_${ratio}.jpg`);
-      await execFileAsync(
-        bin,
-        [
-          "-hide_banner", "-loglevel", "error", "-ss", at.toFixed(2),
-          "-i", inputPath, "-frames:v", "1", "-vf", "scale=480:-2",
-          "-q:v", "5", "-y", outPath,
-        ],
-        { timeout: 20_000 },
-      );
-      const buf = await readFile(outPath);
-      frames.push(`data:image/jpeg;base64,${buf.toString("base64")}`);
+      // 抽帧只是预览增强：某一帧取不到（时间点越界、编码解不动）就跳过，
+      // 不该因为少一张缩略图让整个上传失败。
+      try {
+        await execFileAsync(
+          bin,
+          [
+            "-hide_banner", "-loglevel", "error", "-ss", at.toFixed(2),
+            "-i", inputPath, "-frames:v", "1", "-vf", "scale=480:-2",
+            "-q:v", "5", "-y", outPath,
+          ],
+          { timeout: 20_000 },
+        );
+        const buf = await readFile(outPath);
+        frames.push(`data:image/jpeg;base64,${buf.toString("base64")}`);
+      } catch {
+        /* 跳过这一帧 */
+      }
     }
 
     return {
