@@ -1,6 +1,6 @@
 import { execFile } from "node:child_process";
 import { promisify } from "node:util";
-import { existsSync } from "node:fs";
+import { existsSync, statSync } from "node:fs";
 import { mkdtemp, writeFile, readFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, extname } from "node:path";
@@ -35,6 +35,12 @@ export function ffmpegBin(): string {
   const root = process.cwd();
   const candidates = [
     process.env.FFMPEG_BIN,
+    // 系统自带的 ffmpeg 优先。线上实测 ffmpeg-static 的 postinstall 在沙箱里
+    // 经常下不全，留下一个 0 字节但权限 755 的文件——它执行时退出码 0、
+    // 没有任何输出、也不产出文件，比「不存在」更难查。
+    ...(process.platform === "win32"
+      ? []
+      : ["/usr/local/bin/ffmpeg", "/usr/bin/ffmpeg", "/opt/homebrew/bin/ffmpeg", "/snap/bin/ffmpeg"]),
     join(root, "node_modules", "ffmpeg-static", name),
     join(root, "..", "node_modules", "ffmpeg-static", name),
     join(root, "node_modules", ".bin", name),
@@ -43,10 +49,17 @@ export function ffmpegBin(): string {
   // ffmpeg-static 用 __dirname 定位二进制；webpack 打包后 __dirname 落在 .next 里，
   // 会得到不存在的路径。这里按项目真实目录显式查找，不经打包器静态解析。
   for (const candidate of candidates) {
-    if (existsSync(candidate)) return candidate;
+    if (!existsSync(candidate)) continue;
+    // 真 ffmpeg 至少几十 MB；小于 1MB 的一律当残缺文件跳过
+    try {
+      if (statSync(candidate).size <= 1024 * 1024) continue;
+    } catch {
+      continue;
+    }
+    return candidate;
   }
 
-  throw new Error("服务端未找到 ffmpeg，请确认已安装 ffmpeg-static 或设置 FFMPEG_BIN");
+  throw new Error("服务端未找到可用的 ffmpeg，请确认已安装 ffmpeg-static 或设置 FFMPEG_BIN");
 }
 
 function isAllowedExt(name: string): boolean {

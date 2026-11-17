@@ -337,30 +337,78 @@ async function startNext(env) {
  * 注意：文件存在不等于能跑，能不能执行由 probeFfmpeg() 判定。
  */
 function ffmpegBinPath() {
+  return resolveFfmpegBin();
+}
+
+/**
+ * 挑一个真正能用的 ffmpeg。
+ *
+ * 线上实测：ffmpeg-static 的 postinstall 在沙箱里常常下不全，留下一个
+ * **0 字节但权限 755** 的文件。它「能执行」——退出码 0、没有任何输出、
+ * 也不产出任何文件，于是探测、抽帧、封装全都静默失败，
+ * 上层再把空 stderr 归因成「不是有效的视频文件」，把人引向反复换文件。
+ * 而容器镜像里往往自带可用的 /usr/local/bin/ffmpeg，根本不用等那 80MB。
+ */
+let resolvedFfmpegBin = null;
+
+function ffmpegCandidatePaths() {
   const name = process.platform === "win32" ? "ffmpeg.exe" : "ffmpeg";
-  return path.join("node_modules", "ffmpeg-static", name);
+  return [
+    process.env.FFMPEG_BIN,
+    "/usr/local/bin/ffmpeg",
+    "/usr/bin/ffmpeg",
+    "/opt/homebrew/bin/ffmpeg",
+    "/snap/bin/ffmpeg",
+    path.resolve("node_modules", "ffmpeg-static", name),
+  ].filter(Boolean);
+}
+
+/** 文件存在 ≠ 能用：小于 1MB 的一律视为残缺（真 ffmpeg 至少几十 MB） */
+function isUsableBinary(p) {
+  try {
+    if (!fs.existsSync(p)) return false;
+    const st = fs.statSync(p);
+    return st.isFile() && st.size > 1024 * 1024;
+  } catch {
+    return false;
+  }
+}
+
+function resolveFfmpegBin() {
+  if (resolvedFfmpegBin && isUsableBinary(resolvedFfmpegBin)) return resolvedFfmpegBin;
+  for (const candidate of ffmpegCandidatePaths()) {
+    if (isUsableBinary(candidate)) {
+      resolvedFfmpegBin = candidate;
+      return candidate;
+    }
+  }
+  // 一个都不可用：返回 static 路径，让 ensureFfmpeg 走「缺失 → 下载」流程
+  const name = process.platform === "win32" ? "ffmpeg.exe" : "ffmpeg";
+  return path.resolve("node_modules", "ffmpeg-static", name);
 }
 
 /** 文件在 ≠ 能跑：tar/缓存解包常丢执行位，或架构/依赖不匹配 */
 let ffmpegInfo = { ok: null, msg: "未检测" };
 
 async function probeFfmpeg() {
-  const bin = ffmpegBinPath();
+  const bin = resolveFfmpegBin();
   if (!fs.existsSync(bin)) {
     ffmpegInfo = { ok: false, msg: "二进制不存在" };
     return false;
   }
-  try {
-    await run(bin, ["-hide_banner", "-version"], "ffmpeg 自检", {
-      timeoutMs: 20000,
-      capture: true,
-    });
-    ffmpegInfo = { ok: true, msg: "可执行" };
+  // 必须看 stdout 里有没有版本号：退出码 0 不代表它干了活——
+  // 0 字节的「可执行文件」同样返回 0，只会让判断一路错下去。
+  const r = await execCapture(bin, ["-hide_banner", "-version"], 20000);
+  const said = /ffmpeg version/i.test(r.stdout || "");
+  if (r.code === 0 && said) {
+    ffmpegInfo = { ok: true, msg: "可执行", bin: bin, version: (r.stdout || "").split(" ").slice(0, 3).join(" ") };
     return true;
-  } catch (e) {
-    ffmpegInfo = { ok: false, msg: String(e.message || e).slice(0, 140) };
-    return false;
   }
+  const why = r.spawnError
+    ? r.spawnError
+    : `退出码 ${r.code}，输出 ${said ? "" : "里没有版本号"}`;
+  ffmpegInfo = { ok: false, msg: String(why).slice(0, 160), bin: bin };
+  return false;
 }
 
 /**
@@ -494,23 +542,38 @@ async function deepProbeFfmpeg() {
 }
 
 /** 尽力补装/修复 ffmpeg；失败只记日志，不影响站点运行 */
-async function ensureFfmpeg(env) {  const bin = ffmpegBinPath();
+async function ensureFfmpeg(env) {
+  // 系统里已有能用的就直接用：容器自带 /usr/local/bin/ffmpeg 是常态，
+  // 没必要为那个 80MB 的下载卡住视频功能
+  if (await probeFfmpeg()) {
+    log("ffmpeg 可用:", ffmpegInfo.bin, "|", ffmpegInfo.version || "");
+    return;
+  }
 
-  if (fs.existsSync(bin)) {
-    if (await probeFfmpeg()) return;
-    log("ffmpeg 存在但无法执行:", ffmpegInfo.msg);
-    // 最常见的原因就是执行位丢了，先补上再试
-    try {
-      fs.chmodSync(bin, 0o755);
-    } catch {}
-    if (await probeFfmpeg()) {
-      log("补执行位后 ffmpeg 已可用");
-      return;
+  const staticBin = path.resolve(
+    "node_modules",
+    "ffmpeg-static",
+    process.platform === "win32" ? "ffmpeg.exe" : "ffmpeg"
+  );
+
+  if (fs.existsSync(staticBin)) {
+    const size = (() => {
+      try { return fs.statSync(staticBin).size; } catch { return -1; }
+    })();
+    if (size > 1024 * 1024) {
+      // 大小正常却没跑通，最常见是执行位丢了，补上再试
+      try { fs.chmodSync(staticBin, 0o755); } catch {}
+      resolvedFfmpegBin = null;
+      if (await probeFfmpeg()) {
+        log("补执行位后 ffmpeg 已可用");
+        return;
+      }
+    } else {
+      // 0 字节/半截文件补权限救不回来：它照样返回退出码 0，只是什么都不做
+      log(`ffmpeg 二进制残缺（${size} 字节），删除后重装`);
     }
-    // 补权限也不行，说明二进制本身坏了，删掉重下
-    try {
-      fs.rmSync(bin, { force: true });
-    } catch {}
+    try { fs.rmSync(staticBin, { force: true }); } catch {}
+    resolvedFfmpegBin = null;
   }
 
   log("尝试下载 ffmpeg 二进制（约 80MB，可能较慢）");
@@ -525,11 +588,9 @@ async function ensureFfmpeg(env) {  const bin = ffmpegBinPath();
     log("ffmpeg 下载失败（视频功能不可用）:", e.message);
   }
 
+  resolvedFfmpegBin = null;
   if (await probeFfmpeg()) {
-    try {
-      fs.chmodSync(bin, 0o755);
-    } catch {}
-    log("ffmpeg 已就位");
+    log("ffmpeg 已就位:", ffmpegInfo.bin);
   } else {
     log("ffmpeg 仍不可用:", ffmpegInfo.msg);
   }
