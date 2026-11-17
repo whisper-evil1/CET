@@ -326,31 +326,79 @@ async function startNext(env) {
 }
 
 /**
- * ffmpeg 是否就位。
- *
- * 视频探测、字幕烧录、封装导出全依赖 ffmpeg-static 的二进制。它在安装时
- * 由 postinstall 从 GitHub Releases 下载（约 80MB），沙箱网络差时会静默失败，
+ * ffmpeg 路径。视频探测、字幕烧录、封装导出全依赖 ffmpeg-static 的二进制；
+ * 它由 postinstall 从 GitHub Releases 下载（约 80MB），沙箱网络差时会静默失败，
  * 包目录还在、可执行文件却没有——表现就是「上传视频报错」「导出视频失败」，
- * 而且错误文案和文件本身无关，很难联想到是二进制缺失。
+ * 而错误文案和文件本身无关，很难联想到是二进制缺失。
+ * 注意：文件存在不等于能跑，能不能执行由 probeFfmpeg() 判定。
  */
-function ffmpegReady() {
+function ffmpegBinPath() {
   const name = process.platform === "win32" ? "ffmpeg.exe" : "ffmpeg";
-  return fs.existsSync(path.join("node_modules", "ffmpeg-static", name));
+  return path.join("node_modules", "ffmpeg-static", name);
 }
 
-/** 尽力补装 ffmpeg 二进制；失败只记日志，不影响站点运行 */
-async function ensureFfmpeg(env) {
-  if (ffmpegReady()) return;
-  log("未找到 ffmpeg 二进制，后台尝试补装（约 80MB，可能较慢）");
+/** 文件在 ≠ 能跑：tar/缓存解包常丢执行位，或架构/依赖不匹配 */
+let ffmpegInfo = { ok: null, msg: "未检测" };
+
+async function probeFfmpeg() {
+  const bin = ffmpegBinPath();
+  if (!fs.existsSync(bin)) {
+    ffmpegInfo = { ok: false, msg: "二进制不存在" };
+    return false;
+  }
   try {
-    await run(process.execPath, [path.join("node_modules", "ffmpeg-static", "install.js")], "ffmpeg 下载", {
-      env,
-      timeoutMs: 600000,
+    await run(bin, ["-hide_banner", "-version"], "ffmpeg 自检", {
+      timeoutMs: 20000,
       capture: true,
     });
-    log(ffmpegReady() ? "ffmpeg 已就位" : "ffmpeg 下载完成但文件仍缺失");
+    ffmpegInfo = { ok: true, msg: "可执行" };
+    return true;
   } catch (e) {
-    log("ffmpeg 补装失败（视频功能不可用）:", e.message);
+    ffmpegInfo = { ok: false, msg: String(e.message || e).slice(0, 140) };
+    return false;
+  }
+}
+
+/** 尽力补装/修复 ffmpeg；失败只记日志，不影响站点运行 */
+async function ensureFfmpeg(env) {
+  const bin = ffmpegBinPath();
+
+  if (fs.existsSync(bin)) {
+    if (await probeFfmpeg()) return;
+    log("ffmpeg 存在但无法执行:", ffmpegInfo.msg);
+    // 最常见的原因就是执行位丢了，先补上再试
+    try {
+      fs.chmodSync(bin, 0o755);
+    } catch {}
+    if (await probeFfmpeg()) {
+      log("补执行位后 ffmpeg 已可用");
+      return;
+    }
+    // 补权限也不行，说明二进制本身坏了，删掉重下
+    try {
+      fs.rmSync(bin, { force: true });
+    } catch {}
+  }
+
+  log("尝试下载 ffmpeg 二进制（约 80MB，可能较慢）");
+  try {
+    await run(
+      process.execPath,
+      [path.join("node_modules", "ffmpeg-static", "install.js")],
+      "ffmpeg 下载",
+      { env, timeoutMs: 600000, capture: true }
+    );
+  } catch (e) {
+    log("ffmpeg 下载失败（视频功能不可用）:", e.message);
+  }
+
+  if (await probeFfmpeg()) {
+    try {
+      fs.chmodSync(bin, 0o755);
+    } catch {}
+    log("ffmpeg 已就位");
+  } else {
+    log("ffmpeg 仍不可用:", ffmpegInfo.msg);
   }
 }
 
@@ -677,8 +725,9 @@ const server = http.createServer((req, res) => {
         distReady: fs.existsSync(BUILD_ID_FILE),
         // 压缩包在不在，决定容器被回收后能不能秒起；不在就只能现场编译
         bundle: fs.existsSync(BUNDLE),
-        // 视频探测与字幕烧录都靠它；false 时视频相关功能必然失败
-        ffmpeg: ffmpegReady(),
+        // 视频探测与字幕烧录都靠它；文件在 ≠ 能跑，这里报的是自检结果
+        ffmpeg: ffmpegInfo.ok === true,
+        ffmpegMsg: ffmpegInfo.msg,
         stamp: readStamp(),
         detail: errLog ? errLog.slice(-1500) : null,
       })

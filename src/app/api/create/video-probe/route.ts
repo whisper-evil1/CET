@@ -38,9 +38,11 @@ export const POST = withApi(async (request: Request) => {
   } catch (error) {
     const detail = error instanceof Error ? error.message : "";
     console.error("[video-probe] failed:", detail || error);
-    // 缺 ffmpeg 不是用户的文件有问题，别让用户反复换文件试
+    // 缺 ffmpeg / 跑不起来，都不是用户的文件有问题，别让用户反复换文件试
     if (/ffmpeg/i.test(detail)) {
-      return Errors.server("视频处理组件还没就绪（服务端缺少 ffmpeg），正在自动修复，请稍后重试");
+      return Errors.server(
+        "视频处理组件还没就绪（服务端 ffmpeg 无法执行），正在自动修复，请稍后重试",
+      );
     }
     return Errors.badRequest(`视频读取失败：${detail || "请换个文件试试"}`);
   }

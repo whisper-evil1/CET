@@ -90,9 +90,25 @@ export async function probeVideo(
     try {
       await execFileAsync(bin, ["-hide_banner", "-i", inputPath], { timeout: 15_000 });
     } catch (error) {
-      const err = error as { stderr?: string };
+      const err = error as {
+        stderr?: string;
+        code?: string | number;
+        message?: string;
+        killed?: boolean;
+      };
       stderr = err.stderr ?? "";
-      if (!/Duration:/.test(stderr)) throw new Error("不是有效的视频文件");
+      if (err.killed) throw new Error("视频读取超时，请换个小一点的文件试试");
+      if (!/Duration:/.test(stderr)) {
+        // 区分两种情况：文件真的不是视频，还是服务端 ffmpeg 根本没跑起来。
+        // 后者以前一律报「不是有效的视频文件」，把用户引向反复换文件，
+        // 而实际上换一百个也没用。
+        if (err.code === "EACCES" || err.code === "EPERM" || err.code === "ENOENT") {
+          throw new Error(`服务端 ffmpeg 无法执行（${err.code}），正在自动修复，请稍后重试`);
+        }
+        const tail =
+          stderr.trim().split("\n").filter(Boolean).pop() ?? (err.message || "").slice(0, 90);
+        throw new Error(`不是有效的视频文件${tail ? `：${tail.slice(0, 90)}` : ""}`);
+      }
     }
     const meta = parseMeta(stderr);
     if (meta.durationSec <= 0) throw new Error("读不到视频时长，请换个文件试试");
