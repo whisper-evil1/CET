@@ -223,13 +223,22 @@ function depsPresent() {
   );
 }
 
-/** 当前平台的 SWC 原生包在不在：本地是 win32 版，搬到 Linux 上构建必失败 */
+/**
+ * 当前平台的 SWC 原生包在不在：本地是 win32 版，搬到 Linux 上构建必失败。
+ *
+ * 按前缀匹配而不是写死 x64-gnu/x64-musl：容器可能是 arm64，
+ * 也可能用 musl（Alpine）。写死架构名会让判定永远为假，
+ * 于是每次冷启动都白跑一遍 npm install，日志还写着「缺失」。
+ */
 function swcPresent() {
   if (process.platform !== "linux") return true;
-  return (
-    has("node_modules", "@next", "swc-linux-x64-gnu", "package.json") ||
-    has("node_modules", "@next", "swc-linux-x64-musl", "package.json")
-  );
+  try {
+    return fs
+      .readdirSync(path.join("node_modules", "@next"))
+      .some((n) => n.startsWith("swc-linux-"));
+  } catch {
+    return false;
+  }
 }
 
 function lockHash() {
