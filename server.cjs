@@ -195,6 +195,43 @@ function buildEnv() {
 /** 依赖装完后写下的完成标记，内容取自 package-lock 指纹 */
 const DEPS_MARK = ".deps-ok";
 
+/**
+ * 依赖「装过」所需要的关键包。
+ *
+ * 为什么要逐个点名，而不是只看 next：安装被中途掐断时，最先落地的正是 next
+ * 和 SWC 原生包，typescript / tailwindcss 往往还没解出来。只看 next 会误判成
+ * 「装好了」，跳过安装直接构建，然后在容器里崩。这里挑的是「构建与启动都离不开」
+ * 的那几个，少一个就重装。
+ */
+const REQUIRED_DEPS = [
+  "next",
+  "react",
+  "react-dom",
+  "@prisma/client",
+  "next-auth",
+  "tailwindcss",
+  "typescript",
+  "zod",
+  "zustand",
+  "swr",
+];
+
+/** 包目录是否真的在（不看作标记，看实体） */
+function depsPresent() {
+  return REQUIRED_DEPS.every((d) =>
+    has("node_modules", ...d.split("/"), "package.json")
+  );
+}
+
+/** 当前平台的 SWC 原生包在不在：本地是 win32 版，搬到 Linux 上构建必失败 */
+function swcPresent() {
+  if (process.platform !== "linux") return true;
+  return (
+    has("node_modules", "@next", "swc-linux-x64-gnu", "package.json") ||
+    has("node_modules", "@next", "swc-linux-x64-musl", "package.json")
+  );
+}
+
 function lockHash() {
   const crypto = require("node:crypto");
   try {
@@ -222,12 +259,8 @@ function lockHash() {
  * 标记只在整个 npm install 正常退出后才写，残缺目录自然对不上。
  */
 function depsReady() {
-  if (!has("node_modules", "next", "package.json")) return false;
-  if (process.platform !== "linux") return true;
-  const swcOk =
-    has("node_modules", "@next", "swc-linux-x64-gnu", "package.json") ||
-    has("node_modules", "@next", "swc-linux-x64-musl", "package.json");
-  if (!swcOk) return false;
+  if (!depsPresent()) return false;
+  if (!swcPresent()) return false;
   try {
     return fs.readFileSync(DEPS_MARK, "utf8").trim() === lockHash();
   } catch {
@@ -262,7 +295,22 @@ function prismaReady() {
  */
 async function provision(env) {
   let installed = false;
-  if (!depsReady()) {
+  if (!depsReady() && depsPresent() && swcPresent()) {
+    /**
+     * 包实体齐全、只是「安装完成」标记不在。
+     *
+     * 标记文件不进仓库，沙箱复用时会被清掉，于是冷启动必然走到这里。
+     * 原来的处理是再跑一次 npm install——实测 0.5 秒就回来（走缓存），
+     * 但日志会写成「依赖缺失、约 4～6 分钟」，与实际耗时对不上，
+     * 排查冷启动慢的时候会把人引向错误方向。这里直接补标记，不做无意义的重装。
+     */
+    try {
+      fs.writeFileSync(DEPS_MARK, lockHash());
+    } catch (e) {
+      log("补写安装标记失败:", e.message);
+    }
+    log("依赖完整，补写安装标记后跳过安装");
+  } else if (!depsReady()) {
     phase = "installing";
     log("依赖缺失或不完整，开始 npm install（约 4～6 分钟）");
     // fetch 旋钮不是调优，是防止某个包（ffmpeg-static 要从 GitHub Releases 取
