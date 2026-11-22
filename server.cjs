@@ -79,11 +79,22 @@ let phase = "boot"; // boot | installing | building | starting | ready | error
 let errMsg = "";
 /** 后台命令（安装 / 构建）的输出尾巴，供 /__boot 远程取证 */
 let errLog = "";
+/**
+ * 启动过程的时间线，供 /__boot 远程读取。
+ *
+ * 容器里没有别的日志入口，控制台输出只会写进平台侧，用户看不到。
+ * 冷启动慢的时候，没有这条时间线就只能靠猜是「装依赖」「解压产物」
+ * 还是「等端口」——三种原因的处置完全不同。
+ */
+const bootLog = [];
 let startedAt = Date.now();
 let child = null;
 
 function log(...args) {
-  console.log(`[boot ${((Date.now() - startedAt) / 1000).toFixed(1)}s]`, ...args);
+  const line = `[boot ${((Date.now() - startedAt) / 1000).toFixed(1)}s] ${args.join(" ")}`;
+  console.log(line);
+  bootLog.push(line);
+  if (bootLog.length > 200) bootLog.shift();
 }
 
 /** 等内网端口能连上 */
@@ -972,6 +983,8 @@ const server = http.createServer((req, res) => {
         // 发布后改没生效时，靠它一眼分开「没上传」和「上传了但逻辑不对」，
         // 否则只能靠推断。不含业务信息，也不影响任何行为。
         bootRev: "v2-fastboot",
+        // 启动时间线：每一步各花了多久，直接可读
+        logTail: bootLog.slice(-40),
         distReady: fs.existsSync(BUILD_ID_FILE),
         // 压缩包在不在，决定容器被回收后能不能秒起；不在就只能现场编译
         bundle: fs.existsSync(BUNDLE),
