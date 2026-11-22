@@ -40,7 +40,7 @@ const HOST = "127.0.0.1";
  * 构建指纹与产物目录：与 `npm run build` 共用同一份实现。
  * 各写一套算法迟早会漂移，一漂移就变成「每次都重建」或「发旧包」。
  */
-const { sourceHash, writeStamp, readStamp, distDir, dropCache } = require(
+const { sourceHash, writeStamp, readStamp, readNonce, distDir, dropCache } = require(
   "./scripts/build-stamp.cjs"
 );
 
@@ -689,7 +689,17 @@ async function restoreBundle(env, stamp) {
 
 async function bootstrap() {
   const env = buildEnv();
-  const stamp = sourceHash();
+  /**
+   * 优先用随源码上传的版本戳，而不是现场重算哈希。
+   *
+   * 现场重算看着更「真」，但它把构建机与运行机的所有环境差异都算了进去：
+   * 换行符（仓库 LF / Windows 工作区 CRLF）、上传时被排除的文件、
+   * 编码差异……任意一项不同，同一份源码就会算出两个指纹，
+   * 于是随包产物永远判「不一致」，每次冷启动都要白编 50 秒。
+   * 版本戳由本地构建时写入、随源码一起上传，两边读到的是同一个字符串。
+   * 读不到（老环境）才退回现场计算。
+   */
+  const stamp = readNonce() || sourceHash();
   try {
     const freshDeps = await provision(env);
 

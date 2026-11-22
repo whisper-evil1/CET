@@ -111,11 +111,45 @@ function stampPath(rootDir = process.cwd()) {
   return path.join(rootDir, distDir(), "BUILD_STAMP");
 }
 
+/** 随源码上传的版本戳：容器里直接读它，不再自己算哈希 */
+const NONCE_FILE = path.join("scripts", "build-nonce.txt");
+
+function noncePath(rootDir = process.cwd()) {
+  return path.join(rootDir, NONCE_FILE);
+}
+
+/**
+ * 写产物指纹。
+ *
+ * 同时写一份到 `scripts/build-nonce.txt`，这一步是刻意的：
+ * 容器里再怎么归一化，也可能和本地差一个文件、一个换行、一个编码，
+ * 只要它自己算哈希，就总有机会「永远对不上」，于是每次冷启动都白编一遍。
+ * 把本地算好的值随源码带上，容器只做「读出来比一比」，判定就变成确定的。
+ *
+ * 代价是：源代码改完没重新构建时，这个值不会变，容器会继续用旧产物。
+ * 所以发布流程必须是 build → stamp → bundle → deploy，顺序不能颠倒；
+ * `npm run build` 已经把 stamp 串在末尾，按脚本走就不会漏。
+ */
 function writeStamp(hash, rootDir = process.cwd()) {
   const target = stampPath(rootDir);
   fs.mkdirSync(path.dirname(target), { recursive: true });
   fs.writeFileSync(target, hash);
+  try {
+    const nf = noncePath(rootDir);
+    fs.mkdirSync(path.dirname(nf), { recursive: true });
+    fs.writeFileSync(nf, `${hash}\n`);
+  } catch {}
   return target;
+}
+
+/** 读版本戳：读不到返回 null，调用方退回自己算哈希 */
+function readNonce(rootDir = process.cwd()) {
+  try {
+    const v = fs.readFileSync(noncePath(rootDir), "utf8").trim();
+    return v || null;
+  } catch {
+    return null;
+  }
 }
 
 /** 读指纹：产物不存在或没写过指纹都返回 null，调用方按「需重建」处理 */
@@ -169,6 +203,7 @@ module.exports = {
   sourceHash,
   writeStamp,
   readStamp,
+  readNonce,
   stampPath,
   dropCache,
   dirSize,
