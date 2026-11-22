@@ -1039,7 +1039,18 @@ const server = http.createServer((req, res) => {
         // 启动器自身的版本标记。只用于远程判断「容器里跑的是哪一版启动器」——
         // 发布后改没生效时，靠它一眼分开「没上传」和「上传了但逻辑不对」，
         // 否则只能靠推断。不含业务信息，也不影响任何行为。
-        bootRev: "v2-fastboot",
+        bootRev: "v3-fastboot",
+        // 容器里 @next 下的 swc 目录名。用于校准 swcPresent() 的判定——
+        // 架构与 libc 组合不止 x64-gnu 一种，写死就会永远判缺失。
+        swcDirs: (() => {
+          try {
+            return fs
+              .readdirSync(path.join("node_modules", "@next"))
+              .filter((n) => n.includes("swc"));
+          } catch {
+            return ["<无法读取>"];
+          }
+        })(),
         // 逐个列出当前缺失的关键包，用于校准 REQUIRED_DEPS 清单本身
         depsMissing: REQUIRED_DEPS.filter(
           (d) => !has("node_modules", ...d.split("/"), "package.json")
