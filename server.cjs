@@ -1031,6 +1031,10 @@ const server = http.createServer((req, res) => {
         // 发布后改没生效时，靠它一眼分开「没上传」和「上传了但逻辑不对」，
         // 否则只能靠推断。不含业务信息，也不影响任何行为。
         bootRev: "v2-fastboot",
+        // 逐个列出当前缺失的关键包，用于校准 REQUIRED_DEPS 清单本身
+        depsMissing: REQUIRED_DEPS.filter(
+          (d) => !has("node_modules", ...d.split("/"), "package.json")
+        ),
         // 启动时间线：每一步各花了多久，直接可读
         logTail: bootLog.slice(-40),
         distReady: fs.existsSync(BUILD_ID_FILE),
