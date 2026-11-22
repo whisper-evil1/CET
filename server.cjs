@@ -48,6 +48,17 @@ const DIST = distDir();
 const BUILD_ID_FILE = path.join(DIST, "BUILD_ID");
 
 /**
+ * 把产物目录钉死给子进程，不能只在本进程里算。
+ *
+ * next.config.ts 的 distDir 读 `NEXT_DIST_DIR`，读不到就退回 `.next`。
+ * 容器里 `.env` 不随源码上传，这个变量没人设，于是 next build 写 `.next`、
+ * 而这里检查 `prod-artifacts`，两边永远对不上——每次冷启动都判「产物缺失」，
+ * 现场编译 30～60 秒。实测冷启动慢的主因就是这个，不是编译本身慢。
+ * build 与 start 都从这里继承，目录才只有一个。
+ */
+process.env.NEXT_DIST_DIR = DIST;
+
+/**
  * 是否还需要构建。
  *
  * 判据是「产物在 + 指纹对得上」，两个条件缺一不可：
@@ -640,12 +651,18 @@ const BUNDLE = "app-bundle.tar.gz";
  * 从随包产物恢复。返回 true 表示产物可用。
  * 解压失败不抛错——退回现场构建，功能不受影响，只是慢一点。
  */
-async function restoreBundle(env) {
-  if (fs.existsSync(BUILD_ID_FILE)) return true;
+async function restoreBundle(env, stamp) {
+  // 已有产物且就是这份源码编的，直接用
+  if (fs.existsSync(BUILD_ID_FILE) && readStamp() === stamp) return true;
   if (!fs.existsSync(BUNDLE)) return false;
 
   phase = "installing";
-  log(`产物缺失，从 ${BUNDLE} 解压`);
+  log(`产物缺失或已过期，从 ${BUNDLE} 解压`);
+  // 先清干净再解：旧产物里 bundle 没有的残留文件会和新的混在一起，
+  // Next 读 manifest 时可能出现两份路由表，表现为随机 404。
+  try {
+    fs.rmSync(DIST, { recursive: true, force: true });
+  } catch {}
   try {
     // --no-same-owner：包是在 Windows 上打的，里头记着 uid/gid 197609 之类，
     // Linux 解压时 chown 必然失败。虽然文件照样解开，但 tar 会以退出码 2 收场，
@@ -661,6 +678,12 @@ async function restoreBundle(env) {
   }
   const ok = fs.existsSync(BUILD_ID_FILE);
   log(ok ? "产物已恢复" : "解压后仍无产物，改为现场构建");
+  // 解出来的必须对得上源码，对不上就当没恢复——
+  // 宁可多编一次，也不能拿旧产物顶新源码（那会变成「发布成功但线上还是旧版」）
+  if (ok && readStamp() !== stamp) {
+    log("随包产物与当前源码不一致，忽略");
+    return false;
+  }
   return ok;
 }
 
@@ -679,7 +702,7 @@ async function bootstrap() {
     }
 
     // 先用随包产物顶上，能解出来就不编译
-    await restoreBundle(env);
+    await restoreBundle(env, stamp);
 
     if (needsBuild(stamp)) {
       await buildOnce(

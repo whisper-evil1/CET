@@ -29,6 +29,28 @@ function distDir() {
 const ROOTS = ["src", "prisma/schema.prisma", "package.json", "tsconfig.json"];
 const CONFIGS = ["next.config.ts", "next.config.mjs", "next.config.js"];
 
+/**
+ * 算出参与哈希的内容。
+ *
+ * tsconfig.json 特殊处理：`next build` 每次都会往 `include` 里追加一条
+ * `.next-build-xxxx/types/**\/*.ts`（临时产物路径），而这一步发生在构建末尾。
+ * 若原样参与哈希，构建一结束指纹就变了 → 下次启动必然判「源码已改」→ 再编一遍，
+ * 永远跳不掉冷启动编译。include 只影响类型检查范围，已随构建期类型检查一起移出，
+ * 所以只哈希除 include 以外的部分；真改了 compilerOptions 仍然会变。
+ */
+function hashPayload(rootDir, rel) {
+  const abs = path.join(rootDir, rel);
+  const raw = fs.readFileSync(abs);
+  if (rel !== "tsconfig.json") return raw;
+  try {
+    const cfg = JSON.parse(raw.toString("utf8"));
+    delete cfg.include;
+    return Buffer.from(JSON.stringify(cfg));
+  } catch {
+    return raw;
+  }
+}
+
 function sourceHash(rootDir = process.cwd()) {
   const h = crypto.createHash("sha1");
   const roots = [...ROOTS];
@@ -61,7 +83,7 @@ function sourceHash(rootDir = process.cwd()) {
   for (const rel of files) {
     h.update(rel);
     try {
-      h.update(fs.readFileSync(path.join(rootDir, rel)));
+      h.update(hashPayload(rootDir, rel));
     } catch {}
   }
   return h.digest("hex").slice(0, 16);

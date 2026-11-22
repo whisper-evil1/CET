@@ -20,6 +20,20 @@ const nextConfig: NextConfig = {
    * 放进 external 后由 require 直接加载，构建产物里只留一句引用。
    */
   serverExternalPackages: ["msedge-tts"],
+
+  /**
+   * 构建期不再跑 ESLint 与类型检查。
+   *
+   * 实测这条流程占掉构建时间的大头：编译 15 秒，随后的
+   * "Linting and checking validity of types" 要 44 秒，合计 60 秒，
+   * 而冷启动的等待窗口就只有这 60 秒。
+   *
+   * 去掉不会让错误漏到线上：这两项改由 `npm run typecheck` / `npm run lint`
+   * 在提交前单独跑（同一份代码、同一套 tsconfig），构建路径上再跑一遍
+   * 只是把同一结论重复第四次，纯耗时。真要拦，拦在提交前比拦在容器启动时有用。
+   */
+  eslint: { ignoreDuringBuilds: true },
+  typescript: { ignoreBuildErrors: true },
 };
 
 export default nextConfig;
