@@ -269,7 +269,10 @@ function lockHash() {
  */
 function depsReady() {
   if (!depsPresent()) return false;
-  if (!swcPresent()) return false;
+  // 注意：这里不判 SWC。线上容器实测 node_modules/@next 下没有任何 swc-* 包，
+  // 而 next start 照样跑得很好——SWC 只有 `next build` 才需要。
+  // 把「能不能构建」的条件塞进「能不能启动」的判定里，结果就是每次冷启动
+  // 都误判成「依赖缺失」并白跑一遍安装。SWC 的检查放在 buildOnce 开头。
   try {
     return fs.readFileSync(DEPS_MARK, "utf8").trim() === lockHash();
   } catch {
@@ -304,7 +307,7 @@ function prismaReady() {
  */
 async function provision(env) {
   let installed = false;
-  if (!depsReady() && depsPresent() && swcPresent()) {
+  if (!depsReady() && depsPresent()) {
     /**
      * 包实体齐全、只是「安装完成」标记不在。
      *
@@ -687,6 +690,22 @@ async function ensureFfmpeg(env) {
 async function buildOnce(env, stamp, reason) {
   phase = "building";
   log(reason);
+  /**
+   * 只有构建才需要 SWC 原生包。
+   *
+   * 线上容器实测 `node_modules/@next` 下没有任何 swc-* 目录，而 next start
+   * 一直正常——SWC 是编译器，只在构建时被调用。所以「缺 SWC」不该阻止启动，
+   * 只该在真要构建时补装。混在一起判的后果是：每次冷启动都误判依赖缺失。
+   */
+  if (!swcPresent()) {
+    log("构建前缺少当前平台的 SWC 原生包，先安装依赖");
+    await run(
+      NPM,
+      ["install", "--no-audit", "--no-fund", "--fetch-retries=2", "--fetch-timeout=180000"],
+      "npm install",
+      { env, timeoutMs: 1500000, capture: true }
+    );
+  }
   await run(process.execPath, [NEXT_BIN, "build"], "next build", {
     env,
     timeoutMs: 900000,
