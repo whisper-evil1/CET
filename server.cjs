@@ -883,8 +883,8 @@ function holdingPage() {
   };
   var HINT = {
     boot: "正在初始化服务…",
-    installing: "首次部署需要在服务器上安装依赖，通常 3～5 分钟；装好之后的重启只要几秒。",
-    building: "正在编译前端，约 30 秒。",
+    installing: "正在准备运行环境，通常几秒钟。",
+    building: "正在编译前端，通常半分钟内完成。",
     starting: "正在启动服务，马上就好。"
   };
   var last = "boot";
