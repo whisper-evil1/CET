@@ -8,12 +8,20 @@ export const dynamic = "force-dynamic";
 export default async function LoginPage({
   searchParams,
 }: {
-  searchParams: Promise<{ next?: string }>;
+  searchParams: Promise<{ next?: string; mode?: string }>;
 }) {
   const session = await auth();
-  const { next } = await searchParams;
+  const { next, mode } = await searchParams;
 
-  if (session?.user) redirect(next && next.startsWith("/") ? next : "/");
+  /**
+   * mode=otp 是「已登录用户补建云会话」的入口。
+   *
+   * 云模型的调用身份来自云服务登录态，而本站的邮箱密码登录不会建立云会话。
+   * 已登录的人想用真模型，只能再走一次验证码登录 —— 这种情况下不能把他
+   * 重定向回首页，否则永远点不到那个表单。
+   */
+  const wantsCloudSession = mode === "otp";
+  if (session?.user && !wantsCloudSession) redirect(next && next.startsWith("/") ? next : "/");
 
   return (
     <main className="grid min-h-screen md:grid-cols-[1fr_minmax(420px,46%)]">
@@ -52,7 +60,7 @@ export default async function LoginPage({
       {/* 右侧：表单 */}
       <section className="flex items-center justify-center px-6 py-12">
         <Suspense fallback={null}>
-          <LoginForm nextPath={next ?? "/"} />
+          <LoginForm nextPath={next ?? "/"} initialMode={wantsCloudSession ? "otp" : "login"} />
         </Suspense>
       </section>
     </main>

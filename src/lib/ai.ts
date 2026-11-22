@@ -193,13 +193,12 @@ export async function streamFromProvider(
 
 function mockAnswer(messages: ChatMessage[]): string {
   const lastUser = [...messages].reverse().find((m) => m.role === "user")?.content ?? "";
-  const ask = lastUser.slice(0, 40);
   const wantsProductive = /批改|评分|打分|作文|写作|翻译|译文|范文/.test(lastUser);
 
-  const head = `> 这次没能连上云端模型，下面是内置的通用讲解（换个网络再点一次通常就好了）。
+  // 不再回显「你问的是「…」」：用户刚打完这句话，重复一遍只是噪音，
+  // 还会把首屏最有价值的一行挤掉。直接讲内容。
+  const head = "> 云端模型这次没连上，下面是内置讲解。";
 
-你问的是「${ask}${lastUser.length > 40 ? "…" : ""}」。
-`;
 
   if (wantsProductive) {
     return `${head}
@@ -224,8 +223,17 @@ function mockAnswer(messages: ChatMessage[]): string {
 > 提示：提交答案后，题目下方会出现「答案与解析」，每条错项都写了具体错在哪个词。`;
 }
 
-export function streamMock(messages: ChatMessage[]): ReadableStream<Uint8Array> {
-  return streamStaticText(mockAnswer(messages));
+/**
+ * 内置讲解流。
+ *
+ * 内容全部由本地数据算出来（段落、解析、词库），不是模型逐字生成的，
+ * 所以默认 instant 直接吐完 —— 再按打字机节奏滴几百字，等于让用户白等四五秒。
+ */
+export function streamMock(
+  messages: ChatMessage[],
+  options: { instant?: boolean } = { instant: true },
+): ReadableStream<Uint8Array> {
+  return streamStaticText(mockAnswer(messages), options);
 }
 
 /**

@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { usePathname } from "next/navigation";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 import { cloud, cloudReady } from "@/lib/cloud";
@@ -108,14 +109,17 @@ function describeCloudError(error: unknown): string {
   const err = error as { name?: string; message?: string; error?: { code?: string | null } };
   const code = err?.error?.code ?? "";
 
-  if (err?.message === "AI_TIMEOUT") return "云模型超时未出字，已切到演示回答";
-  if (err?.message === "AI_EMPTY_RESPONSE") return "云模型只思考不出正文，已切到演示回答";
-  if (code.startsWith("auth_")) return "云服务凭证与当前域名不匹配，已切到演示回答";
-  if (code.startsWith("quota_")) return "云模型额度已用尽或被限流，已切到演示回答";
-  if (code.startsWith("request_")) return "云模型不接受本次请求参数，已切到演示回答";
-  if (code.startsWith("gateway_") || code.startsWith("model_")) return "云模型暂时不可用，已切到演示回答";
-  if (code.startsWith("internal_")) return "云服务内部错误，已切到演示回答";
-  return err?.message ? `云模型调用失败：${err.message}` : "云模型调用失败，已切到演示回答";
+  if (err?.message === "AI_TIMEOUT") return "云模型超时未出字，已切到内置讲解";
+  if (err?.message === "AI_EMPTY_RESPONSE") return "云模型只思考不出正文，已切到内置讲解";
+  // 云模型的调用身份来自云服务的登录态，而本站用的是自己的邮箱密码登录。
+  // 只有「验证码登录」那条路会顺带建立云会话，所以密码登录进来时会撞到这里。
+  if (code === "login_required") return "云模型要求云账号登录，当前站点账号没建立云会话，已切到内置讲解";
+  if (code.startsWith("auth_")) return "云服务凭证与当前域名不匹配，已切到内置讲解";
+  if (code.startsWith("quota_")) return "云模型额度已用尽或被限流，已切到内置讲解";
+  if (code.startsWith("request_")) return "云模型不接受本次请求参数，已切到内置讲解";
+  if (code.startsWith("gateway_") || code.startsWith("model_")) return "云模型暂时不可用，已切到内置讲解";
+  if (code.startsWith("internal_")) return "云服务内部错误，已切到内置讲解";
+  return err?.message ? `云模型调用失败：${err.message}` : "云模型调用失败，已切到内置讲解";
 }
 
 export function AiDrawer({ questionId, quickPrompts, onClose }: Props) {
@@ -126,9 +130,14 @@ export function AiDrawer({ questionId, quickPrompts, onClose }: Props) {
   const [error, setError] = useState<string | null>(null);
   // 从云模型回退到演示模式时，说明回退原因（不让失败静默发生）
   const [fallbackNote, setFallbackNote] = useState<string | null>(null);
+  // 云模型为什么用不了：未登录云账号 / 模型列表拉不到。三种原因的处置方式完全不同，
+  // 全糊成「演示模式（云模型未就绪）」等于让人无从下手。
+  const [cloudIssue, setCloudIssue] = useState<string | null>(null);
 
   const abortRef = useRef<AbortController | null>(null);
   const scrollRef = useRef<HTMLDivElement | null>(null);
+  // 验证码登录完成后要回到当前这道题，否则用户得自己重新找到刚才的位置
+  const pathname = usePathname();
 
   // 服务端拼好的 system prompt（含文章与题目上下文）
   const systemPromptRef = useRef<string>("");
@@ -154,12 +163,17 @@ export function AiDrawer({ questionId, quickPrompts, onClose }: Props) {
         // 拉取失败时 send() 会走服务端回退
       }
 
-      if (!cloudReady || !cloud || cloudFailedRef.current) return;
+      if (!cloudReady || !cloud || cloudFailedRef.current) {
+        setCloudIssue("本环境没有启用云服务，AI 答疑走内置讲解。");
+        return;
+      }
       try {
         const models = await cloud.llm.models.list();
         if (!cancelled) modelsRef.current = rankModels(models);
-      } catch {
-        // 模型列表拉取失败，send() 走回退
+      } catch (err) {
+        // 最常见的原因是云模型要求登录，而本站用的是自己的账号体系。
+        // 把 SDK 的原始错误翻译出来，别让「未就绪」三个字盖住真正的原因。
+        if (!cancelled) setCloudIssue(describeCloudError(err));
       }
     })();
 
@@ -310,7 +324,7 @@ export function AiDrawer({ questionId, quickPrompts, onClose }: Props) {
         <h3 className="text-[13px] font-medium text-ink">问 AI</h3>
         {mode === "mock" && (
           <span className="rounded-full bg-paper-deep px-2 py-0.5 text-[10px] text-ink-mute">
-            演示模式（云模型未就绪）
+            内置讲解
           </span>
         )}
         {mode === "live" && (
@@ -332,9 +346,24 @@ export function AiDrawer({ questionId, quickPrompts, onClose }: Props) {
         {messages.length === 0 && (
           <div className="pt-2">
             <p className="text-[12.5px] leading-[1.8] text-ink-mute">
-              已经把这篇文章、这道题的题干和四个选项一起给了 AI，
-              它会基于原文回答，不会凭空编。先挑一个问题试试：
+              {cloudIssue
+                ? "这篇文章、题干和四个选项已经准备好了。现在用内置讲解作答——它会定位到原文的具体段落，答案提交后还会带上官方解析。"
+                : "已经把这篇文章、这道题的题干和四个选项一起给了 AI，它会基于原文回答，不会凭空编。先挑一个问题试试："}
             </p>
+            {cloudIssue && (
+              <p className="mt-2 rounded-[8px] border border-line bg-paper px-3 py-2 text-[11.5px] leading-[1.7] text-ink-mute">
+                {cloudIssue}
+                <br />
+                想用真模型：
+                <a
+                  href={withSharecode(`/login?mode=otp&next=${encodeURIComponent(pathname || "/")}`)}
+                  className="text-accent underline decoration-dotted underline-offset-2"
+                >
+                  用邮箱验证码登录一次
+                </a>
+                （本站密码登录不建立云会话）。
+              </p>
+            )}
             <div className="mt-3 flex flex-wrap gap-2">
               {quickPrompts.map((prompt) => (
                 <button

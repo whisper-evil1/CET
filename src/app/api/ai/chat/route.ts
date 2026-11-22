@@ -3,7 +3,15 @@ import { Errors, parseBody, withApi } from "@/lib/api-helpers";
 import { currentUserId } from "@/lib/auth";
 import { aiChatSchema } from "@/lib/validators";
 import { rateLimit } from "@/lib/rate-limit";
-import { aiConfig, buildSystemPrompt, streamFromProvider, streamMock, type ChatMessage } from "@/lib/ai";
+import {
+  aiConfig,
+  buildSystemPrompt,
+  streamFromProvider,
+  streamStaticText,
+  type AiContextInput,
+  type ChatMessage,
+} from "@/lib/ai";
+import { buildMockAnswer } from "@/lib/mock-answer";
 import { parseOptionAnalysis, parseParagraphs } from "@/lib/db-mappers";
 
 /**
@@ -41,7 +49,7 @@ export const POST = withApi(async (request: Request) => {
   // 学生没提交答案时不下发正确答案，避免直接剧透
   const revealAnswer = Boolean(mine);
 
-  const systemPrompt = buildSystemPrompt({
+  const ctx: AiContextInput = {
     paperTitle: question.passage.paper.title,
     passageTitle: question.passage.title,
     paragraphs: parseParagraphs(question.passage.paragraphs),
@@ -57,19 +65,24 @@ export const POST = withApi(async (request: Request) => {
     correctAnswer: revealAnswer ? question.answer : null,
     analysis: revealAnswer ? question.analysis : null,
     optionAnalysis: revealAnswer ? parseOptionAnalysis(question.optionAnalysis) : null,
-  });
+  };
+
+  const systemPrompt = buildSystemPrompt(ctx);
 
   const messages: ChatMessage[] = [
     { role: "system", content: systemPrompt },
     ...body.messages.map<ChatMessage>((m) => ({ role: m.role, content: m.content })),
   ];
 
+  /** 用户这一轮问的那句话，内置讲解要按它决定讲「这一段」还是讲「这个选项」 */
+  const lastAsk = [...body.messages].reverse().find((m) => m.role === "user")?.content ?? "";
+
   const config = aiConfig();
 
   try {
     const stream = config.enabled
       ? await streamFromProvider(messages, config)
-      : streamMock(messages);
+      : streamStaticText(buildMockAnswer(ctx, lastAsk), { instant: true });
 
     return new Response(stream, {
       headers: {
@@ -82,7 +95,7 @@ export const POST = withApi(async (request: Request) => {
   } catch (error) {
     console.error("[ai] provider error:", error);
     // 上游挂了也要给用户一个能读的回复，而不是白屏
-    const fallback = streamMock(messages);
+    const fallback = streamStaticText(buildMockAnswer(ctx, lastAsk), { instant: true });
     return new Response(fallback, {
       headers: {
         "Content-Type": "text/plain; charset=utf-8",

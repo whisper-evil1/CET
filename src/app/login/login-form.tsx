@@ -41,7 +41,14 @@ async function rememberPassword(email: string, password: string) {
   }
 }
 
-export function LoginForm({ nextPath }: { nextPath: string }) {
+export function LoginForm({
+  nextPath,
+  initialMode = "login",
+}: {
+  nextPath: string;
+  /** ?mode=otp 进来时直接停在验证码页：已登录用户要靠它补建云会话 */
+  initialMode?: Mode;
+}) {
   /**
    * 登录成功后用浏览器原生导航，而不是 router.replace。
    *
@@ -53,7 +60,7 @@ export function LoginForm({ nextPath }: { nextPath: string }) {
   const hardNavigate = (to: string) => {
     window.location.replace(to);
   };
-  const [mode, setMode] = useState<Mode>("login");
+  const [mode, setMode] = useState<Mode>(initialMode);
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [name, setName] = useState("");
@@ -174,6 +181,38 @@ export function LoginForm({ nextPath }: { nextPath: string }) {
    *
    * 失败直接 throw，由调用方决定怎么说这句话（注册场景和普通登录的措辞不同）。
    */
+  /**
+   * 尽力建立云会话。
+   *
+   * 为什么需要：云模型的调用身份来自云服务 Auth（SDK 里 database / storage / llm
+   * 共用 `auth.getAccessToken()`），而本站的主登录是自己的邮箱密码。只在本地签
+   * JWT、不建云会话的话，模型调用会稳定返回 login_required，也就是「问 AI」永远
+   * 停在演示模式。
+   *
+   * 能做与不能做：云侧账号只有在跑过验证码登录后才会存在（云 Auth 不允许免验证
+   * 密码注册），密码也可能与本站不同。所以这里只做「能成就成」：失败一律静默，
+   * 绝不因为云侧没有账号就挡住本地登录。
+   *
+   * 限时 1.2 秒：登录是用户站在门口等的动作，不能被这条旁路拖住。
+   */
+  const ensureCloudSession = async (accountEmail: string, accountPassword: string) => {
+    if (!cloudReady || !cloud) return;
+    try {
+      const result = await Promise.race([
+        cloud.auth.signInWithPassword({ email: accountEmail, password: accountPassword }),
+        new Promise<null>((resolve) => setTimeout(() => resolve(null), 1200)),
+      ]);
+      if (result && !result.error) {
+        // 会话已由 SDK 落到 storage，后续 cloud.llm 调用自动带上身份
+        void cloud.auth.getAccessToken().then((token) => {
+          if (token) console.info("[cloud] 云会话已建立，AI 答疑可用真模型");
+        });
+      }
+    } catch {
+      /* 云侧无此账号或密码不同，属预期情况 */
+    }
+  };
+
   const loginWithPassword = async (
     accountEmail: string,
     accountPassword: string,
@@ -200,6 +239,9 @@ export function LoginForm({ nextPath }: { nextPath: string }) {
       /* 隐私模式下 localStorage 会抛错，忽略 */
     }
     void rememberPassword(normalized, accountPassword);
+
+    // 顺带把云会话建起来，成功与否都不影响这次登录
+    await ensureCloudSession(normalized, accountPassword);
 
     hardNavigate(safeNext);
   };
