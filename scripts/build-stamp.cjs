@@ -29,26 +29,44 @@ function distDir() {
 const ROOTS = ["src", "prisma/schema.prisma", "package.json", "tsconfig.json"];
 const CONFIGS = ["next.config.ts", "next.config.mjs", "next.config.js"];
 
+/** 按文本处理的后缀：这些要被换行归一化，二进制原样哈希 */
+const TEXT_EXT = new Set([
+  ".ts", ".tsx", ".js", ".jsx", ".mjs", ".cjs", ".json", ".css", ".scss",
+  ".md", ".prisma", ".svg", ".html",
+]);
+
 /**
  * 算出参与哈希的内容。
  *
- * tsconfig.json 特殊处理：`next build` 每次都会往 `include` 里追加一条
- * `.next-build-xxxx/types/**\/*.ts`（临时产物路径），而这一步发生在构建末尾。
- * 若原样参与哈希，构建一结束指纹就变了 → 下次启动必然判「源码已改」→ 再编一遍，
- * 永远跳不掉冷启动编译。include 只影响类型检查范围，已随构建期类型检查一起移出，
- * 所以只哈希除 include 以外的部分；真改了 compilerOptions 仍然会变。
+ * 两处归一化，都是「同一份源码在不同环境下必须算出同一个指纹」的必要条件：
+ *
+ * 1) 换行符：仓库里存 LF、Windows 工作区是 CRLF，发布上传后在 Linux 上又是 LF。
+ *    原样哈希的话，本地算出 26f277c0、容器算出 5a636b5e，随包产物永远判「对不上」，
+ *    于是每次冷启动都现场编译——这才是「改了产物带上去也还是要等 50 秒」的真因。
+ *    统一按 LF 计算，跨平台才可比。
+ *
+ * 2) tsconfig.json 的 include：`next build` 每次往 include 里追加一条
+ *    `.next-build-xxxx/types/**\/*.ts`（临时产物路径），而这一步发生在构建末尾。
+ *    include 只影响类型检查范围（已随构建期类型检查一起移出），不参与哈希；
+ *    真改了 compilerOptions 仍然会变。
  */
 function hashPayload(rootDir, rel) {
   const abs = path.join(rootDir, rel);
   const raw = fs.readFileSync(abs);
-  if (rel !== "tsconfig.json") return raw;
-  try {
-    const cfg = JSON.parse(raw.toString("utf8"));
-    delete cfg.include;
-    return Buffer.from(JSON.stringify(cfg));
-  } catch {
-    return raw;
+  const ext = path.extname(rel).toLowerCase();
+  if (!TEXT_EXT.has(ext)) return raw;
+
+  let text = raw.toString("utf8").replace(/\r\n/g, "\n");
+  if (rel === "tsconfig.json") {
+    try {
+      const cfg = JSON.parse(text);
+      delete cfg.include;
+      text = JSON.stringify(cfg);
+    } catch {
+      // 解析不了就按原文算，别把构建卡死
+    }
   }
+  return Buffer.from(text);
 }
 
 function sourceHash(rootDir = process.cwd()) {

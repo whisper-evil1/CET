@@ -958,6 +958,10 @@ const server = http.createServer((req, res) => {
         // 产物来源：distReady=false 说明产物没随包上来，本进程正在现场编译；
         // stamp 是当前源码的指纹，与 dist 里保存的对比即可判断是不是旧包。
         dist: DIST,
+        // 启动器自身的版本标记。只用于远程判断「容器里跑的是哪一版启动器」——
+        // 发布后改没生效时，靠它一眼分开「没上传」和「上传了但逻辑不对」，
+        // 否则只能靠推断。不含业务信息，也不影响任何行为。
+        bootRev: "v2-fastboot",
         distReady: fs.existsSync(BUILD_ID_FILE),
         // 压缩包在不在，决定容器被回收后能不能秒起；不在就只能现场编译
         bundle: fs.existsSync(BUNDLE),
