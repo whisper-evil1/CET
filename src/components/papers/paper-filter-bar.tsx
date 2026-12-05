@@ -8,6 +8,8 @@ type Props = {
   years: number[];
   total: number;
   shown: number;
+  /** 首页用 "/"（保留 #papers 锚点），独立页用 "/papers" */
+  basePath?: string;
 };
 
 /**
@@ -15,7 +17,7 @@ type Props = {
  * 状态全部落在 URL 上（?level=&year=&q=&full=1），这样筛选结果能直接分享、
  * 刷新和后退都不会丢；服务端读参数过滤，首屏就有结果，不闪。
  */
-export function PaperFilterBar({ years, total, shown }: Props) {
+export function PaperFilterBar({ years, total, shown, basePath }: Props) {
   const router = useRouter();
   const params = useSearchParams();
   const [pending, startTransition] = useTransition();
@@ -31,7 +33,11 @@ export function PaperFilterBar({ years, total, shown }: Props) {
       else next.set(key, value);
     }
     const qs = next.toString();
-    startTransition(() => router.replace(qs ? `/?${qs}#papers` : "/#papers", { scroll: false }));
+    const base = basePath ?? "/";
+    const hash = base === "/" ? "#papers" : "";
+    startTransition(() =>
+      router.replace(qs ? `${base}?${qs}${hash}` : `${base}${hash}`, { scroll: false }),
+    );
   };
 
   // 输入 350ms 后再改 URL，避免每敲一个字母就请求一次

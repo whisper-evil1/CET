@@ -94,6 +94,8 @@ fake.mp4
 nodur.webm
 t3.mp4
 ck*.txt
+.shots/
+/.next-dev-stale-*/
 
 # 验收截图（本地临时产物，不入库）
 _shots/
