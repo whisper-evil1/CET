@@ -82,10 +82,10 @@ export default async function HomePage({
     new Set(papers.map((p) => p.year).filter((y): y is number => typeof y === "number")),
   ).sort((a, b) => b - a);
 
-  // 两级各自的卷子数，给 Tab 显示徽标
+  // 两级各自的卷子数，给 Tab 显示徽标。与列表同口径，排除 hidden 卷。
   const [cet4Count, cet6Count] = await Promise.all([
-    prisma.paper.count({ where: { level: "CET4" } }),
-    prisma.paper.count({ where: { level: "CET6" } }),
+    prisma.paper.count({ where: { level: "CET4", hidden: false } }),
+    prisma.paper.count({ where: { level: "CET6", hidden: false } }),
   ]);
 
   const startOfToday = new Date();

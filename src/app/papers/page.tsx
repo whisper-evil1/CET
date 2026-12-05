@@ -68,9 +68,12 @@ export default async function PapersPage({
     new Set(papers.map((p) => p.year).filter((y): y is number => typeof y === "number")),
   ).sort((a, b) => b - a);
 
+  // 两级各自的卷子数，给 Tab 显示徽标。
+  // 必须带 hidden: false：列表本身只取可见卷，徽标若把隐藏卷也算上，
+  // 会出现「四级 34 + 六级 34 = 68」而列表只有 66 套的对不上。
   const [cet4Count, cet6Count] = await Promise.all([
-    prisma.paper.count({ where: { level: "CET4" } }),
-    prisma.paper.count({ where: { level: "CET6" } }),
+    prisma.paper.count({ where: { level: "CET4", hidden: false } }),
+    prisma.paper.count({ where: { level: "CET6", hidden: false } }),
   ]);
 
   // 仅取「作答 → 所属试卷」这一条链路，够算每套卷的进度
