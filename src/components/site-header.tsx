@@ -1,3 +1,4 @@
+import { Fragment } from "react";
 import Link from "next/link";
 import { auth } from "@/lib/auth";
 
@@ -10,6 +11,7 @@ export async function SiteHeader({
 }: {
   active?:
     | "home"
+    | "papers"
     | "arcade"
     | "create"
     | "vocab"
@@ -25,34 +27,41 @@ export async function SiteHeader({
   type NavKey = NonNullable<Parameters<typeof SiteHeader>[0]["active"]>;
 
   // 导航顺序 = 使用顺序：先读（闯关）再写（创作），其余是个人数据。
-  // 8 个入口在 320/390 上会折成两行，宁可多一行也不砍入口——
-  // 收藏/排行藏进「我的」会让老用户以为功能没了。
+  // 宁可多一行也不砍入口——收藏/排行藏进「我的」会让老用户以为功能没了。
+  // 「试卷库」是独立页 /papers：点进去只有题库，不夹带首页的 Hero 与学习线。
   const links: { href: string; label: string; key: NavKey }[] = [
     { href: "/", label: "首页", key: "home" },
     { href: "/arcade", label: "闯关", key: "arcade" },
     { href: "/create", label: "创作", key: "create" },
     { href: "/vocab", label: "生词本", key: "vocab" },
     { href: "/solve/photo", label: "搜题", key: "solve" },
+    { href: "/papers", label: "试卷库", key: "papers" },
     { href: "/mistakes", label: "错题", key: "mistakes" },
     { href: "/favorites", label: "收藏", key: "favorites" },
     { href: "/leaderboard", label: "排行", key: "leaderboard" },
     { href: "/profile", label: "我的", key: "profile" },
   ];
 
+  // 加第 11 项前必须重算断点：≥1024 单行内容 ≈880px / 可用 984px，
+  // 余量 ≈104px ≈ 2 项（按已登录态算，头像+用户名比「登录/注册」宽）。
+  // nav 已移除 overflow-x-auto，没有横向滚动兜底。
+
   return (
+    // <640 段 sticky 实测约 91px（品牌行 + 单行导航），比折两行时省 34px。
+    // 若收到遮挡反馈：第一优先取消 <640 的 sticky，不得删导航项或缩小触控目标。
     <header className="sticky top-0 z-30 border-b border-line bg-paper/85 backdrop-blur-sm">
       {/* 小屏适配：品牌 + 登录一行，导航独占第二行。
           之前 414px 宽下 nav 被挤到 33px，五个中文标签逐字竖排，手机上像乱码。
           用 flex-wrap + order 控制换行，sm 以上恢复单行原布局。 */}
-      <div className="mx-auto flex max-w-[1180px] flex-wrap items-center gap-x-3 gap-y-1 px-4 py-2 sm:h-14 sm:flex-nowrap sm:gap-6 sm:px-5 sm:py-0">
+      <div className="mx-auto flex max-w-[1180px] flex-wrap items-center gap-x-3 gap-y-2 px-4 py-2 sm:py-1 lg:h-14 lg:flex-nowrap lg:gap-6 lg:px-5 lg:py-0">
         <Link href="/" className="group order-1 flex shrink-0 items-baseline gap-2 whitespace-nowrap">
           <span className="font-serif text-[19px] tracking-tight text-ink">左文右题</span>
-          <span className="hidden text-[10px] tracking-[0.22em] text-ink-mute uppercase sm:inline">
+          <span className="hidden text-[10px] tracking-[0.22em] text-ink-mute uppercase lg:inline">
             CET Reading
           </span>
         </Link>
 
-        <div className="order-2 ml-auto flex shrink-0 items-center gap-3 sm:order-3">
+        <div className="order-2 ml-auto flex shrink-0 items-center gap-3 lg:order-3">
           {user ? (
             <Link
               href="/profile"
@@ -73,22 +82,41 @@ export async function SiteHeader({
           )}
         </div>
 
-        {/* 小屏：标签允许换行。之前是 overflow-x-auto，320px 宽（iPhone SE 一代）
-            下「我的」被裁在滚动区外，用户以为没有这个入口。换行宁可多占一行。 */}
-        <nav className="order-3 flex w-full flex-wrap items-center gap-1 sm:order-2 sm:ml-2 sm:w-auto sm:shrink sm:flex-nowrap sm:overflow-x-auto">
-          {links.map((link) => (
-            <Link
-              key={link.href}
-              href={link.href}
-              className={`shrink-0 whitespace-nowrap rounded px-2 py-1.5 text-[12.5px] transition-colors sm:px-2.5 sm:text-[13px] ${
-                active === link.key
-                  ? "bg-ink text-paper"
-                  : "text-ink-soft hover:bg-paper-deep hover:text-ink"
-              }`}
-            >
-              {link.label}
-            </Link>
-          ))}
+        {/* 小屏：10 个入口保持单行，横向滑动选择，不再折成两行。
+           右端做了 18px 渐隐，提示「后面还有」——横向滚动最容易踩的坑是
+           入口被滑出视野后用户以为没有（3 年前 320px 下「我的」就这么丢过）。
+           当前页用「文字加深 + 2px 朱砂短下划线」标记，比整块反白按钮轻。 */}
+        <nav
+          tabIndex={0}
+          aria-label="主导航"
+          className="order-3 flex w-full items-center gap-0 overflow-x-auto overscroll-x-contain [-ms-overflow-style:none] [mask-image:linear-gradient(to_right,black_0,black_calc(100%-26px),transparent_100%)] [scrollbar-width:none] lg:order-2 lg:ml-2 lg:w-auto lg:shrink lg:flex-nowrap lg:overflow-visible lg:[mask-image:none] [&::-webkit-scrollbar]:hidden"
+        >
+          {links.map((link) => {
+            const isActive = active === link.key;
+            return (
+              <Fragment key={link.href}>
+                <Link
+                  href={link.href}
+                  aria-current={isActive ? "page" : undefined}
+                  className={`shrink-0 whitespace-nowrap rounded px-1.5 py-2 text-[12px] transition-colors sm:py-1 lg:px-2.5 lg:py-1.5 lg:text-[12.5px] ${
+                    isActive
+                      ? "text-ink hover:bg-transparent"
+                      : "text-ink-soft hover:bg-paper-deep hover:text-ink"
+                  }`}
+                >
+                  <span className="relative inline-block">
+                    {link.label}
+                    {isActive && (
+                      <span
+                        aria-hidden="true"
+                        className="absolute -bottom-[3px] left-0 h-[2px] w-full rounded-[2px] bg-accent"
+                      />
+                    )}
+                  </span>
+                </Link>
+              </Fragment>
+            );
+          })}
         </nav>
       </div>
     </header>
