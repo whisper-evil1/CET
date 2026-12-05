@@ -1,6 +1,7 @@
 import { Fragment } from "react";
 import Link from "next/link";
 import { auth } from "@/lib/auth";
+import { SignInCenter } from "./sign-in-center";
 
 /**
  * 全站顶部导航（服务端组件，直接读会话）。
@@ -13,21 +14,22 @@ export async function SiteHeader({
     | "home"
     | "papers"
     | "arcade"
+    | "study"
     | "create"
     | "vocab"
+    | "solve"
     | "favorites"
     | "profile"
     | "leaderboard"
-    | "mistakes"
-    | "solve";
+    | "mistakes";
 }) {
   const session = await auth();
   const user = session?.user;
 
   type NavKey = NonNullable<Parameters<typeof SiteHeader>[0]["active"]>;
 
-  // 导航顺序 = 使用顺序：先读（闯关）再写（创作），其余是个人数据。
-  // 宁可多一行也不砍入口——收藏/排行藏进「我的」会让老用户以为功能没了。
+  // 导航顺序 = 使用顺序：先读（闯关）再背（生词本）再写（创作），其余是个人数据。
+  // 背单词（词书/词本管理）已并入「生词本」，不再单独一个入口。
   // 「试卷库」是独立页 /papers：点进去只有题库，不夹带首页的 Hero 与学习线。
   const links: { href: string; label: string; key: NavKey }[] = [
     { href: "/", label: "首页", key: "home" },
@@ -62,6 +64,7 @@ export async function SiteHeader({
         </Link>
 
         <div className="order-2 ml-auto flex shrink-0 items-center gap-3 lg:order-3">
+          {user && <SignInCenter />}
           {user ? (
             <Link
               href="/profile"

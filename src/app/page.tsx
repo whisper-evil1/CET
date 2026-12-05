@@ -3,6 +3,8 @@ import { prisma } from "@/lib/prisma";
 import { auth } from "@/lib/auth";
 import { SiteHeader } from "@/components/site-header";
 import { PaperLibrary } from "@/components/paper-library";
+import { PaperFilterBar } from "@/components/papers/paper-filter-bar";
+import { CreationShowcase } from "@/components/create/creation-showcase";
 
 export const dynamic = "force-dynamic";
 
@@ -16,11 +18,11 @@ export const dynamic = "force-dynamic";
 export default async function HomePage({
   searchParams,
 }: {
-  searchParams: Promise<{ level?: string }>;
+  searchParams: Promise<{ level?: string; year?: string; q?: string; full?: string }>;
 }) {
   const session = await auth();
   const userId = session?.user?.id ?? null;
-  const { level } = await searchParams;
+  const { level, year, q, full } = await searchParams;
   // 只认 CET4 / CET6，其余当全部
   const activeLevel = level === "CET4" || level === "CET6" ? level : null;
 
@@ -33,11 +35,52 @@ export default async function HomePage({
         select: {
           id: true,
           title: true,
+          section: { select: { type: true } },
           _count: { select: { questions: true } },
         },
       },
     },
   });
+
+  /**
+   * 筛选在内存里做：卷库就 66 套，一次取回后过滤比拼十条 where 条件更直观，
+   * 也能同时按「题量是否齐全」「年份」「关键词」三个维度叠着筛。
+   */
+  const questionCountOf = (paper: (typeof papers)[number]) =>
+    paper.passages.reduce((sum, p) => sum + p._count.questions, 0);
+
+  /** 副标题按板块汇总：列八段材料名会把一屏塞满，用户其实只关心「有没有听力、多少题」 */
+  const sectionsOf = (paper: (typeof papers)[number]) => {
+    const by = new Map<string, number>();
+    for (const passage of paper.passages) {
+      const type = passage.section?.type ?? "reading";
+      by.set(type, (by.get(type) ?? 0) + passage._count.questions);
+    }
+    return by;
+  };
+  const keyword = (q ?? "").trim().toLowerCase();
+  const yearWanted = year && /^\d{4}$/.test(year) ? Number(year) : null;
+  const onlyFull = full === "1";
+
+  const visiblePapers = papers.filter((paper) => {
+    if (yearWanted && paper.year !== yearWanted) return false;
+    if (onlyFull && questionCountOf(paper) < 57) return false;
+    if (!keyword) return true;
+    const haystack = [
+      paper.title,
+      paper.level,
+      paper.level === "CET4" ? "四级" : "六级",
+      paper.year ? `${paper.year}年${paper.month ?? ""}月` : "",
+      ...paper.passages.map((p) => p.title ?? ""),
+    ]
+      .join(" ")
+      .toLowerCase();
+    return haystack.includes(keyword);
+  });
+
+  const availableYears = Array.from(
+    new Set(papers.map((p) => p.year).filter((y): y is number => typeof y === "number")),
+  ).sort((a, b) => b - a);
 
   // 两级各自的卷子数，给 Tab 显示徽标
   const [cet4Count, cet6Count] = await Promise.all([
@@ -272,54 +315,21 @@ export default async function HomePage({
           </div>
         </section>
 
-        {/* ============ 创作平台：两条横条 ============ */}
-        <section className="mt-8">
-          <div className="mb-2.5 flex items-baseline justify-between">
-            <h2 className="font-serif text-[17px] text-ink">创作平台</h2>
-            <Link
-              href="/create"
-              className="text-[12.5px] text-ink-mute transition-colors hover:text-accent"
-            >
-              作品库{creationCount > 0 ? ` · ${creationCount} 件` : ""} →
-            </Link>
-          </div>
-          <div className="grid gap-2.5 sm:grid-cols-2">
-            {[
-              { href: "/create/novel", seal: "译", name: "小说英译改编", desc: "段级对照 · 专名表", tint: "tile-rose" },
-              { href: "/create/video", seal: "影", name: "短视频出海", desc: "标题 · 钩子 · 分镜 · 字幕", tint: "tile-sky" },
-            ].map((item) => (
-              <Link
-                key={item.href}
-                href={item.href}
-                className="card-soft flex items-center gap-2.5 px-3.5 py-3 transition-colors hover:border-accent/40"
-              >
-                <span
-                  className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-[7px] font-serif text-[13.5px] ${item.tint}`}
-                >
-                  {item.seal}
-                </span>
-                <span className="min-w-0 flex-1">
-                  <span className="block font-serif text-[14.5px] text-ink">{item.name}</span>
-                  <span className="mt-0.5 block truncate text-[12.5px] text-ink-mute">
-                    {item.desc}
-                  </span>
-                </span>
-                <span className="shrink-0 text-[12.5px] text-accent">→</span>
-              </Link>
-            ))}
-          </div>
-        </section>
+        {/* ============ 创作平台：效果示例 + 创作教程（远端新增展示区） ============ */}
+        <CreationShowcase />
 
         {/* ============ 试卷库：按年份折叠 ============ */}
         <section className="mt-8">
           <PaperLibrary
-            papers={papers}
+            papers={visiblePapers}
             answeredByPaper={answeredByPaper}
             cet4Count={cet4Count}
             cet6Count={cet6Count}
             activeLevel={activeLevel}
             basePath="/"
             sectionId="papers"
+            years={availableYears}
+            totalPapers={papers.length}
           />
         </section>
 

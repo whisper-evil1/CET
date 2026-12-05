@@ -35,6 +35,8 @@ export type TranscriptLine = {
   start: number;
   end: number;
   text: string;
+  /** 逐句中译（真题解析站提供时有；口语化对话连着读会看不懂） */
+  zh?: string;
 };
 
 /** Section 类型 */
@@ -46,6 +48,8 @@ export type PracticeSection = {
   order: number;
   type: SectionType;
   title: string;
+  /** 口径说明：真题出处 / 与哪一套共用 / 仿真稿 */
+  note?: string | null;
   timeLimit: number | null;
   passages: PracticePassage[];
 };
@@ -125,7 +129,10 @@ export type PaperSummary = {
   month: number | null;
   /** 同场考试的第几套（1/2/3） */
   setNo: number | null;
-  /** official = 官方原题；simulated = 按官方结构编写的仿真材料 */
+  /**
+   * official = 整卷官方原题；hybrid = 听力为历年真题、其余部分仍是仿真稿；
+   * simulated = 全卷按官方结构编写。页面按这个三态显示徽标，不把仿真标成真题。
+   */
   origin: string;
   /** ready = 正文齐备可练；draft = 结构已建、正文待补 */
   status: string;

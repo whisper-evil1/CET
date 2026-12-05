@@ -4,7 +4,10 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { apiFetch } from "@/lib/api-client";
 import type { VocabItem, VocabQueue } from "@/lib/types";
-import { GameHud, StarRow } from "./game-hud";
+import { speakText } from "@/lib/pronounce";
+import type { PoolWord } from "./word-pool";
+import { ComboBurst, GameHud, StarRow, comboPraise } from "./game-hud";
+import { createVoiceQueue, sleep } from "@/lib/voice-queue";
 
 /**
  * 趣味背单词：释义四选一闯关。
@@ -95,6 +98,9 @@ function shuffle<T>(list: T[]): T[] {
 }
 
 /** 用别的词的释义当干扰项；释义太短或重复的跳过，凑不满就少给几个选项 */
+const posOf = (item: VocabItem): string =>
+  (item.definitions?.[0]?.pos || "").split(/[.,，、/]/)[0]?.trim().toLowerCase() ?? "";
+
 function buildRounds(items: VocabItem[]): Round[] {
   // 先把不可能是真词的条目剔掉 —— 它们既不能当题面，也不能当干扰项
   const pool = items.filter((item) => isPlayable(item));
@@ -106,7 +112,13 @@ function buildRounds(items: VocabItem[]): Round[] {
     const correct = defOption(item);
     const seen = new Set<string>([correct]);
     const distractors: string[] = [];
-    const others = shuffle(pool.filter((p) => p.id !== item.id));
+    // 同词性的词先当干扰项：system 是 n，旁边摆 adv. 以后 / adv. 也许，
+    // 不用看词义就知道排除，等于白送一分
+    const targetPos = posOf(item);
+    const others = shuffle(pool.filter((p) => p.id !== item.id)).sort((a, b) => {
+      const score = (w: VocabItem) => (targetPos && posOf(w) === targetPos ? 0 : 1);
+      return score(a) - score(b);
+    });
     for (const other of others) {
       const text = defOption(other);
       if (seen.has(text) || text.length < 2) continue;
@@ -116,9 +128,11 @@ function buildRounds(items: VocabItem[]): Round[] {
     }
     if (distractors.length < 3) continue;
 
-    const options = shuffle(
-      [correct].concat(distractors).map((text, i) => ({ key: String.fromCharCode(65 + i), text })),
-    );
+    // 先打乱文案再贴 A/B/C/D：先贴字母再打乱，界面上会出现 A、B、D、C 这种顺序
+    const options = shuffle([correct].concat(distractors)).map((text, i) => ({
+      key: String.fromCharCode(65 + i),
+      text,
+    }));
     const answer = options.find((o) => o.text === correct);
     if (!answer) continue;
     rounds.push({ item, options, answerKey: answer.key });
@@ -131,6 +145,50 @@ function starsFor(accuracy: number): number {
   if (accuracy >= 70) return 2;
   if (accuracy >= 50) return 1;
   return 0;
+}
+
+/**
+ * 词书兜底词 → VocabItem。
+ *
+ * 起因：新用户生词本是空的，`/api/vocab/queue` 返回 0 条，
+ * 这一关直接停在「词库还没词」的空态 —— 从游戏厅点进来什么都玩不了。
+ * 配对四连早就用 `/api/vocab/game-pool` 做了词书兜底，这一关补上同一套兜底。
+ *
+ * 词书词的 id 置空：它不在任何人的生词本里，答完没有可回写的行，
+ * 写回前判空跳过即可（见 submit）。
+ */
+function poolToVocabItem(p: {
+  word: string;
+  phonetic: string | null;
+  definition: string;
+  pos: string;
+  rank: number | null;
+}): VocabItem {
+  return {
+    // 合成唯一 id：buildRounds 靠 id 去重挑干扰项，全空会被当成同一个词，凑不出四个选项
+    id: `book:${p.word.toLowerCase()}`,
+    word: p.word,
+    phonetic: p.phonetic,
+    definitions: [{ pos: p.pos || "", zh: p.definition }],
+    example: null,
+    exampleZh: null,
+    sourceContext: null,
+    reviewCount: 0,
+    status: "learning",
+    createdAt: new Date(0).toISOString(),
+    dueAt: null,
+    dueLabel: "词书",
+    overdue: false,
+    intervalDays: 0,
+    ease: 2.5,
+    lapses: 0,
+    priority: 0,
+    reason: "词书高频词",
+    examRank: p.rank,
+    examTags: null,
+    source: "wordbook",
+    wordbookId: null,
+  };
 }
 
 type Phase = "loading" | "empty" | "error" | "playing" | "result";
@@ -150,9 +208,20 @@ export function VocabGame() {
   const [hearts, setHearts] = useState(MAX_HEARTS);
   const [outOfHearts, setOutOfHearts] = useState(false);
   const [results, setResults] = useState<boolean[]>([]);
+  /** 本局词是否来自词书兜底（生词本不足一局时为 true） */
+  const [fromBook, setFromBook] = useState(false);
+  /** 当前词是否正在发音（喇叭按钮的呼吸态） */
+  const [speaking, setSpeaking] = useState(false);
+  /** 发音失败时的可见提示：安卓部分内置浏览器两种通道都用不了 */
+  const [audioHint, setAudioHint] = useState("");
 
   const timerRef = useRef<number | null>(null);
   const advanceRef = useRef<number | null>(null);
+  const praiseRef = useRef<number | null>(null);
+  /** 自动发音走同一条队列，鼓励语和下一个单词不会叠在一起 */
+  const voice = useRef(createVoiceQueue()).current;
+  /** 当前该读哪个词：队列排到时如果已经换词了，就跳过这条过期的 */
+  const liveWord = useRef("");
 
   const clearTimers = useCallback(() => {
     if (timerRef.current !== null) {
@@ -163,6 +232,10 @@ export function VocabGame() {
       window.clearTimeout(advanceRef.current);
       advanceRef.current = null;
     }
+    if (praiseRef.current !== null) {
+      window.clearTimeout(praiseRef.current);
+      praiseRef.current = null;
+    }
   }, []);
 
   const load = useCallback(async () => {
@@ -170,12 +243,26 @@ export function VocabGame() {
     setErrorText("");
     try {
       const queue = await apiFetch<VocabQueue>("/api/vocab/queue?limit=60&includeMastered=0");
-      const list = queue.items ?? [];
-      const built = buildRounds(list);
+      let built = buildRounds(queue.items ?? []);
+
+      // 生词本不够一局时用词书兜底，否则新用户点进来只会看到「词库还没词」
+      let usedBook = false;
+      if (built.length < 3) {
+        const pool = await apiFetch<{ items: PoolWord[] }>(
+          "/api/vocab/game-pool?size=40&level=cet4",
+        );
+        const bookRounds = buildRounds((pool.items ?? []).map(poolToVocabItem));
+        if (bookRounds.length > built.length) {
+          built = bookRounds;
+          usedBook = true;
+        }
+      }
+
       if (built.length === 0) {
         setPhase("empty");
         return;
       }
+      setFromBook(usedBook);
       setRounds(built);
       setIndex(0);
       setPicked(null);
@@ -201,10 +288,37 @@ export function VocabGame() {
   }, [load, clearTimers]);
 
   const round = rounds[index];
+  const currentWord = round?.item.word ?? "";
+
+  /** 读一个词：先音频文件、再语音合成，两条都不通才提示（与做题页同一套通道） */
+  const speakWord = useCallback(async (text: string, manual = false, rate = 0.95) => {
+    if (!text) return;
+    setSpeaking(true);
+    const channel = await speakText(text, "en", rate);
+    setSpeaking(false);
+    if (manual) {
+      setAudioHint(channel === "failed" ? "这台设备的浏览器发不了声，换 Chrome / Safari 试试" : "");
+    }
+  }, []);
+
+  /* 每换一个词自动读一遍：背单词的第一步是听清读音，不是先猜释义。
+     首次进入时浏览器可能拦掉「无手势播放」，此时静默失败，点喇叭即可。 */
+  useEffect(() => {
+    liveWord.current = currentWord;
+    if (phase !== "playing" || !currentWord) return;
+    const word = currentWord;
+    // 排队：如果上一条鼓励语还在说，等它说完再读这个词
+    voice.enqueue(async () => {
+      if (liveWord.current !== word) return; // 已经翻到别的词了，别补读
+      await speakWord(word);
+    });
+  }, [phase, currentWord, speakWord, voice]);
 
   const submit = useCallback(
     (grade: "good" | "again") => {
       if (!round) return;
+      // 词书兜底词的合成 id 以 book: 开头，生词本里没有这一行，不回写记忆曲线
+      if (!round.item.id || round.item.id.startsWith("book:")) return;
       void apiFetch(`/api/vocab/${round.item.id}/review`, {
         method: "POST",
         body: JSON.stringify({ grade }),
@@ -226,19 +340,35 @@ export function VocabGame() {
       setResults((list) => list.concat([ok]));
 
       if (ok) {
+        const nextCombo = combo + 1;
         setCorrectCount((n) => n + 1);
-        setCombo((c) => {
-          const next = c + 1;
-          setPeakCombo((peak) => (next > peak ? next : peak));
-          setScore((s) => s + 10 + Math.min(next, 5) * 2);
-          return next;
-        });
+        setCombo(nextCombo);
+        setPeakCombo((peak) => (nextCombo > peak ? nextCombo : peak));
+        setScore((s) => s + 10 + Math.min(nextCombo, 5) * 2);
+        // 连击到 3/5/8/10 时给一句鼓励语音，和画面彩蛋同时发生
+        const praise = comboPraise(nextCombo);
+        if (praise) {
+          if (praiseRef.current !== null) window.clearTimeout(praiseRef.current);
+          /*
+           * 鼓励语也进队列，并且先占位：这样 700ms 后切词时，
+           * 新单词会排在它后面，不会出现「两句人声同时响」。
+           * 300ms 是让画面彩蛋先炸开、再开口的节奏。
+           */
+          voice.enqueue(async () => {
+            await sleep(300);
+            // 期间如果用户已经切词，这句鼓励就不念了，免得和正在读的单词抢
+            if (liveWord.current !== round.item.word) return;
+            await speakWord(praise.say, false, 1.05);
+          });
+        }
       } else {
         setCombo(0);
         setHearts(nextHearts);
         setWrong((list) =>
           list.concat([{ word: round.item.word, answer: defText(round.item) }]).slice(0, 12),
         );
+        // 错了先把这个词的读音补上：记住声音比记住四个汉字管用
+        void speakWord(round.item.word, false, 0.9);
       }
 
       const dead = nextHearts <= 0;
@@ -261,7 +391,7 @@ export function VocabGame() {
         });
       }, FEEDBACK_MS);
     },
-    [hearts, picked, round, rounds.length, submit],
+    [combo, hearts, picked, round, rounds.length, speakWord, submit],
   );
 
   // 倒计时：到 0 按「没答上来」处理，计入错题
@@ -417,7 +547,8 @@ export function VocabGame() {
   if (!round) return null;
 
   return (
-    <div className="card-soft mt-5 overflow-hidden">
+    <div className="card-soft relative mt-5 overflow-hidden">
+      <ComboBurst combo={combo} />
       <GameHud
         hearts={hearts}
         maxHearts={MAX_HEARTS}
@@ -430,16 +561,40 @@ export function VocabGame() {
         timer={{ left, total: SECONDS_PER_WORD }}
       />
 
-      <div className="px-4 py-6 sm:px-6 sm:py-8">
-        <p className="text-[10.5px] tracking-[0.22em] text-ink-mute uppercase">选出正确释义</p>
-        <p className="mt-2 break-words font-serif text-[30px] leading-tight text-ink sm:text-[38px]">
-          {round.item.word}
+      {fromBook && (
+        <p className="border-b border-line-soft bg-surface px-4 py-2 text-[11px] leading-[1.6] text-ink-mute sm:px-6">
+          本局词来自四级词书（还没进你的生词本），答完不写记忆曲线。
         </p>
-        {round.item.phonetic && (
-          <p className="mt-1 font-mono text-[12px] text-ink-mute">{round.item.phonetic}</p>
-        )}
+      )}
 
-        <ul className="mt-6 grid gap-2.5 sm:grid-cols-2">
+      {/* 桌面端把赛道撑起来：一屏里只有中间一小块，会像在看缩略图 */}
+      <div className="flex flex-col px-5 py-8 sm:min-h-[min(66vh,600px)] sm:px-9 sm:py-11">
+        {/* 词区（标签 + 单词 + 音标）必须是一个整体：拆成三个兄弟，justify-between 会把音标甩到卡片中间 */}
+        <div className="flex flex-1 flex-col justify-center pt-2">
+          <p className="text-[10.5px] tracking-[0.22em] text-ink-mute uppercase">选出正确释义</p>
+          <div className="mt-3 flex flex-wrap items-center gap-3">
+            <p className="break-words font-serif text-[32px] leading-tight g-ink sm:text-[46px]">
+              {round.item.word}
+            </p>
+            <button
+              type="button"
+              onClick={() => void speakWord(round.item.word, true)}
+              aria-label="播放单词读音"
+              title="听读音"
+              className={`inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full border border-[#e7dfd2] text-[16px] transition-colors hover:border-[var(--game-blue)] hover:text-[var(--game-blue)] ${
+                speaking ? "speaking-pulse bg-[var(--game-blue-soft)] text-[var(--game-blue)]" : "bg-white text-[var(--game-blue-deep)]"
+              }`}
+            >
+              🔊
+            </button>
+          </div>
+          {round.item.phonetic && (
+            <p className="mt-1.5 font-mono text-[12.5px] text-ink-mute">{round.item.phonetic}</p>
+          )}
+          {audioHint && <p className="mt-1 text-[11.5px] text-wrong">{audioHint}</p>}
+        </div>
+
+        <ul className="grid gap-3 pt-8 sm:grid-cols-2">
           {round.options.map((option) => {
             const isAnswer = option.key === round.answerKey;
             const isPicked = picked === option.key;
@@ -457,7 +612,7 @@ export function VocabGame() {
                   type="button"
                   disabled={revealed}
                   onClick={() => decide(option.key)}
-                  className={`flex min-h-[52px] w-full items-start gap-3 rounded-[11px] border px-3.5 py-3 text-left text-[13px] leading-[1.6] transition-colors ${tone}`}
+                  className={`flex min-h-[58px] w-full items-start gap-3 rounded-[12px] border px-4 py-3.5 text-left text-[13.5px] leading-[1.6] transition-colors ${tone}`}
                 >
                   <span className="mt-[1px] shrink-0 font-mono text-[11px] opacity-70">
                     {option.key}

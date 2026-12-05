@@ -5,7 +5,8 @@ import Link from "next/link";
 import { apiFetch } from "@/lib/api-client";
 import { ComboBadge, TimerRing } from "./game-hud";
 import { GameError, GameIntro, GameLoading } from "./match-ui";
-import { getBest, localProgress, saveBest, saveLocalProgress, shuffle, shortDef } from "./word-pool";
+import { getBest, localProgress, saveBest, saveLocalProgress, shortDef } from "./word-pool";
+import { speakText } from "@/lib/pronounce";
 
 /**
  * 单词消消乐（移植自参考站的 blastlv：12 关关卡制消除）。
@@ -169,6 +170,11 @@ export function BlastLevelsGame() {
   const onPick = (key: string) => {
     if (view !== "playing" || locked) return;
     if (cleared.includes(key) || picked.includes(key)) return;
+
+    // 点到英文卡就把它读出来：词汇类关卡统一「看到词就能听到音」，
+    // 不要求用户先去别处按喇叭。
+    const hitTile = tileByKey.current.get(key);
+    if (hitTile?.kind === "en") void speakText(hitTile.text, "en", 0.95);
 
     const next = [...picked, key];
     setPicked(next);

@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { speakText } from "@/lib/pronounce";
 import { ComboBadge, LevelDots, TimerRing } from "./game-hud";
 import { GameError, GameIntro, GameLoading, GameResult } from "./match-ui";
 import { reviewPoolWord, pickDistinct, shortDef, starsFor, useWordPool, type PoolWord } from "./word-pool";
@@ -135,7 +136,12 @@ export function BlastGame() {
 
     const next = [...picked, key];
     setPicked(next);
-    if (next.length < 2) return;
+    if (next.length < 2) {
+      // 点英文牌先把读音放出来：这一关练的是「形 ↔ 义」，声音是同一条记忆线索
+      const tile = tileByKey.get(key);
+      if (tile?.kind === "en") void speakText(tile.text, "en", 0.95);
+      return;
+    }
 
     const first = tileByKey.get(next[0]);
     const second = tileByKey.get(next[1]);
@@ -155,6 +161,7 @@ export function BlastGame() {
       const nextCount = clearedCount + 1;
       setClearedCount(nextCount);
       reviewPoolWord(words[first.pair], "good");
+      if (words[first.pair]) void speakText(words[first.pair].word, "en", 0.95);
       if (nextCount >= PAIRS) {
         stopTimers();
         setPhase("result");

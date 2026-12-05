@@ -9,11 +9,11 @@
  *   蓝 #3882f6 主 / 浅蓝 #eaf1fe 底 / 琥珀 #f59e0b 强调 / 绿 #10b981 通过
  */
 
-const BLUE = "#3882f6";
-const BLUE_SOFT = "#eaf1fe";
-const AMBER = "#f59e0b";
-const GREEN = "#10b981";
-const LINE = "#dfe4ec";
+const BLUE = "#a8817a";
+const BLUE_SOFT = "#f8f1ef";
+const AMBER = "#c09a67";
+const GREEN = "#8aa894";
+const LINE = "#ece4d9";
 
 /* ---------------- 主 Banner 插画：摊开的书 + 飞出的词卡 ---------------- */
 
@@ -22,27 +22,27 @@ export function BannerArt() {
     <svg viewBox="0 0 320 220" className="h-full w-full" aria-hidden="true" role="presentation" preserveAspectRatio="xMidYMid slice">
       {/* 背景色块：两层椭圆，代替模糊阴影，避免 filter 在旧内核上发灰 */}
       <ellipse cx="176" cy="120" rx="140" ry="96" fill={BLUE_SOFT} />
-      <ellipse cx="232" cy="72" rx="62" ry="46" fill="#f3f7ff" />
+      <ellipse cx="232" cy="72" rx="62" ry="46" fill="#f6f1fb" />
 
       {/* 摊开的书 */}
       <path
         d="M62 132c22-12 42-12 60 0 18-12 38-12 60 0v56c-22-11-42-11-60 0-18-11-38-11-60 0z"
         fill="#ffffff"
-        stroke="#cfe0fb"
+        stroke="#e9dcd6"
         strokeWidth="2"
       />
-      <path d="M122 132v56" stroke="#cfe0fb" strokeWidth="2" />
+      <path d="M122 132v56" stroke="#e9dcd6" strokeWidth="2" />
       {/* 书页上的字行 */}
       <path
         d="M78 146h32M78 158h32M78 170h22M134 146h32M134 158h32M134 170h22"
-        stroke="#dfe4ec"
+        stroke={LINE}
         strokeWidth="3"
         strokeLinecap="round"
       />
 
       {/* 飞出的词卡 1：ABC */}
       <g transform="rotate(-8 246 44)">
-        <rect x="206" y="26" width="80" height="40" rx="10" fill="#ffffff" stroke="#e6eefc" strokeWidth="2" />
+        <rect x="206" y="26" width="80" height="40" rx="10" fill="#ffffff" stroke="#efe3e0" strokeWidth="2" />
         <text x="246" y="53" textAnchor="middle" fontSize="17" fontWeight="700" fill={BLUE} fontFamily="monospace">
           ABC
         </text>
@@ -50,7 +50,7 @@ export function BannerArt() {
 
       {/* 飞出的词卡 2：词 */}
       <g transform="rotate(6 84 44)">
-        <rect x="48" y="24" width="52" height="46" rx="12" fill="#fff8e8" stroke="#f6e3ba" strokeWidth="2" />
+        <rect x="48" y="24" width="52" height="46" rx="12" fill="#fbf4e7" stroke="#f0e0c8" strokeWidth="2" />
         <text x="74" y="55" textAnchor="middle" fontSize="20" fontWeight="700" fill={AMBER} fontFamily="serif">
           词
         </text>
@@ -62,9 +62,9 @@ export function BannerArt() {
 
       {/* 星点 */}
       <path d="M188 28l2.4 5.6 5.6 2.4-5.6 2.4L188 44l-2.4-5.6-5.6-2.4 5.6-2.4z" fill={AMBER} />
-      <path d="M292 106l1.8 4.2 4.2 1.8-4.2 1.8-1.8 4.2-1.8-4.2-4.2-1.8 4.2-1.8z" fill="#9dc0f8" />
-      <circle cx="152" cy="42" r="3.4" fill="#9dc0f8" />
-      <circle cx="34" cy="120" r="4" fill="#cfe0fb" />
+      <path d="M292 106l1.8 4.2 4.2 1.8-4.2 1.8-1.8 4.2-1.8-4.2-4.2-1.8 4.2-1.8z" fill="#d3c4e0" />
+      <circle cx="152" cy="42" r="3.4" fill="#e6d3cd" />
+      <circle cx="34" cy="120" r="4" fill="#eadfd4" />
     </svg>
   );
 }

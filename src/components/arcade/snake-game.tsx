@@ -17,12 +17,14 @@ import { firstSense, getBest, reviewPoolWord, saveBest, shuffle, useWordPool, ty
  *   - 防呆：不能直接 180° 掉头（会立刻撞死自己），和参考站一致
  */
 
-const CELL = 21;
-const COLS = 20;
-const ROWS = 20;
-const START_TICK_MS = 220;
-const MIN_TICK_MS = 110;
-const SPEEDUP_PER_FOOD = 4;
+const CELL = 28;
+const COLS = 16;
+const ROWS = 16;
+const START_TICK_MS = 240;
+const MIN_TICK_MS = 130;
+const SPEEDUP_PER_FOOD = 5;
+/** 两个食物之间至少隔几个格子：词卡比格子宽，太近会叠在一起看不清 */
+const FOOD_MIN_GAP = 4;
 
 type Point = { x: number; y: number };
 type Food = Point & { word: string; good: boolean };
@@ -30,14 +32,44 @@ type Food = Point & { word: string; good: boolean };
 type Phase = "intro" | "playing" | "result";
 
 function freeCell(snake: Point[], foods: Food[]): Point {
-  for (let t = 0; t < 200; t++) {
-    const x = Math.floor(Math.random() * COLS);
-    const y = Math.floor(Math.random() * ROWS);
-    if (!snake.some((s) => s.x === x && s.y === y) && !foods.some((f) => f.x === x && f.y === y)) {
-      return { x, y };
-    }
+  for (let t = 0; t < 300; t++) {
+    // 留出最外一圈：词卡比格子宽，贴着边界会画到画布外被切掉
+    const x = 1 + Math.floor(Math.random() * (COLS - 2));
+    const y = 1 + Math.floor(Math.random() * (ROWS - 2));
+    if (snake.some((s) => s.x === x && s.y === y)) continue;
+    // 词卡向左右各有溢出，食物挨太近会互相压住；按切比雪夫距离留出间隔
+    if (foods.some((f) => Math.max(Math.abs(f.x - x), Math.abs(f.y - y)) < FOOD_MIN_GAP)) continue;
+    return { x, y };
   }
-  return { x: 0, y: 0 };
+  return { x: 1, y: 1 };
+}
+
+/** 圆角矩形：旧内核没有 ctx.roundRect，用 arcTo 手写一份 */
+function roundRect(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  w: number,
+  h: number,
+  r: number,
+) {
+  const rr = Math.min(r, w / 2, h / 2);
+  ctx.beginPath();
+  ctx.moveTo(x + rr, y);
+  ctx.arcTo(x + w, y, x + w, y + h, rr);
+  ctx.arcTo(x + w, y + h, x, y + h, rr);
+  ctx.arcTo(x, y + h, x, y, rr);
+  ctx.arcTo(x, y, x + w, y, rr);
+  ctx.closePath();
+}
+
+/** 词卡字号：词越长字越小，但都不低于 12px，保证在 448px 画布里一眼能读 */
+function labelFont(word: string): { size: number; weight: number } {
+  const n = word.length;
+  if (n <= 5) return { size: 16, weight: 700 };
+  if (n <= 8) return { size: 15, weight: 600 };
+  if (n <= 11) return { size: 13.5, weight: 600 };
+  return { size: 12.5, weight: 600 };
 }
 
 export function SnakeGame() {
@@ -68,25 +100,99 @@ export function SnakeGame() {
     const ctx = canvas?.getContext("2d");
     if (!canvas || !ctx) return;
 
-    ctx.fillStyle = "#eef4e8";
-    ctx.fillRect(0, 0, canvas.width, canvas.height);
+    const W = canvas.width;
+    const H = canvas.height;
 
-    // 食物：目标词金黄、干扰词灰蓝，词太长截 8 个字符（21px 格子放不下）
-    ctx.textAlign = "center";
-    for (const food of foodsRef.current) {
+    // 底色跟站点纸张同色，格子线极淡 —— 只用来判断距离，不抢单词的注意力
+    ctx.fillStyle = "#f7f4ec";
+    ctx.fillRect(0, 0, W, H);
+    ctx.strokeStyle = "#eae3d6";
+    ctx.lineWidth = 1;
+    for (let i = 1; i < COLS; i += 1) {
+      const x = Math.round(i * CELL) + 0.5;
       ctx.beginPath();
-      ctx.arc(food.x * CELL + CELL / 2, food.y * CELL + CELL / 2, CELL / 2 - 3, 0, Math.PI * 2);
-      ctx.fillStyle = food.good ? "#f4b942" : "#9db2c4";
-      ctx.fill();
-      ctx.fillStyle = "#333";
-      ctx.font = "bold 10px 'Microsoft YaHei',sans-serif";
-      ctx.fillText(food.word.slice(0, 8), food.x * CELL + CELL / 2, food.y * CELL + CELL / 2 + 3);
+      ctx.moveTo(x, 0);
+      ctx.lineTo(x, H);
+      ctx.stroke();
+    }
+    for (let i = 1; i < ROWS; i += 1) {
+      const y = Math.round(i * CELL) + 0.5;
+      ctx.beginPath();
+      ctx.moveTo(0, y);
+      ctx.lineTo(W, y);
+      ctx.stroke();
     }
 
-    snakeRef.current.forEach((seg, index) => {
-      ctx.fillStyle = index === 0 ? "#4e9a3d" : "#79c267";
-      ctx.fillRect(seg.x * CELL + 1, seg.y * CELL + 1, CELL - 2, CELL - 2);
+    // 蛇身：圆角方块，头部深一档并带眼睛，方向一眼可辨
+    const snake = snakeRef.current;
+    snake.forEach((seg, index) => {
+      const x = seg.x * CELL + 2.5;
+      const y = seg.y * CELL + 2.5;
+      const s = CELL - 5;
+      if (index === 0) {
+        ctx.fillStyle = "#4f7146";
+        roundRect(ctx, x, y, s, s, 9);
+        ctx.fill();
+
+        const dir = dirRef.current;
+        const cx = seg.x * CELL + CELL / 2;
+        const cy = seg.y * CELL + CELL / 2;
+        const perp = 5;
+        const fwd = 4;
+        const ox = -dir.y * perp;
+        const oy = dir.x * perp;
+        const ex = cx + dir.x * fwd;
+        const ey = cy + dir.y * fwd;
+        for (const sign of [-1, 1]) {
+          ctx.fillStyle = "#ffffff";
+          ctx.beginPath();
+          ctx.arc(ex + ox * sign, ey + oy * sign, 2.7, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.fillStyle = "#243020";
+          ctx.beginPath();
+          ctx.arc(ex + ox * sign + dir.x * 1.1, ey + oy * sign + dir.y * 1.1, 1.2, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        return;
+      }
+      ctx.fillStyle = index % 2 === 0 ? "#93b487" : "#a3c096";
+      roundRect(ctx, x, y, s, s, 7);
+      ctx.fill();
     });
+
+    // 词卡：白底 + 细描边压在棋盘上；目标词用暖金边，干扰词用暖灰边
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    for (const food of foodsRef.current) {
+      const { size, weight } = labelFont(food.word);
+      ctx.font = `${weight} ${size}px "Microsoft YaHei","PingFang SC",sans-serif`;
+      const textW = ctx.measureText(food.word).width;
+      const w = Math.min(Math.max(textW + 20, CELL * 2.4), CELL * 4.9);
+      const h = Math.round(CELL * 0.94);
+      const cx = food.x * CELL + CELL / 2;
+      const cy = food.y * CELL + CELL / 2;
+      // 夹在画布内：贴边的食物不许把词卡画到外面去
+      const x = Math.min(Math.max(cx - w / 2, 4), W - w - 4);
+      const y = Math.min(Math.max(cy - h / 2, 4), H - h - 4);
+
+      ctx.save();
+      ctx.shadowColor = "rgba(48,38,24,0.16)";
+      ctx.shadowBlur = 8;
+      ctx.shadowOffsetY = 3;
+      ctx.fillStyle = food.good ? "#fff7e2" : "#f4f1ea";
+      roundRect(ctx, x, y, w, h, 9);
+      ctx.fill();
+      ctx.restore();
+
+      ctx.lineWidth = 2;
+      ctx.strokeStyle = food.good ? "#c08a2e" : "#b6ac9b";
+      roundRect(ctx, x, y, w, h, 9);
+      ctx.stroke();
+
+      ctx.fillStyle = food.good ? "#6b4a12" : "#4a443a";
+      // 以「卡片矩形」为基准居中，而不是格子中心：贴边时卡片被夹回来，字也要跟着走
+      ctx.fillText(food.word, x + w / 2, y + h / 2 + 1, w - 14);
+    }
   }, []);
 
   const newTarget = useCallback(() => {
@@ -275,12 +381,12 @@ export function SnakeGame() {
       <div className="px-3 py-4 sm:px-5 sm:py-5">
         <div className="rounded-[12px] g-blue-soft-bg px-4 py-2.5 text-center">
           <p className="text-[11.5px] g-blue-deep">吃掉释义为这条的单词</p>
-          <p className="mt-0.5 text-[15px] font-medium g-ink">「{targetDef}」</p>
+          <p className="mt-0.5 text-[17px] font-medium g-ink">「{targetDef}」</p>
         </div>
 
         <div
           className="mx-auto mt-3"
-          style={{ maxWidth: 420, touchAction: "none" }}
+          style={{ maxWidth: COLS * CELL, touchAction: "none" }}
           onPointerDown={(event) => {
             swipeRef.current = { x: event.clientX, y: event.clientY };
           }}
@@ -299,8 +405,8 @@ export function SnakeGame() {
             ref={canvasRef}
             width={COLS * CELL}
             height={ROWS * CELL}
-            className="block w-full rounded-[12px]"
-            style={{ background: "#eef4e8" }}
+            className="block w-full rounded-[12px] border border-[#e7dfd2]"
+            style={{ background: "#f7f4ec" }}
             aria-label="单词贪吃蛇游戏画面，滑动转向"
           />
         </div>

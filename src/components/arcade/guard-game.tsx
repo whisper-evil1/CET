@@ -257,7 +257,7 @@ export function GuardGame() {
           ref={canvasRef}
           width={WIDTH}
           height={HEIGHT}
-          className="mx-auto block w-full max-w-[460px] rounded-[12px]"
+          className="mx-auto block w-full max-w-[720px] rounded-[12px]"
           style={{ background: "#10142a" }}
           aria-label="单词保卫战游戏画面"
         />

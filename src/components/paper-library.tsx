@@ -1,11 +1,18 @@
 import Link from "next/link";
+import { PaperFilterBar } from "@/components/papers/paper-filter-bar";
 
 export type LibraryPaper = {
   id: string;
   level: string;
   title: string;
   status: string;
-  passages: { id: string; title: string | null; _count: { questions: number } }[];
+  origin?: string | null;
+  passages: {
+    id: string;
+    title: string | null;
+    section?: { type: string } | null;
+    _count: { questions: number };
+  }[];
 };
 
 type Props = {
@@ -21,6 +28,10 @@ type Props = {
   sectionId?: string;
   /** 独立页已有大标题，这里不再重复一个 h2 */
   hideTitle?: boolean;
+  /** 可选年份（降序），来自数据库 */
+  years?: number[];
+  /** 筛选前的总套数 */
+  totalPapers?: number;
 };
 
 /**
@@ -37,6 +48,8 @@ export function PaperLibrary({
   basePath,
   sectionId,
   hideTitle,
+  years = [],
+  totalPapers,
 }: Props) {
   // 按年份分组，近的在前
   const yearGroups: { year: string; items: LibraryPaper[] }[] = [];
@@ -50,6 +63,16 @@ export function PaperLibrary({
   yearGroups.sort((a, b) => (a.year < b.year ? 1 : a.year > b.year ? -1 : 0));
 
   const filterHref = (lvl?: string) => (lvl ? `${basePath}?level=${lvl}` : basePath);
+
+  /** 按板块汇总题量：只报「有没有听力、多少题」，不列八段材料名 */
+  const sectionsOf = (paper: LibraryPaper) => {
+    const by = new Map<string, number>();
+    for (const passage of paper.passages) {
+      const type = passage.section?.type ?? "reading";
+      by.set(type, (by.get(type) ?? 0) + passage._count.questions);
+    }
+    return by;
+  };
 
   return (
     <div id={sectionId} className={sectionId ? "scroll-mt-20" : undefined}>
@@ -86,6 +109,13 @@ export function PaperLibrary({
         </div>
       </div>
 
+      <PaperFilterBar
+        years={years}
+        total={totalPapers ?? papers.length}
+        shown={papers.length}
+        basePath={basePath}
+      />
+
       {yearGroups.map((group, index) => (
         <details
           key={group.year}
@@ -117,6 +147,18 @@ export function PaperLibrary({
               const progress = questionCount ? Math.round((stat.answered / questionCount) * 100) : 0;
               const isDraft = paper.status !== "ready";
 
+              // 副标题按板块汇总量，不列材料名
+              const by = sectionsOf(paper);
+              const parts: string[] = [];
+              if (by.get("listening")) parts.push(`听力 ${by.get("listening")} 题`);
+              if (by.get("reading")) parts.push(`阅读 ${by.get("reading")} 题`);
+              if (by.get("writing")) parts.push("写作");
+              if (by.get("translation")) parts.push("翻译");
+              const summary = `${parts.join(" · ")} · 共 ${questionCount} 题`;
+              // 三态：整卷真题 / 只有听力是真题 / 全仿真，别把仿真说成真题
+              const originLabel =
+                paper.origin === "official" ? "官方原题" : paper.origin === "hybrid" ? "听力真题" : "仿真材料";
+
               if (isDraft) {
                 return (
                   <li key={paper.id} className="border-b border-line-soft">
@@ -144,8 +186,22 @@ export function PaperLibrary({
                     <span className="w-9 shrink-0 font-mono text-[10.5px] tracking-wider text-accent">
                       {paper.level}
                     </span>
-                    <span className="min-w-0 flex-1 truncate font-serif text-[14.5px] text-ink group-hover/item:text-accent">
-                      {paper.title}
+                    <span className="min-w-0 flex-1">
+                      <span className="block truncate font-serif text-[14.5px] text-ink group-hover/item:text-accent">
+                        {paper.title}
+                      </span>
+                      <span className="mt-0.5 flex items-center gap-2 truncate text-[12px] text-ink-mute">
+                        <span
+                          className={`shrink-0 rounded-full px-1.5 py-0.5 text-[10.5px] ${
+                            paper.origin === "official"
+                              ? "bg-accent/8 text-accent/90"
+                              : "bg-line-soft text-ink-soft"
+                          }`}
+                        >
+                          {originLabel}
+                        </span>
+                        <span className="truncate">{summary}</span>
+                      </span>
                     </span>
                     <span className="hidden shrink-0 items-center gap-2 text-[10.5px] text-ink-mute sm:flex">
                       <span>

@@ -11,15 +11,15 @@ export default async function ArcadeVocabPage() {
   return (
     <div className="min-h-screen">
       <SiteHeader active="arcade" />
-      <main className="arcade-skin mx-auto max-w-[760px] px-4 pb-20 sm:px-5">
+      <main className="arcade-skin mx-auto w-full max-w-[1180px] px-4 pb-20 sm:px-6">
         <section className="pt-6 sm:pt-8">
           <div className="flex flex-wrap items-baseline gap-3">
             <h1 className="font-serif text-[24px] g-ink sm:text-[28px]">趣味背单词</h1>
             <span className="tile-jade rounded-full px-2 py-0.5 text-[11px]">释义四选一</span>
           </div>
-          <p className="mt-2 max-w-[52ch] text-[12.5px] leading-[1.85] g-mute sm:text-[13px]">
-            题目全部来自你的生词本，按优先级排序。答对 → 间隔拉长；答错或超时 → 10 分钟后再来一遍。
-            一轮 10 词，每题 20 秒，连击有额外加分。
+          <p className="mt-2 max-w-[86ch] text-[12.5px] leading-[1.85] g-mute sm:text-[13px]">
+            题目优先来自你的生词本，生词本不足一局时自动用四级词书高频词补齐，新用户也能直接开局。
+            答对 → 间隔拉长；答错或超时 → 10 分钟后再来一遍。一轮 10 词，每题 20 秒，连击有额外加分。
           </p>
         </section>
 

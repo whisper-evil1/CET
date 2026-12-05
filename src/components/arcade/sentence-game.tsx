@@ -5,6 +5,7 @@ import { GameIntro, GameResult } from "./match-ui";
 import { LevelDots } from "./game-hud";
 import { sample, saveBest, getBest, starsFor } from "./word-pool";
 import { SENTENCES } from "@/lib/game-sentences";
+import { speakText } from "@/lib/pronounce";
 
 /**
  * 句子重组（移植自参考站的 sentence）。
@@ -83,6 +84,8 @@ export function SentenceGame() {
       const nextRight = right + 1;
       setRight(nextRight);
       setMessage({ ok: true, text: "正确！这一句语序完全对" });
+      // 拼对之后整句朗读一遍：语序对 + 听一遍，句型才真的进耳朵
+      void speakText(answer, "en", 0.95);
       window.setTimeout(() => {
         if (index + 1 >= puzzles.length) {
           const isBest = saveBest("sentence", nextRight);

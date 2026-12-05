@@ -8,17 +8,21 @@ import { sendCodeTo } from "@/lib/email-code";
 /**
  * POST /api/auth/email-code
  *
- * 发一枚 6 位邮箱验证码。登录和注册共用这个接口，用 purpose 区分：
+ * 发一枚 6 位邮箱验证码。登录、注册、重置密码共用这个接口，用 purpose 区分：
  *   - purpose=register：邮箱必须**没注册过**，否则提示去登录（省得用户白等一封码）
  *   - purpose=login   ：邮箱必须**注册过**，否则提示先注册
+ *   - purpose=reset   ：邮箱必须**注册过** —— 重置密码的前提是有账号可改。
+ *                       不存在时同样直接回 404，而不是发一封「改不了任何东西」的码
+ *                       让人白等五分钟。
  *
  * 这一层只做「该不该发」，不判断密码对不对 —— 密码是登录接口的事，
  * 两件事混在一起，报错文案就会含糊（用户分不清是码错了还是密码错了）。
+ * 重置也一样：本接口不碰 User.password，改密码只在 /api/auth/reset-password。
  */
 
 const schema = z.object({
   email: z.string().trim().min(1).max(120),
-  purpose: z.enum(["login", "register"]),
+  purpose: z.enum(["login", "register", "reset"]),
 });
 
 export const POST = withApi(async (request: Request) => {
@@ -39,8 +43,19 @@ export const POST = withApi(async (request: Request) => {
   if (body.purpose === "register" && existing) {
     return fail(4009, "这个邮箱已经注册过了，直接登录吧", 409);
   }
+  /*
+   * 重置密码走「邮箱必须存在」这一支。文案不能和登录那条共用：
+   * 从重置页过来的人如果被告知「还没注册过，先去注册一个」，会以为自己的账号没了。
+   */
   if (body.purpose === "login" && !existing) {
     return fail(4004, "这个邮箱还没注册过，先去注册一个", 404);
+  }
+  if (body.purpose === "reset" && !existing) {
+    return fail(
+      4004,
+      "这个邮箱下没有账号，先确认是不是注册时用的那个邮箱；确实没注册过就先注册一个",
+      404,
+    );
   }
 
   const sent = await sendCodeTo(checked.email, body.purpose);

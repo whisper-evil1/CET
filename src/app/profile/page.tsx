@@ -3,6 +3,7 @@ import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { SiteHeader } from "@/components/site-header";
 import { LogoutButton } from "@/components/logout-button";
+import { AccountSecurity } from "@/components/account-security";
 
 export const dynamic = "force-dynamic";
 
@@ -14,7 +15,7 @@ export default async function ProfilePage() {
   const [user, vocabTotal, vocabMastered, favoriteCount, answers, recent] = await Promise.all([
     prisma.user.findUnique({
       where: { id: userId },
-      select: { email: true, name: true, createdAt: true },
+      select: { email: true, phone: true, passwordSet: true, name: true, createdAt: true },
     }),
     prisma.vocabWord.count({ where: { userId } }),
     prisma.vocabWord.count({ where: { userId, status: "mastered" } }),
@@ -77,6 +78,13 @@ export default async function ProfilePage() {
             </div>
           ))}
         </section>
+
+        <AccountSecurity
+          email={user?.email ?? ""}
+          phone={user?.phone ?? null}
+          passwordSet={user?.passwordSet ?? true}
+          syntheticEmail={Boolean(user?.email?.endsWith("@phone.local"))}
+        />
 
         <section className="mt-10">
           <h2 className="font-serif text-[18px] text-ink">最近的作答</h2>

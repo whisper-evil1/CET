@@ -40,6 +40,53 @@ export function ComboBadge({ combo }: { combo: number }) {
   );
 }
 
+/**
+ * 连击彩蛋：答对时从中心炸开一圈 emoji + 一句鼓励语。
+ *
+ * 只在 3 连及以上出现，key 用 combo 值 —— 每次连击都重新挂载，
+ * CSS 动画才会重新播一遍（同一个节点只改 className 不会再触发）。
+ * 纯装饰：`aria-hidden`，读屏不读；真正的成绩由 HUD 与结算页承担。
+ */
+const COMBO_PRAISE: Record<number, { text: string; emoji: string; say: string }> = {
+  3: { text: "手感来了", emoji: "✨", say: "Nice!" },
+  5: { text: "连击不断", emoji: "🔥", say: "Great job!" },
+  8: { text: "势如破竹", emoji: "⚡", say: "On fire!" },
+  10: { text: "十连！", emoji: "👑", say: "Unstoppable!" },
+};
+
+export function comboPraise(combo: number) {
+  if (combo >= 10) return COMBO_PRAISE[10]!;
+  if (combo >= 8) return COMBO_PRAISE[8]!;
+  if (combo >= 5) return COMBO_PRAISE[5]!;
+  if (combo >= 3) return COMBO_PRAISE[3]!;
+  return null;
+}
+
+export function ComboBurst({ combo }: { combo: number }) {
+  const praise = comboPraise(combo);
+  if (!praise) return null;
+  const sparks = ["✦", "★", "✧", "✺", "❋", "✹", "❉", "✷"];
+  return (
+    <div key={combo} className="combo-burst" aria-hidden="true">
+      <span className="combo-burst-text">
+        {praise.text} {praise.emoji}
+      </span>
+      {sparks.map((spark, i) => {
+        const angle = (360 / sparks.length) * i;
+        return (
+          <span
+            key={i}
+            className="combo-spark"
+            style={{ ["--angle" as string]: `${angle}deg`, animationDelay: `${i * 18}ms` }}
+          >
+            {spark}
+          </span>
+        );
+      })}
+    </div>
+  );
+}
+
 export function StarRow({ stars, size = 20 }: { stars: number; size?: number }) {
   const filled = Math.max(0, Math.min(3, stars));
   return (

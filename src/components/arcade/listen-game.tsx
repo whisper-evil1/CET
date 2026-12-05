@@ -47,13 +47,13 @@ function buildRounds(pool: PoolWord[]): Round[] {
     }
     if (distractors.length < 3) continue;
 
-    const options = shuffle(
-      [shortDef(target, 20), ...distractors].map((text, i) => ({
-        key: String.fromCharCode(65 + i),
-        text,
-        ok: i === 0,
-      })),
-    );
+    // 先打乱再贴字母，否则界面上会出现 A、C、B、D 这种跳号顺序
+    const correctText = shortDef(target, 20);
+    const options = shuffle([correctText, ...distractors]).map((text, i) => ({
+      key: String.fromCharCode(65 + i),
+      text,
+      ok: text === correctText,
+    }));
     rounds.push({ target, options });
   }
 

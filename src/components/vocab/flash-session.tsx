@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { postJson } from "@/lib/api-client";
+import { ExamEvidence, prefetchExamEvidence } from "@/components/vocab/exam-evidence";
 import type { VocabItem } from "@/lib/types";
 
 type Props = {
@@ -44,6 +45,8 @@ export function FlashSession({ words, onExit }: Props) {
   useEffect(() => {
     setQueue([...words]);
     setIndex(0);
+    // 真题证据预取前 10 个词：闪卡切得快，别让卡片在等网络
+    prefetchExamEvidence(words.slice(0, 10).map((w) => w.word));
   }, [words]);
 
   const current = queue[index];
@@ -80,21 +83,13 @@ export function FlashSession({ words, onExit }: Props) {
           mastered: prev.mastered + (res.justMastered ? 1 : 0),
         }));
         setNextLabel(res.nextLabel ?? "");
-        // 0.3s 后切下一个
-        setTimeout(() => {
-          setIndex((prev) => prev + 1);
-          setFlash("none");
-        }, 300);
       } else {
         setStats((prev) => ({ ...prev, unknown: prev.unknown + 1 }));
         setNextLabel("");
         // 不认识：词进队尾重刷（同一轮里立刻再见一次）
         setQueue((prev) => [...prev, current]);
-        setTimeout(() => {
-          setIndex((prev) => prev + 1);
-          setFlash("none");
-        }, 300);
       }
+      // 不自动划走：卡片（含真题例句）留给用户慢慢看，看完点「下一个 →」
     } catch {
       // 接口失败不能卡住刷词：本地照常推进，下次进页面会重新同步
       setNextLabel("");
@@ -104,14 +99,17 @@ export function FlashSession({ words, onExit }: Props) {
         setStats((prev) => ({ ...prev, unknown: prev.unknown + 1 }));
         setQueue((prev) => [...prev, current]);
       }
-      setTimeout(() => {
-        setIndex((prev) => prev + 1);
-        setFlash("none");
-      }, 300);
     } finally {
       setBusy(false);
     }
   };
+
+  /** 手动划走：看完例句后自己点，切下一张卡 */
+  const advance = useCallback(() => {
+    setIndex((prev) => prev + 1);
+    setFlash("none");
+    setNextLabel("");
+  }, []);
 
   const cardBg =
     flash === "known"
@@ -234,6 +232,9 @@ export function FlashSession({ words, onExit }: Props) {
                       {current.example}
                     </p>
                   )}
+                  <div className="mt-3">
+                    <ExamEvidence word={current.word} rank={current.examRank} variant="full" />
+                  </div>
                   <p className="mt-2 text-[11px] text-ink-mute">
                     已认识 {current.reviewCount}/3 次 · 优先级 {Math.round(current.priority)}
                     {current.reason ? ` · ${current.reason}` : ""}
@@ -262,6 +263,17 @@ export function FlashSession({ words, onExit }: Props) {
               😊 认识
             </button>
           </div>
+
+          {/* 答完出现手动划走：例句留给用户慢慢看，不再 0.3s 自动切 */}
+          {flash !== "none" && (
+            <button
+              type="button"
+              onClick={advance}
+              className="mt-3 w-full rounded-[10px] bg-ink py-3 text-[14px] font-medium text-paper transition-opacity hover:opacity-90"
+            >
+              下一个 →
+            </button>
+          )}
         </>
       ) : null}
     </div>

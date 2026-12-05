@@ -18,6 +18,7 @@ import path from "node:path";
 import { PrismaClient } from "@prisma/client";
 import { buildCatalog } from "./papers-catalog.mjs";
 import { normalizeBankedCloze } from "./lib/wordbank.mjs";
+import { normalizeMatching } from "./lib/matching.mjs";
 
 const prisma = new PrismaClient();
 const ROOT = process.cwd();
@@ -108,7 +109,7 @@ function checkPaper(json, entry) {
 }
 
 async function upsertPaper(entry, json) {
-  const origin = json?.origin === "official" ? "official" : "simulated";
+  const origin = ["official", "hybrid"].includes(json?.origin) ? json.origin : "simulated";
   const status = json ? "ready" : "draft";
   const data = {
     title: entry.title,
@@ -142,13 +143,14 @@ async function upsertPaper(entry, json) {
 
     await prisma.section.upsert({
       where: { id: secId },
-      update: { order: bp.order, type: bp.type, title, timeLimit: bp.timeLimit },
+      update: { order: bp.order, type: bp.type, title, note: content?.note ?? null, timeLimit: bp.timeLimit },
       create: {
         id: secId,
         paperId: entry.id,
         order: bp.order,
         type: bp.type,
         title,
+        note: content?.note ?? null,
         timeLimit: bp.timeLimit,
       },
     });
@@ -238,6 +240,12 @@ for (const entry of catalog) {
       const banked = readingSec?.passages?.[0];
       const nb = banked ? normalizeBankedCloze(banked) : { ok: true, changed: false };
       if (!nb.ok) throw new Error(`选词填空无法词库化：${nb.reason}`);
+      // 匹配题：把「选项键」统一成段落字母，否则用户点 C、库里存 B，永远判错
+      const matching = readingSec?.passages?.[1];
+      if (matching) {
+        const nm = normalizeMatching(matching);
+        if (!nm.ok) throw new Error(`长篇匹配无法归一化：${nm.reason}`);
+      }
       const errors = checkPaper(json, entry);
       if (errors.length > 0) {
         broken.push({ id: entry.id, errors });
@@ -259,6 +267,17 @@ if (CHECK) {
   await prisma.$disconnect();
   process.exit(broken.length > 0 ? 1 : 0);
 }
+
+/**
+ * 早期演示卷（结构只有 15 题、听力只有 1 段）已被 2021–2026 目录卷覆盖，
+ * 列表里继续露着就是"内容不完整的卷子"。这里统一隐藏：数据与作答都保留，只是不再出现在列表/闯关里。
+ */
+const LEGACY_DEMO_PAPERS = ["paper-cet4-2024-12", "paper-cet6-2024-06"];
+const hiddenLegacy = await prisma.paper.updateMany({
+  where: { id: { in: LEGACY_DEMO_PAPERS }, hidden: false },
+  data: { hidden: true },
+});
+if (hiddenLegacy.count > 0) console.log(`隐藏早期示例卷 ${hiddenLegacy.count} 套（作答记录保留）`);
 
 const total = await prisma.paper.count();
 const readyCount = await prisma.paper.count({ where: { status: "ready" } });

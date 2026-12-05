@@ -9,9 +9,26 @@ import { sendEmailCode, type MailChannel } from "./mailer";
  *   2. 加表要 db push，线上已有用户的库要跟着迁移，为一张临时表不值得。
  * 代价是**多实例部署时签发和校验必须落在同一个进程**。本项目是单机 server.cjs，
  * 满足这个前提；将来上多实例时，把 store 换成 Redis（接口不用改）即可。
+ *
+ * 注意存储必须挂 globalThis，不能写成模块作用域的 `const store = new Map()`。
+ * 踩过一次：签发码在 /api/auth/email-code，验码在 /api/auth/reset-password，
+ * Next 把两个 route 编成各自独立的 server bundle，模块作用域的 Map 因此成了两份 ——
+ * 这边写进去、那边读不到，用户看到的是「刚发的验证码，一提交就说还没获取验证码」。
+ * 同一进程 ≠ 同一个模块实例；globalThis 才是这个进程里唯一的那个袋子。
+ * 顺带的好处：dev 热更新、以及同一进程内重新加载模块，都不会把已发出的码清空。
  */
 
-export type CodePurpose = "login" | "register";
+/**
+ * 验证码用途。
+ *
+ * 三种用途各自独立存储（key 里带 purpose），所以同一邮箱可以同时持有一枚
+ * 登录码和一枚重置码，互不覆盖 —— 用户先点了「验证码登录」再点「忘记密码」，
+ * 不会因为后发的那封把先发的那封弄失效。
+ *
+ * reset 必须与 login 分开，而不是共用一个码：共用的话，一枚登录码就能改密码，
+ * 流程门槛被降到「收到一次登录码」，重置密码这个动作本身就失去意义了。
+ */
+export type CodePurpose = "login" | "register" | "reset";
 
 /** 验证码有效期 */
 export const CODE_TTL_MS = 5 * 60 * 1000;
@@ -28,7 +45,13 @@ type Entry = {
   lastSentAt: number;
 };
 
-const store = new Map<string, Entry>();
+/**
+ * 真正的进程级单例（而不是模块级单例）。
+ * 细节见文件头：两个 route 各有各的模块实例，模块级 Map 会变成两份。
+ */
+const STORE_KEY = "__cet_email_code_store__";
+const storeBag = globalThis as unknown as Record<string, Map<string, Entry> | undefined>;
+const store: Map<string, Entry> = storeBag[STORE_KEY] ?? (storeBag[STORE_KEY] = new Map());
 
 const keyOf = (purpose: CodePurpose, email: string) => `${purpose}:${email}`;
 

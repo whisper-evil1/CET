@@ -11,16 +11,17 @@ export const metadata = {
 
 /**
  * 试卷库独立页：只有题库，不夹带首页的 Hero、三条学习线、创作平台。
- * 列表与首页共用 PaperLibrary，筛选参数沿用 ?level=CET4|CET6。
+ * 列表与首页共用 PaperLibrary，筛选参数（level / year / q / full）与首页一致，
+ * 从首页筛好点进来不会丢条件。
  */
 export default async function PapersPage({
   searchParams,
 }: {
-  searchParams: Promise<{ level?: string }>;
+  searchParams: Promise<{ level?: string; year?: string; q?: string; full?: string }>;
 }) {
   const session = await auth();
   const userId = session?.user?.id ?? null;
-  const { level } = await searchParams;
+  const { level, year, q, full } = await searchParams;
   const activeLevel = level === "CET4" || level === "CET6" ? level : null;
 
   const papers = await prisma.paper.findMany({
@@ -32,11 +33,40 @@ export default async function PapersPage({
         select: {
           id: true,
           title: true,
+          section: { select: { type: true } },
           _count: { select: { questions: true } },
         },
       },
     },
   });
+
+  // 与首页同一套内存筛选：年份 / 只看完整卷 / 关键词
+  const questionCountOf = (paper: (typeof papers)[number]) =>
+    paper.passages.reduce((sum, p) => sum + p._count.questions, 0);
+
+  const keyword = (q ?? "").trim().toLowerCase();
+  const yearWanted = year && /^\d{4}$/.test(year) ? Number(year) : null;
+  const onlyFull = full === "1";
+
+  const visiblePapers = papers.filter((paper) => {
+    if (yearWanted && paper.year !== yearWanted) return false;
+    if (onlyFull && questionCountOf(paper) < 57) return false;
+    if (!keyword) return true;
+    const haystack = [
+      paper.title,
+      paper.level,
+      paper.level === "CET4" ? "四级" : "六级",
+      paper.year ? `${paper.year}年${paper.month ?? ""}月` : "",
+      ...paper.passages.map((p) => p.title ?? ""),
+    ]
+      .join(" ")
+      .toLowerCase();
+    return haystack.includes(keyword);
+  });
+
+  const availableYears = Array.from(
+    new Set(papers.map((p) => p.year).filter((y): y is number => typeof y === "number")),
+  ).sort((a, b) => b - a);
 
   const [cet4Count, cet6Count] = await Promise.all([
     prisma.paper.count({ where: { level: "CET4" } }),
@@ -76,13 +106,15 @@ export default async function PapersPage({
         </div>
 
         <PaperLibrary
-          papers={papers}
+          papers={visiblePapers}
           answeredByPaper={answeredByPaper}
           cet4Count={cet4Count}
           cet6Count={cet6Count}
           activeLevel={activeLevel}
           basePath="/papers"
           hideTitle
+          years={availableYears}
+          totalPapers={papers.length}
         />
       </main>
     </div>

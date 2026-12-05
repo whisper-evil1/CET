@@ -32,11 +32,11 @@ import {
 
 const WIDTH = 420;
 const HEIGHT = 560;
-const GAP = 195;
+const GAP = 200;
 const PIPE_W = 54;
-const SPEED = 1.9;
-const FLAP_VY = -6.4;
-const GRAVITY = 0.33;
+const SPEED = 1.7;
+const FLAP_VY = -6.0;
+const GRAVITY = 0.28;
 const QUIZ_EVERY = 3;
 
 type Pipe = { x: number; gapY: number; passed: boolean };
@@ -136,14 +136,14 @@ export function FlappyGame() {
 
     ctx.clearRect(0, 0, WIDTH, HEIGHT);
     // 背景：天空到草地的双色带（渐变直接画矩形，避免个别内核的 createLinearGradient 差异）
-    ctx.fillStyle = "#bfe3ff";
+    ctx.fillStyle = "#e8f2fb";
     ctx.fillRect(0, 0, WIDTH, HEIGHT - 40);
-    ctx.fillStyle = "#e8f7e9";
+    ctx.fillStyle = "#eef2e6";
     ctx.fillRect(0, HEIGHT - 40, WIDTH, 40);
 
     const bird = birdRef.current;
     for (const pipe of pipesRef.current) {
-      ctx.fillStyle = "#7bb661";
+      ctx.fillStyle = "#a8bfa2";
       ctx.fillRect(pipe.x, 0, PIPE_W, pipe.gapY);
       ctx.fillRect(pipe.x, pipe.gapY + GAP, PIPE_W, HEIGHT - pipe.gapY - GAP);
       ctx.fillStyle = "rgba(255,255,255,.35)";
@@ -186,9 +186,15 @@ export function FlappyGame() {
     pipesRef.current.push({ x: WIDTH + 30, gapY, passed: false });
   }, []);
 
-  const loopRef = useRef<() => void>(() => {});
-  loopRef.current = () => {
+  const loopRef = useRef<(t?: number) => void>(() => {});
+  /** 上一帧时间戳：用来把「每帧」换算成「每 1/60 秒」，高刷屏不加速 */
+  const lastTRef = useRef(0);
+  loopRef.current = (t?: number) => {
     if (!canvasRef.current) return; // 组件已卸载
+    const now = t ?? performance.now();
+    const dt = lastTRef.current ? Math.min(48, now - lastTRef.current) / 16.6667 : 1;
+    lastTRef.current = now;
+
     if (pausedRef.current) {
       draw();
       rafRef.current = requestAnimationFrame(loopRef.current);
@@ -202,10 +208,11 @@ export function FlappyGame() {
       return;
     }
 
-    bird.vy += GRAVITY;
-    bird.y += bird.vy;
+    // 按真实时间步进：120Hz 屏幕上 rAF 每秒 120 次，按帧累加会让重力与管道速度翻倍
+    bird.vy += GRAVITY * dt;
+    bird.y += bird.vy * dt;
 
-    for (const pipe of pipesRef.current) pipe.x -= SPEED;
+    for (const pipe of pipesRef.current) pipe.x -= SPEED * dt;
     if (pipesRef.current.length && pipesRef.current[0].x < -PIPE_W - 10) pipesRef.current.shift();
     const last = pipesRef.current[pipesRef.current.length - 1];
     if (!last || last.x < WIDTH - 240) spawnPipe();
@@ -253,6 +260,7 @@ export function FlappyGame() {
     pipesRef.current = [];
     startedRef.current = false;
     pausedRef.current = false;
+    lastTRef.current = 0;
     scoreRef.current = 0;
     quizNextRef.current = QUIZ_EVERY;
     quizRightRef.current = 0;
@@ -334,7 +342,7 @@ export function FlappyGame() {
             height={HEIGHT}
             onPointerDown={flap}
             className="block w-full rounded-[12px]"
-            style={{ background: "#bfe3ff", cursor: "pointer" }}
+            style={{ background: "#e8f2fb", cursor: "pointer" }}
             aria-label="笨鸟先飞游戏画面，点击拍翅膀"
           />
           {quiz && (

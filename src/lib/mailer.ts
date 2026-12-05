@@ -35,9 +35,20 @@ const FROM = process.env.MAIL_FROM?.trim() || "左文右题 <onboarding@resend.d
 const PURPOSE_LABEL: Record<CodePurpose, string> = {
   login: "登录",
   register: "注册",
+  reset: "重置密码",
 };
 
 function codeMailHtml(code: string, purpose: CodePurpose): string {
+  /**
+   * 重置密码这封要单独说一句「不是你操作就别管」。
+   * 其它两种用途码错了顶多是登不上，重置码被别人拿走就能直接改掉密码，
+   * 收件人需要知道「这封邮件出现」本身可能意味着有人在试你的邮箱。
+   */
+  const footer =
+    purpose === "reset"
+      ? "不是你本人操作？说明有人在重置页面填了你的邮箱 —— 直接忽略这封邮件即可，密码不会有任何改动。"
+      : "不是你本人操作？直接忽略这封邮件即可，你的账号不会有任何变化。";
+
   return `<!doctype html>
 <html lang="zh-CN"><body style="margin:0;padding:24px;background:#f5f6f9;font-family:-apple-system,'Segoe UI','Microsoft YaHei',sans-serif">
   <div style="max-width:480px;margin:0 auto;background:#fff;border:1px solid #e6e9ef;border-radius:16px;padding:28px 26px">
@@ -48,7 +59,7 @@ function codeMailHtml(code: string, purpose: CodePurpose): string {
     </p>
     <p style="margin:18px 0 0;font-family:ui-monospace,Menlo,Consolas,monospace;font-size:30px;letter-spacing:.34em;color:#111827">${code}</p>
     <p style="margin:18px 0 0;font-size:12px;line-height:1.8;color:#9ca3af">
-      不是你本人操作？直接忽略这封邮件即可，你的账号不会有任何变化。
+      ${footer}
     </p>
   </div>
 </body></html>`;

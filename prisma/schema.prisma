@@ -20,7 +20,11 @@ datasource db {
 model User {
   id        String   @id @default(cuid())
   email     String   @unique
+  /// 绑定手机号。与邮箱指向同一个账号：手机号登录、邮箱登录都落到这一行
+  phone     String?  @unique
   password  String
+  /// 是否设置过密码。验证码账号最初没有密码，进「我的」可以直接设一个
+  passwordSet Boolean @default(true)
   name      String?
   avatar    String?
   createdAt DateTime @default(now())
@@ -33,6 +37,8 @@ model User {
   checkins  Checkin[]
   creations Creation[]
   vocabLogs VocabReview[]
+  signIns   SignIn[]
+  books     WordBook[]
 }
 
 model Paper {
@@ -64,6 +70,8 @@ model Section {
   order     Int
   type      String // writing | listening | reading | translation
   title     String // 如 "Section A 短篇新闻"
+  /// 该部分的口径说明：真题原文出自哪里、是否与其他套共用、仿真稿等（页面上原样展示）
+  note      String?
   timeLimit Int? // 该部分限时（分钟），考试模式用
   passages  Passage[]
 
@@ -198,6 +206,57 @@ model VocabWord {
   @@index([userId, status, dueAt])
 }
 
+/// 用户自己的词书。
+///
+/// 为什么要单独一张表，而不是继续用 VocabWord.wordbookId：
+///   - 内置四六级词书是「只读的题库」，用户不该往里面塞词；
+///   - 用户想自己分本（考研核心 / 阅读生词 / 某个单元的听写），
+///     这些本子要有名字、能改能删，还得能同时存在多个；
+///   - 一个词可以同时在几个本子里，WordBookItem 是「书 ↔ 词」的关系，
+///     不能用单词表上的单个字段表达。
+///
+/// 内置词书和「阅读生词」不落这张表：
+///   - 内置词书来自 data/wordbooks.json，虚拟成 exam:cet4 / exam:cet6；
+///   - 阅读生词就是 VocabWord 里 source=lookup 的那些，虚拟成 reading。
+/// 只有用户自己建的本子才写库，避免复制几千行数据。
+model WordBook {
+  id        String   @id @default(cuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  name      String
+  /// 默认词书：加词时默认选中的那本，每个用户最多一本
+  isDefault Boolean  @default(false)
+  note      String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  items WordBookItem[]
+
+  @@unique([userId, name])
+  @@index([userId])
+}
+
+/// 词书里的一条词。
+///
+/// 词形、音标、释义在这里存一份快照：背单词不该依赖「这个词还在不在生词本」，
+/// 用户删了生词本里的词，词书里的这一条要照样能背。
+model WordBookItem {
+  id          String   @id @default(cuid())
+  bookId      String
+  book        WordBook @relation(fields: [bookId], references: [id], onDelete: Cascade)
+  userId      String
+  word        String
+  phonetic    String?
+  /// [{ pos: "n.", zh: "..." }]，与 VocabWord 同构
+  definitions String   @default("[]")
+  /// COCA/BNC 排名，来自内置词书；自建词书里手工加的词为 null
+  rank        Int?
+  createdAt   DateTime @default(now())
+
+  @@unique([bookId, word])
+  @@index([userId, word])
+}
+
 model Favorite {
   id         String   @id @default(cuid())
   userId     String
@@ -279,6 +338,28 @@ model Checkin {
 
   @@unique([userId, date, level])
   @@index([userId, date])
+}
+
+/**
+ * v2.7 每日签到（弹窗打卡）。
+ *
+ * 与上面的 Checkin 分开存：Checkin 是「当天做题 ≥5 道」的自动统计，
+ * 用于排行榜与打卡日历；SignIn 是用户主动按下的那一次签到，
+ * 只服务于「进站弹窗 + 连续天数 + 每日彩蛋」。
+ * 两者互不写对方的数据，避免把排行榜口径搅乱。
+ */
+model SignIn {
+  id        String   @id @default(cuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  /// 本地日期 YYYY-MM-DD；唯一约束保证一天只签一次
+  day       String
+  /// 当天彩蛋编号，用于同一天重复打开时展示同一句
+  egg       Int      @default(0)
+  createdAt DateTime @default(now())
+
+  @@unique([userId, day])
+  @@index([userId, day])
 }
 
 // v2.0 AI 经验包：每题生成一次缓存，讨论数变化时标记刷新

@@ -26,7 +26,7 @@ export function GamePage({
   return (
     <div className="min-h-screen">
       <SiteHeader active="arcade" />
-      <main className="arcade-skin mx-auto max-w-[760px] px-4 pb-20 sm:px-5">
+      <main className="arcade-skin mx-auto w-full max-w-[1180px] px-4 pb-20 sm:px-6">
         <section className="pt-6 sm:pt-8">
           <div className="flex flex-wrap items-baseline gap-3">
             <h1 className="font-serif text-[24px] g-ink sm:text-[28px]">{title}</h1>

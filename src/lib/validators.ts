@@ -53,9 +53,35 @@ export const codeLoginSchema = z.object({
   code: codeField,
 });
 
+/**
+ * 作答字母。
+ *
+ * 不能写死成 A–D：选词填空的答案就是词库字母（A–O），段落匹配是段落字母（A–H）。
+ * 以前这里是 z.enum(["A","B","C","D"])，选词填空提交 "L" 会被 400 挡回来，
+ * 前端只看到「提交失败」，表现就是「这题答不起」。上限按 O（15 个词）收。
+ */
+export const ANSWER_LETTERS = [
+  "A", "B", "C", "D", "E", "F", "G", "H",
+  "I", "J", "K", "L", "M", "N", "O",
+] as const;
+
+const choiceField = z
+  .string()
+  .trim()
+  .transform((value) => value.toUpperCase())
+  .pipe(z.enum(ANSWER_LETTERS));
+
 export const answerSchema = z.object({
   questionId: z.string().min(1),
-  choice: z.enum(["A", "B", "C", "D"]),
+  choice: choiceField,
+});
+
+/** 交卷：一次提交整篇的作答（选词填空 10 个空必须一起判分） */
+export const batchAnswerSchema = z.object({
+  answers: z
+    .array(z.object({ questionId: z.string().min(1), choice: choiceField }))
+    .min(1, "至少作答一题再交卷")
+    .max(60, "一次最多提交 60 题"),
 });
 
 export const analysisViewSchema = z.object({
@@ -193,9 +219,7 @@ export const creationSchema = z.object({
   meta: z.string().max(4000).optional(),
 });
 
-/* ---------------- v2.7 Agent 网关 ---------------- */
-
-/** Agent 创作请求：kind 决定走 WF1 还是 WF2；options 复用创作页既有结构 */
+/** Agent 创作通道（Dify 优先 / builtin 降级）请求体 */
 export const agentCreationSchema = z.object({
   kind: z.enum(["novel", "video"]),
   text: z.string().trim().min(20, "至少写一段再生成").max(12000, "一次最多 12000 字"),

@@ -47,7 +47,8 @@ export const GET = withApi(async (_request: Request, ctx: Ctx) => {
     paragraphs: parseParagraphs(passage.paragraphs),
     audioUrl: passage.audioUrl,
     audioDuration: passage.audioDuration,
-    transcript: parseTranscript(passage.transcript),
+    // 听力原文不下发：页面上不显示，只在服务端用来合成音频
+    transcript: [] as ReturnType<typeof parseTranscript>,
     questions: passage.questions.map((question) => ({
       id: question.id,
       number: question.number,
@@ -67,6 +68,7 @@ export const GET = withApi(async (_request: Request, ctx: Ctx) => {
           order: section.order,
           type: section.type as SectionType,
           title: section.title,
+          note: section.note,
           timeLimit: section.timeLimit,
           passages: section.passages.map(toPassage),
         }))

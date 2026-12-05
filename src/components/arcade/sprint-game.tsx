@@ -58,13 +58,12 @@ function buildQuestion(pool: PoolWord[]): Question | null {
   }
   if (distractors.length < 3) return null;
 
-  const options = shuffle(
-    [target, ...distractors].map((word, i) => ({
-      key: String.fromCharCode(65 + i),
-      text: shown(word),
-      ok: i === 0,
-    })),
-  );
+  // 先打乱再贴字母，否则界面上会出现 A、C、B、D 这种跳号顺序
+  const options = shuffle([target, ...distractors]).map((word, i) => ({
+    key: String.fromCharCode(65 + i),
+    text: shown(word),
+    ok: word.word.toLowerCase() === target.word.toLowerCase(),
+  }));
   return { type, target, options };
 }
 

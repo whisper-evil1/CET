@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { LevelDots } from "./game-hud";
+import { speakText } from "@/lib/pronounce";
 import { GameError, GameIntro, GameLoading, GameResult } from "./match-ui";
 import { reviewPoolWord, pickDistinct, shortDef, starsFor, useWordPool, type PoolWord } from "./word-pool";
 
@@ -101,7 +102,11 @@ export function MemoryGame() {
 
     const next = [...flipped, key];
     setFlipped(next);
-    if (next.length < 2) return;
+    if (next.length < 2) {
+      const card = cards.find((c) => c.key === key);
+      if (card?.kind === "en") void speakText(card.text, "en", 0.95);
+      return;
+    }
 
     const a = cards.find((card) => card.key === next[0]);
     const b = cards.find((card) => card.key === next[1]);

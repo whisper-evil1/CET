@@ -253,7 +253,7 @@ export function MoleGame() {
           <p className="mt-1 text-[16px] font-medium g-ink">「{target ? firstSense(target) : "…"}」</p>
         </div>
 
-        <div className="mx-auto mt-4 grid max-w-[420px] grid-cols-3 gap-2.5">
+        <div className="mx-auto mt-4 grid w-full max-w-[720px] grid-cols-3 gap-3">
           {slots.map((slot, index) => {
             const raised = Boolean(slot) && !slot?.hit;
             return (
@@ -267,18 +267,18 @@ export function MoleGame() {
                     ? "border-[#f7c9c9] bg-[#fdecec]"
                     : raised
                       ? "border-[#e5d8bd] bg-[#fdf6e7]"
-                      : "border-[#e6e9ef] bg-[#f4f6f9]"
+                      : "border-[#e9e0d2] bg-[#f7f2e9]"
                 }`}
               >
                 {/* 洞口：地鼠从这后面冒出来 */}
                 <span
                   aria-hidden="true"
-                  className="absolute bottom-0 left-1/2 h-[14px] w-[70%] -translate-x-1/2 rounded-t-[999px] bg-[#dfe3ea]"
+                  className="absolute bottom-0 left-1/2 h-[14px] w-[70%] -translate-x-1/2 rounded-t-[999px] bg-[#e6dbc9]"
                 />
                 {slot && (
                   <span
-                    className={`relative mb-[10px] max-w-full truncate rounded-[9px] px-2.5 py-1.5 font-mono text-[12.5px] font-medium ${
-                      slot.hit ? "bg-[#f7c9c9] text-[#b3261e] line-through" : "bg-[#8d6e4f] text-white"
+                    className={`relative mb-[10px] max-w-full truncate rounded-[9px] px-3 py-1.5 font-mono text-[13.5px] font-semibold tracking-[0.02em] ${
+                      slot.hit ? "bg-[#f7c9c9] text-[#b3261e] line-through" : "bg-[#7d6247] text-white"
                     }`}
                   >
                     {slot.word}

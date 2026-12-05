@@ -2,148 +2,144 @@ import Link from "next/link";
 import { SiteHeader } from "@/components/site-header";
 import { auth } from "@/lib/auth";
 import { loadVocabAnalytics, type VocabAnalytics } from "@/lib/vocab-analytics";
-import {
-  BadgeIcon,
-  BannerArt,
-  BlastArt,
-  BlastLevelsArt,
-  FlappyArt,
-  GuardArt,
-  ListenArt,
-  MemoryArt,
-  MilestonePath,
-  MilestoneRow,
-  MoleArt,
-  ReadingArt,
-  SentenceArt,
-  SnakeArt,
-  SpellArt,
-  SprintArt,
-  VocabArt,
-  WritingArt,
-} from "@/components/arcade/arcade-art";
+import { BadgeIcon, BannerArt, MilestonePath, MilestoneRow } from "@/components/arcade/arcade-art";
 
 export const dynamic = "force-dynamic";
 
-const GAMES = [
+type Tint = "rose" | "sky" | "lilac" | "peach" | "mint";
+
+type Game = {
+  href: string;
+  title: string;
+  desc: string;
+  emoji: string;
+  tint: Tint;
+  /** 底部一行规则提示：说清时长/命数/判定方式，不用星级 */
+  meta: string;
+};
+
+/**
+ * 三个区的划分沿用原来的语义，只是把「一整个大白框装一区」换成了
+ * 「区标题 + 每关一张独立卡片」：卡片之间靠留白分开，扫视时一眼一关。
+ */
+const VOCAB_GAMES: Game[] = [
   {
     href: "/arcade/vocab",
     title: "趣味背单词",
-    desc: "释义四选一，20 秒一题，3 条命。答对拉长间隔，答错 10 分钟后再来。",
-    art: "art-jade",
-    Art: VocabArt,
-    tag: "记忆曲线",
+    desc: "释义四选一，答对拉长间隔，答错 10 分钟后再来。",
+    emoji: "📖",
+    tint: "rose",
+    meta: "20 秒一题 · 3 条命",
   },
-  {
-    href: "/arcade/reading",
-    title: "趣味阅读闯关",
-    desc: "从卷库里随机抽 5 题，每题 45 秒，答完即判并给解析。",
-    art: "art-amber",
-    Art: ReadingArt,
-    tag: "错题回炉",
-  },
-  {
-    href: "/arcade/writing",
-    title: "趣味写作 / 翻译",
-    desc: "当场写、当场批改：限时 15 分钟，逐项给分并指出该改的句子。",
-    art: "art-violet",
-    Art: WritingArt,
-    tag: "AI 批改",
-  },
-];
-
-/**
- * 配对四连：从参考站（cet-reading-games）移植的四个配对类玩法。
- *
- * 为什么和上面三关分开列：上面是「完整题型」（词 / 读 / 写，各管一条学习链路），
- * 这四个是「同一批词换四种手感玩」，本质都是词 ↔ 释义的配对，
- * 混排在一起会让人以为有七个不同目标。分组之后语义清楚：
- * 三关定方向，配对四连练手速和反应。
- */
-const MATCH_GAMES = [
   {
     href: "/arcade/blast",
     title: "词义消除",
-    desc: "英中配对消除，90 秒清盘，连击加倍。",
-    Art: BlastArt,
-    tag: "90 秒",
+    desc: "点英文再点中文，配对消除；另有 12 关闯关模式，卡片里可切换。",
+    emoji: "🎤",
+    tint: "rose",
+    meta: "90 秒 / 12 关 · 连击加分",
+  },
+  {
+    href: "/arcade/mole",
+    title: "单词打地鼠",
+    desc: "和消除同一批词，但要求眼疾手快：地鼠只冒头两秒。",
+    emoji: "🐭",
+    tint: "peach",
+    meta: "60 秒 · 只看手速",
+  },
+  {
+    href: "/arcade/snake",
+    title: "单词贪吃蛇",
+    desc: "照着释义吃掉正确的词，吃错立刻结束。",
+    emoji: "🐍",
+    tint: "mint",
+    meta: "吃对变长 · 越吃越快",
+  },
+  {
+    href: "/arcade/guard",
+    title: "单词保卫战",
+    desc: "照释义打出单词击落陨石，守住下面的城市。",
+    emoji: "☄️",
+    tint: "lilac",
+    meta: "打字击落 · 守住 3 座城",
   },
   {
     href: "/arcade/memory",
     title: "翻牌配对",
-    desc: "12 张牌找配对，步数越少星级越高。",
-    Art: MemoryArt,
-    tag: "记忆",
+    desc: "纯记忆：翻开英文卡与中文卡，找出所有配对。",
+    emoji: "🎴",
+    tint: "sky",
+    meta: "12 张牌 · 步数越少分越高",
   },
   {
     href: "/arcade/spell",
     title: "拼写达人",
-    desc: "看释义拼单词，首尾字母给提示，3 条命。",
-    Art: SpellArt,
-    tag: "拼写",
+    desc: "看中文释义，把单词一个字母一个字母拼回去。",
+    emoji: "⌨️",
+    tint: "lilac",
+    meta: "首尾字母提示 · 3 条命",
+  },
+  {
+    href: "/arcade/flappy",
+    title: "笨鸟先飞",
+    desc: "拍翅膀穿过管道，中途弹单词关，答对才能继续飞。",
+    emoji: "🐦",
+    tint: "sky",
+    meta: "每 3 道管 · 答对续飞",
+  },
+];
+
+const LISTEN_GAMES: Game[] = [
+  {
+    href: "/arcade/dictation",
+    title: "听写填空",
+    desc: "听一整句再写下来，逐词标出拼错与漏写，可 0.85× 慢放。",
+    emoji: "✍️",
+    tint: "mint",
+    meta: "8 句 · 逐词判分",
   },
   {
     href: "/arcade/listen",
     title: "听音辨词",
-    desc: "听发音选释义，10 轮，训练耳朵。",
-    Art: ListenArt,
-    tag: "听力",
+    desc: "听单词发音选释义，练耳朵对单词的敏感度。",
+    emoji: "🎧",
+    tint: "peach",
+    meta: "10 轮 · 每轮一词",
+  },
+  {
+    href: "/arcade/sprint",
+    title: "60 秒快问快答",
+    desc: "词义、听音、选词混着来，60 秒里极限连击。",
+    emoji: "⚡",
+    tint: "sky",
+    meta: "60 秒 · 三种题型混答",
   },
 ];
 
-/**
- * 进阶挑战：参考站其余 7 个玩法的移植，规则各不相同、都带完整画面感
- * （canvas 飞行 / 打字守城 / 贪吃蛇），词源同样走生词本优先 + 词书兜底。
- */
-const ADVANCED_GAMES = [
+const OUTPUT_GAMES: Game[] = [
   {
-    href: "/arcade/blast-levels",
-    title: "单词消消乐",
-    desc: "12 关高频难词闯关，过关解锁下一关，越往后越硬核。",
-    Art: BlastLevelsArt,
-    tag: "关卡制",
+    href: "/arcade/reading",
+    title: "趣味阅读闯关",
+    desc: "从卷库随机抽 5 题，答完即判并给解析。",
+    emoji: "📰",
+    tint: "sky",
+    meta: "随机 5 题 · 每题 45 秒",
   },
   {
     href: "/arcade/sentence",
     title: "句子重组",
     desc: "看中文句意，把打乱的英文单词拼回正确语序。",
-    Art: SentenceArt,
-    tag: "句型",
+    emoji: "🧩",
+    tint: "mint",
+    meta: "5 句 · 每句整句判分",
   },
   {
-    href: "/arcade/flappy",
-    title: "笨鸟先飞",
-    desc: "拍翅膀穿过管道，每过 3 道弹单词关，答对才能继续飞。",
-    Art: FlappyArt,
-    tag: "飞行",
-  },
-  {
-    href: "/arcade/mole",
-    title: "单词打地鼠",
-    desc: "照着释义敲中那只举词的地鼠，60 秒手速与词感双考。",
-    Art: MoleArt,
-    tag: "60 秒",
-  },
-  {
-    href: "/arcade/guard",
-    title: "单词保卫战",
-    desc: "照释义打出单词击落陨石，守住 3 座城市。",
-    Art: GuardArt,
-    tag: "打字",
-  },
-  {
-    href: "/arcade/sprint",
-    title: "60 秒快问快答",
-    desc: "词义、听音、选词混着来，60 秒极限连击。",
-    Art: SprintArt,
-    tag: "连击",
-  },
-  {
-    href: "/arcade/snake",
-    title: "单词贪吃蛇",
-    desc: "照释义吃掉正确的单词，越吃越长越快。",
-    Art: SnakeArt,
-    tag: "经典",
+    href: "/arcade/writing",
+    title: "趣味写作 / 翻译",
+    desc: "当场写、当场批改，逐项给分并指出该改的句子。",
+    emoji: "🖋️",
+    tint: "lilac",
+    meta: "限时 15 分钟 · 逐项给分",
   },
 ];
 
@@ -155,7 +151,7 @@ function ScoreRing({ pct, hasData }: { pct: number; hasData: boolean }) {
   return (
     <div className="relative h-[92px] w-[92px] shrink-0">
       <svg viewBox="0 0 84 84" className="h-full w-full -rotate-90" aria-hidden="true">
-        <circle cx="42" cy="42" r={r} fill="none" stroke="#eef1f6" strokeWidth="7" />
+        <circle cx="42" cy="42" r={r} fill="none" stroke="#f1ece4" strokeWidth="7" />
         {hasData && pct > 0 && (
           <circle
             cx="42"
@@ -185,7 +181,7 @@ function MiniTrend({ trend }: { trend: VocabAnalytics["trend"] }) {
   const H = 46;
   return (
     <div
-      className="flex items-end gap-[3px] border-b border-[#eef1f6] pb-[1px]"
+      className="flex items-end gap-[3px] border-b border-[#f1ece4] pb-[1px]"
       style={{ height: H }}
       aria-hidden="true"
     >
@@ -197,13 +193,57 @@ function MiniTrend({ trend }: { trend: VocabAnalytics["trend"] }) {
             className="min-w-0 flex-1 rounded-t-[2px]"
             style={{
               height: h,
-              background: t.total ? "var(--game-blue)" : "#e3e9f2",
-              opacity: t.total ? 0.78 : 1,
+              background: t.total ? "var(--game-blue)" : "#efe8dd",
+              opacity: t.total ? 0.72 : 1,
             }}
           />
         );
       })}
     </div>
+  );
+}
+
+/** 闯关卡片：emoji 图标块 + 居中标题/说明 + 底部一行规则提示 */
+function GameCard({ game }: { game: Game }) {
+  return (
+    <Link href={game.href} className="arcade-card">
+      <span className={`arcade-emoji tint-${game.tint}`} aria-hidden="true">
+        {game.emoji}
+      </span>
+      <span className="arcade-card-title">{game.title}</span>
+      <span className="arcade-card-desc">{game.desc}</span>
+      <span className="arcade-card-meta">{game.meta}</span>
+    </Link>
+  );
+}
+
+/** 分区：标题在卡片之外，卡片各自独立，不再用一个大白框把它们裹成一块 */
+function GameSection({
+  index,
+  title,
+  intro,
+  games,
+  cols,
+}: {
+  index: string;
+  title: string;
+  intro: string;
+  games: Game[];
+  cols: string;
+}) {
+  return (
+    <section className="mt-9">
+      <div className="border-b border-[#eee8de] pb-3">
+        <p className="arcade-kicker">{index}</p>
+        <h2 className="mt-1 font-serif text-[20px] leading-tight g-ink">{title}</h2>
+        <p className="mt-1.5 max-w-[68ch] text-[11.5px] leading-[1.75] g-mute">{intro}</p>
+      </div>
+      <div className={`mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2 ${cols}`}>
+        {games.map((g) => (
+          <GameCard key={g.href} game={g} />
+        ))}
+      </div>
+    </section>
   );
 }
 
@@ -221,7 +261,6 @@ export default async function ArcadePage() {
   const target = reviewedToday + dueToday;
   const dayPct = target ? Math.round((reviewedToday / target) * 100) : 0;
 
-  // 今日两件「能做到的事」是否已做：不做第三条假勾选项
   const doneRound = reviewedToday > 0;
   const doneDue = dueToday === 0;
 
@@ -234,16 +273,13 @@ export default async function ArcadePage() {
           <section className="card-game overflow-hidden lg:col-span-12">
             <div className="flex flex-col-reverse sm:grid sm:grid-cols-[minmax(0,1fr)_300px] sm:items-center">
               <div className="min-w-0 px-5 py-5 sm:px-7 sm:py-7">
-                <p className="text-[10.5px] font-medium tracking-[0.24em] g-blue uppercase">
-                  Arcade
-                </p>
+                <p className="text-[10.5px] font-medium tracking-[0.24em] g-blue uppercase">Arcade</p>
                 <h1 className="mt-2 font-serif text-[24px] leading-[1.25] g-ink sm:text-[32px]">
                   用游戏的方式，把英语练成条件反射
                 </h1>
                 <p className="mt-2.5 max-w-[46ch] text-[12.5px] leading-[1.85] g-mute sm:text-[13px]">
-                  三条主线：词、读、写。都是限时小关卡，命值、连击、星级当场结算，
-                  成绩直接写回生词本、错题本和写作批改。下面还有四个配对小游戏，
-                  同一批词换四种手感反复练，没有另起一套进度。
+                  按「词汇反应 / 听 / 读写」分成三区，共十四个关卡。每关一条规则、一种手感，
+                  成绩都写回生词本、错题本和写作批改，不另起一套进度。
                 </p>
                 <div className="mt-5 flex flex-wrap items-center gap-2.5">
                   <Link href="/arcade/vocab" className="btn-game">
@@ -265,10 +301,7 @@ export default async function ArcadePage() {
           <section className="card-game flex flex-col p-5 lg:col-span-7">
             <div className="flex items-baseline justify-between gap-2">
               <h2 className="text-[15px] font-semibold g-ink">我的词汇量</h2>
-              <Link
-                href="/vocab/stats"
-                className="shrink-0 text-[12px] g-blue hover:underline"
-              >
+              <Link href="/vocab/stats" className="shrink-0 text-[12px] g-blue hover:underline">
                 完整数据面板 ›
               </Link>
             </div>
@@ -367,24 +400,18 @@ export default async function ArcadePage() {
             </ul>
 
             <div className="mt-4 grid grid-cols-2 gap-2">
-              <Link
-                href="/arcade/reading"
-                className="rounded-[12px] border g-line px-3 py-2.5 text-center text-[12px] g-ink transition-colors hover:border-[#c9d2e0]"
-              >
+              <Link href="/arcade/reading" className="arcade-mini-link">
                 练一关阅读
               </Link>
-              <Link
-                href="/arcade/writing"
-                className="rounded-[12px] border g-line px-3 py-2.5 text-center text-[12px] g-ink transition-colors hover:border-[#c9d2e0]"
-              >
+              <Link href="/arcade/writing" className="arcade-mini-link">
                 写一段批改
               </Link>
             </div>
 
             <div className="mt-auto pt-4">
-              <div className="rounded-[14px] g-blue-soft-bg px-4 py-3">
-                <p className="text-[12.5px] font-medium g-blue-deep">坚持，让热爱发光 ✦</p>
-                <p className="mt-1 text-[11px] leading-[1.7] text-[#5b7fc4]">
+              <div className="rounded-[14px] bg-[#faf5f2] px-4 py-3">
+                <p className="text-[12.5px] font-medium text-[#8a665d]">坚持，让热爱发光 ✦</p>
+                <p className="mt-1 text-[11px] leading-[1.7] text-[#9c8377]">
                   {userId
                     ? streakDays > 0
                       ? `已连续 ${streakDays} 天，每一份努力都在靠近更大的世界。`
@@ -394,57 +421,43 @@ export default async function ArcadePage() {
               </div>
             </div>
           </section>
+        </div>
 
-          {/* ---------- 三关入口 ---------- */}
-          {GAMES.map((g) => (
-            <Link
-              key={g.href}
-              href={g.href}
-              className="card-game tile-game flex flex-col p-3.5 lg:col-span-4"
-            >
-              <div className={`art-game h-[104px] px-3 ${g.art}`}>
-                <g.Art />
-              </div>
-              <div className="mt-3 flex items-start justify-between gap-2">
-                <h3 className="min-w-0 text-[14.5px] font-semibold g-ink">{g.title}</h3>
-                <span className="shrink-0 rounded-full bg-[#f2f5fa] px-2 py-[3px] text-[10px] g-mute">
-                  {g.tag}
-                </span>
-              </div>
-              <p className="mt-1.5 text-[11.5px] leading-[1.75] g-mute">{g.desc}</p>
-              <span className="mt-3 text-[12px] font-medium g-blue">开始 →</span>
-            </Link>
-          ))}
+        {/* ---------- 三个分区：卡片各自成块 ---------- */}
+        <GameSection
+          index="01 / 词汇反应"
+          title="同一批词，八种手感"
+          intro="都是「词 ↔ 释义」，区别只在动作：认、消、打、吃、拼、翻、飞。想系统地背词不用来这儿——打开「生词本」，那里的「背单词」模式会盯着你的词表连对 3 次才算过。"
+          games={VOCAB_GAMES}
+          cols="lg:grid-cols-4"
+        />
 
-          {/* ---------- 配对四连 ---------- */}
-          <GameGridSection
-            title="配对四连"
-            hint="同一批词，四种玩法 · 词源：生词本优先，不足补四级高频"
-            intro="这四个玩的都是「词 ↔ 释义」的配对，只是手感不同：消除拼眼力、翻牌拼记忆、
-              拼写拼准确、听音拼耳朵。答对答错一样写回生词本的记忆曲线，不另起进度。"
-            games={MATCH_GAMES}
-          />
+        <GameSection
+          index="02 / 听"
+          title="把声音变成答案"
+          intro="三关共用同一个朗读引擎：听写练「听清 → 写对」，辨词练「听清 → 认义」，快问快答把两者混起来限时考。"
+          games={LISTEN_GAMES}
+          cols="lg:grid-cols-3"
+        />
 
-          {/* ---------- 进阶挑战 ---------- */}
-          <GameGridSection
-            title="进阶挑战"
-            hint="七个完整玩法 · 有关卡、有画面、有连击，词源与配对四连同一条"
-            intro="规则各不相同：消消乐一关关解锁、笨鸟先飞边飞边答题、保卫战边打字边守城。
-              全部适配触屏 —— 手机上滑动、点按就能玩，电脑键盘手感不变。"
-            games={ADVANCED_GAMES}
-          />
+        <GameSection
+          index="03 / 读与写"
+          title="从读懂到写出"
+          intro="阅读练定位、重组练语序、写作练成篇。三关都会把结果写回错题本与写作批改，不另起一套进度。"
+          games={OUTPUT_GAMES}
+          cols="lg:grid-cols-3"
+        />
 
+        <div className="mt-3.5 grid gap-3.5 lg:grid-cols-12">
           {/* ---------- 里程碑地图 ---------- */}
           <section className="card-game flex flex-col p-5 lg:col-span-7">
             <div className="flex flex-wrap items-baseline justify-between gap-2">
               <h2 className="text-[15px] font-semibold g-ink">掌握度里程碑</h2>
               <span className="font-mono text-[11.5px] g-mute">
-                {userId ? `${pct}% · 第 ${Math.min(Math.floor(pct / 25) + 1, 5)} 关` : "登录后点亮"}
+                {userId ? `${pct}% · 第 ${Math.min(Math.floor(pct / 25) + 1, 5)} 段` : "登录后点亮"}
               </span>
             </div>
-            <p className="mt-1 text-[11.5px] g-mute">
-              每掌握四分之一的词，点亮一个关卡点。
-            </p>
+            <p className="mt-1 text-[11.5px] g-mute">每掌握四分之一的词，点亮一个里程碑。</p>
 
             <div className="mt-3 sm:hidden">
               <MilestoneRow pct={pct} />
@@ -467,10 +480,7 @@ export default async function ArcadePage() {
 
           {/* ---------- 创作平台 ---------- */}
           <section className="flex flex-col gap-3.5 lg:col-span-5">
-            <Link
-              href="/create/novel"
-              className="card-game tile-game flex min-w-0 items-center gap-3 p-3.5"
-            >
+            <Link href="/create/novel" className="card-game tile-game flex min-w-0 items-center gap-3 p-3.5">
               <span className="art-game art-rose h-[64px] w-[64px] shrink-0">
                 <svg viewBox="0 0 40 40" className="h-8 w-8" aria-hidden="true">
                   <path d="M8 9c0-1.1.9-2 2-2h9v26H10a2 2 0 0 1-2-2z" fill="#fff" stroke="#b3261e" strokeWidth="1.6" />
@@ -487,10 +497,7 @@ export default async function ArcadePage() {
               <span className="ml-auto shrink-0 text-[12px] font-medium text-[#b3261e]">开始 →</span>
             </Link>
 
-            <Link
-              href="/create/video"
-              className="card-game tile-game flex min-w-0 items-center gap-3 p-3.5"
-            >
+            <Link href="/create/video" className="card-game tile-game flex min-w-0 items-center gap-3 p-3.5">
               <span className="art-game art-teal h-[64px] w-[64px] shrink-0">
                 <svg viewBox="0 0 40 40" className="h-8 w-8" aria-hidden="true">
                   <rect x="6" y="11" width="24" height="18" rx="4" fill="#fff" stroke="#12805c" strokeWidth="1.6" />
@@ -509,7 +516,7 @@ export default async function ArcadePage() {
 
             <Link
               href="/create"
-              className="flex flex-wrap items-center gap-2 rounded-[18px] border border-dashed g-line px-4 py-3 text-[12px] g-mute transition-colors hover:border-[#c9d2e0] hover:g-ink"
+              className="flex flex-wrap items-center gap-2 rounded-[18px] border border-dashed g-line px-4 py-3 text-[12px] g-mute transition-colors hover:border-[#ddd2c4] hover:g-ink"
             >
               作品库：看已经生成的改编稿与发布包
               <span className="ml-auto">→</span>
@@ -526,58 +533,12 @@ export default async function ArcadePage() {
   );
 }
 
-/** 游戏分组区：标题 + 一句说明 + 卡片网格。配对四连和进阶挑战共用同一版式 */
-function GameGridSection({
-  title,
-  hint,
-  intro,
-  games,
-}: {
-  title: string;
-  hint: string;
-  intro: string;
-  games: { href: string; title: string; desc: string; Art: () => React.ReactNode; tag: string }[];
-}) {
+function CheckRow({ done, title, hint }: { done: boolean; title: string; hint: string }) {
   return (
-    <section className="card-game p-5 lg:col-span-12">
-      <div className="flex flex-wrap items-baseline justify-between gap-2">
-        <h2 className="text-[15px] font-semibold g-ink">{title}</h2>
-        <span className="text-[11.5px] g-mute">{hint}</span>
-      </div>
-      <p className="mt-1.5 max-w-[72ch] text-[11.5px] leading-[1.8] g-mute">{intro}</p>
-
-      <div className="mt-4 grid gap-2.5 sm:grid-cols-2 lg:grid-cols-4">
-        {games.map((g) => (
-          <Link
-            key={g.href}
-            href={g.href}
-            className="tile-game flex min-w-0 flex-col rounded-[14px] border g-line p-3 transition-colors"
-          >
-            <div className="art-game h-[86px] bg-[#f8fafd] px-2">
-              <g.Art />
-            </div>
-            <div className="mt-2.5 flex items-start justify-between gap-2">
-              <h3 className="min-w-0 text-[13.5px] font-semibold g-ink">{g.title}</h3>
-              <span className="shrink-0 rounded-full bg-[#f2f5fa] px-2 py-[2px] text-[10px] g-mute">
-                {g.tag}
-              </span>
-            </div>
-            <p className="mt-1 text-[11px] leading-[1.7] g-mute">{g.desc}</p>
-            <span className="mt-2 text-[11.5px] font-medium g-blue">开始 →</span>
-          </Link>
-        ))}
-      </div>
-    </section>
-  );
-}
-
-function CheckRow({ done, title, hint }: { done: boolean; title: string; hint: string }) {  return (
     <li className="flex items-start gap-2.5">
       <span
         className={`mt-[1px] flex h-[18px] w-[18px] shrink-0 items-center justify-center rounded-full border ${
-          done
-            ? "g-green-bg"
-            : "border-[#d5dbe6] bg-white"
+          done ? "g-green-bg" : "border-[#ddd4c7] bg-white"
         }`}
       >
         {done && (
@@ -594,11 +555,7 @@ function CheckRow({ done, title, hint }: { done: boolean; title: string; hint: s
         )}
       </span>
       <span className="min-w-0">
-        <span
-          className={`block text-[12.5px] ${done ? "g-mute line-through" : "g-ink"}`}
-        >
-          {title}
-        </span>
+        <span className={`block text-[12.5px] ${done ? "g-mute line-through" : "g-ink"}`}>{title}</span>
         <span className="mt-0.5 block text-[10.5px] g-mute">{hint}</span>
       </span>
       <span className="ml-auto shrink-0 text-[10.5px] g-mute">{done ? "完成" : "进行中"}</span>
@@ -620,7 +577,7 @@ function Badge({
   return (
     <Link
       href={href}
-      className="flex items-center gap-1.5 rounded-full border g-line px-2.5 py-1.5 text-[11px] g-mute transition-colors hover:border-[#c9d2e0] hover:g-ink"
+      className="flex items-center gap-1.5 rounded-full border g-line px-2.5 py-1.5 text-[11px] g-mute transition-colors hover:border-[#ddd2c4] hover:g-ink"
     >
       <BadgeIcon kind={kind} />
       <span>{label}</span>
