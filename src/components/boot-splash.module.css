@@ -1,0 +1,301 @@
+/*
+  进入界面（启动页）——像素夜读书桌。
+
+  组件来自 CET 仓库的 boot 启动页，只取视觉部分：
+  纸雾退场 / 朱砂边界线 / 右上角百分比牌 / 五处 steps 跳帧动画。
+  刻意**不取**它的冷启动轮询逻辑（/__boot、真实阶段推进、等待秒数）——
+  本站加载本来就快，这里只是 1 秒的进场镜头，不是进度指示器。
+
+  两条硬约束：
+  1. 纯 CSS 兜底：veil / edge / 整页收起全部由 CSS 动画驱动，
+     JS 完全挂掉时 1.25 秒后也会自己消失，绝不把页面永久盖住。
+  2. 零外部资源：无位图、无字体下载，断网也能显示。
+*/
+
+.splash {
+  position: fixed;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  z-index: 9999;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+  background: #faf8f3;
+  opacity: 1;
+  /* 不拦截任何点击：进场只是镜头，底下的按钮照常可点，
+     点下去同时触发 window 上的 pointerdown 跳过，两边都不耽误。 */
+  pointer-events: none;
+  transition: opacity 0.22s ease;
+  /* JS 未执行时的自动收场。延迟必须大于「1.05s 进度 + 0.16s 停顿 + 0.23s 收场」，
+     否则 CSS 动画会在 JS 淡出途中把 opacity 瞬间拉到 0，出现一下「啪」的骤停。 */
+  animation: autoHide 0.01s linear 1.35s forwards;
+}
+
+@keyframes autoHide {
+  to {
+    opacity: 0;
+    visibility: hidden;
+  }
+}
+
+/* JS 主动收场 */
+.splash.out {
+  opacity: 0;
+  pointer-events: none;
+}
+
+.frame {
+  width: 100%;
+  max-width: 660px;
+}
+
+/* 胶囊取景窗：像素场景装在一条细框里 */
+.window {
+  position: relative;
+  width: 100%;
+  border: 3px solid #d9cfbb;
+  border-radius: clamp(20px, 6vw, 40px);
+  overflow: hidden;
+  background: #f7f2e7;
+  box-shadow: inset 0 0 0 4px #fbf7ee, 0 10px 30px -18px rgba(23, 24, 26, 0.45);
+}
+
+/* 用 padding 百分比撑高（640 / 260 = 40.625%），比 aspect-ratio 兼容面更宽，
+   Chrome 88 以下与部分国产内核不支持 aspect-ratio，会直接塌成一条线。 */
+.inner {
+  position: relative;
+  width: 100%;
+  padding-bottom: 40.625%;
+}
+
+.svg {
+  position: absolute;
+  top: 0;
+  left: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+/* 未点亮的右侧蒙一层纸雾；动画推进时从右往左退 */
+.veil {
+  position: absolute;
+  top: 0;
+  right: 0;
+  left: auto;
+  height: 100%;
+  width: 100%;
+  background: rgba(247, 242, 231, 0.46);
+  animation: veilOut 0.82s cubic-bezier(0.22, 0.61, 0.36, 1) forwards;
+}
+
+@keyframes veilOut {
+  from {
+    width: 100%;
+  }
+  to {
+    width: 0%;
+  }
+}
+
+/* 边界那道朱砂细线 */
+.edge {
+  position: absolute;
+  top: 0;
+  left: 0;
+  height: 100%;
+  width: 2px;
+  background: #a6392b;
+  opacity: 0.8;
+  animation: edgeOut 0.82s cubic-bezier(0.22, 0.61, 0.36, 1) forwards,
+    edgeFade 0.3s ease 0.82s forwards;
+}
+
+@keyframes edgeOut {
+  from {
+    left: 0%;
+  }
+  to {
+    left: 100%;
+  }
+}
+
+@keyframes edgeFade {
+  to {
+    opacity: 0;
+  }
+}
+
+/* 右上角像素百分比牌 */
+.pct {
+  position: absolute;
+  top: 14px;
+  right: 18px;
+  padding: 3px 9px;
+  background: #f7f2e7;
+  border: 2px solid #b9ac93;
+  box-shadow: 2px 2px 0 0 rgba(185, 172, 147, 0.35);
+  font-family: Consolas, "Courier New", monospace;
+  font-size: 13px;
+  line-height: 1.15;
+  letter-spacing: 0.1em;
+  color: #4a4640;
+  font-variant-numeric: tabular-nums;
+}
+
+.pct b {
+  font-weight: 700;
+  color: #a6392b;
+}
+
+/* 像素动画一律 steps 缓动：跳帧才像像素画，平滑插值会变成半吊子矢量 */
+.steam,
+.star,
+.tail,
+.pencil,
+.glow {
+  will-change: transform, opacity;
+}
+
+.steam {
+  transform-box: fill-box;
+  animation: steam 3.2s steps(6) infinite;
+}
+
+.steam.s2 {
+  animation-delay: 1.05s;
+}
+
+.steam.s3 {
+  animation-delay: 2.1s;
+}
+
+@keyframes steam {
+  0% {
+    transform: translateY(0);
+    opacity: 0.62;
+  }
+  70% {
+    opacity: 0.18;
+  }
+  100% {
+    transform: translateY(-12px);
+    opacity: 0;
+  }
+}
+
+.star {
+  animation: twinkle 2.8s steps(2, jump-none) infinite;
+}
+
+.star.t2 {
+  animation-delay: 0.8s;
+}
+
+.star.t3 {
+  animation-delay: 1.6s;
+}
+
+@keyframes twinkle {
+  0%,
+  100% {
+    opacity: 0.32;
+  }
+  50% {
+    opacity: 1;
+  }
+}
+
+.tail {
+  transform-box: fill-box;
+  transform-origin: 100% 50%;
+  animation: wag 1.9s steps(3, jump-none) infinite;
+}
+
+@keyframes wag {
+  0%,
+  100% {
+    transform: rotate(0deg);
+  }
+  50% {
+    transform: rotate(-14deg);
+  }
+}
+
+.pencil {
+  transform-box: fill-box;
+  animation: scribble 2.1s steps(2, jump-none) infinite;
+}
+
+@keyframes scribble {
+  0%,
+  100% {
+    transform: translate(0, 0);
+  }
+  50% {
+    transform: translate(-2px, -2px);
+  }
+}
+
+.glow {
+  animation: lampGlow 4.4s steps(4, jump-none) infinite;
+}
+
+@keyframes lampGlow {
+  0%,
+  100% {
+    opacity: 0.42;
+  }
+  50% {
+    opacity: 0.2;
+  }
+}
+
+.mark {
+  margin-top: 18px;
+  text-align: center;
+  font-size: 11.5px;
+  letter-spacing: 0.32em;
+  color: #a6392b;
+  text-indent: 0.32em;
+}
+
+.status {
+  margin-top: 8px;
+  text-align: center;
+  font-size: 12.5px;
+  color: #8a8479;
+  /* 文案随进度切换，锁定高度避免整块跳动 */
+  min-height: 18px;
+}
+
+/* 减少动态偏好：不做进场动画，直接看内容 */
+@media (prefers-reduced-motion: reduce) {
+  .splash {
+    display: none;
+  }
+}
+
+/* 窄屏：场景被压到 340px 宽，百分比牌若保持 13px 会盖住夜窗，
+   按窗口宽度比例缩一号，文案也收一点，避免压过插画本身。 */
+@media (max-width: 520px) {
+  .pct {
+    top: 8px;
+    right: 10px;
+    padding: 2px 6px;
+    font-size: 10.5px;
+  }
+
+  .mark {
+    margin-top: 13px;
+    font-size: 10.5px;
+  }
+
+  .status {
+    margin-top: 6px;
+    font-size: 11.5px;
+  }
+}

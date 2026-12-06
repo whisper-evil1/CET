@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import "./globals.css";
 import "./legacy.css";
 import { ShareCodeSync } from "@/components/share-code-sync";
+import { BootSplash } from "@/components/boot-splash";
 import { POLYFILLS, FLOOR_CHECK } from "@/lib/compat-scripts";
 
 /**
@@ -47,6 +48,9 @@ export default function RootLayout({
         {/* 同步分享码到 sessionStorage，并在平台拦截时自动跳回分享链接。
             反代环境下 __wb_rsc cookie 丢失会导致所有 API 403，必须兜底。 */}
         <ShareCodeSync />
+        {/* 进入界面：1 秒的像素夜读书桌，纯装饰、不阻塞。
+            layout 在客户端导航中不重新挂载，所以只播一次；刷新才重播。 */}
+        <BootSplash />
         <noscript>
           <div
             style={{
