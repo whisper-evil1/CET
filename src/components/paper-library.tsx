@@ -78,10 +78,10 @@ export function PaperLibrary({
     <div id={sectionId} className={sectionId ? "scroll-mt-20" : undefined}>
       <div className="mb-2.5 flex flex-wrap items-baseline justify-between gap-2">
         <div className="flex items-baseline gap-2">
-          {!hideTitle && <h2 className="font-serif text-[17px] text-ink">试卷库</h2>}
-          <span className="text-[12.5px] text-ink-mute">2021.6 — 2026.6 · 共 {papers.length} 套</span>
+          {!hideTitle && <h2 className="font-serif text-[20px] text-ink">试卷库</h2>}
+          <span className="text-[12px] text-ink-mute">2021.6 — 2026.6 · 共 {papers.length} 套</span>
         </div>
-        <div className="flex items-center gap-0.5 rounded-full border border-line p-0.5 text-[12.5px]">
+        <div className="flex items-center gap-0.5 rounded-full border border-line p-0.5 text-[12px]">
           <Link
             href={filterHref()}
             className={`rounded-full px-2.5 py-1 transition-colors ${
@@ -124,8 +124,8 @@ export function PaperLibrary({
         >
           <summary className="flex cursor-pointer list-none items-center justify-between py-2.5 transition-colors hover:text-accent [&::-webkit-details-marker]:hidden">
             <span className="flex items-baseline gap-2.5">
-              <span className="font-serif text-[14.5px] text-ink">{group.year} 年</span>
-              <span className="text-[12.5px] text-ink-mute">{group.items.length} 套</span>
+              <span className="font-serif text-[14px] text-ink">{group.year} 年</span>
+              <span className="text-[12px] text-ink-mute">{group.items.length} 套</span>
             </span>
             <span className="text-[12px] text-ink-mute">
               {/* 箭头对读屏不可读，补成对的可访问状态文本 */}
@@ -163,10 +163,10 @@ export function PaperLibrary({
                 return (
                   <li key={paper.id} className="border-b border-line-soft">
                     <div className="flex items-center gap-3 border-b border-dashed border-line-soft py-2.5">
-                      <span className="w-9 shrink-0 font-mono text-[10.5px] tracking-wider text-ink-mute">
+                      <span className="w-9 shrink-0 font-mono text-[10px] tracking-wider text-ink-mute">
                         {paper.level}
                       </span>
-                      <span className="min-w-0 flex-1 truncate font-serif text-[14.5px] text-ink-soft">
+                      <span className="min-w-0 flex-1 truncate font-serif text-[14px] text-ink-soft">
                         {paper.title}
                       </span>
                       <span className="shrink-0 rounded-full border border-line px-2 py-0.5 text-[12px] text-ink-soft">
@@ -183,16 +183,16 @@ export function PaperLibrary({
                     href={`/practice/${paper.id}`}
                     className="group/item flex items-center gap-3 py-2.5 transition-colors hover:text-accent"
                   >
-                    <span className="w-9 shrink-0 font-mono text-[10.5px] tracking-wider text-accent">
+                    <span className="w-9 shrink-0 font-mono text-[10px] tracking-wider text-accent">
                       {paper.level}
                     </span>
                     <span className="min-w-0 flex-1">
-                      <span className="block truncate font-serif text-[14.5px] text-ink group-hover/item:text-accent">
+                      <span className="block truncate font-serif text-[14px] text-ink group-hover/item:text-accent">
                         {paper.title}
                       </span>
                       <span className="mt-0.5 flex items-center gap-2 truncate text-[12px] text-ink-mute">
                         <span
-                          className={`shrink-0 rounded-full px-1.5 py-0.5 text-[10.5px] ${
+                          className={`shrink-0 rounded-full px-1.5 py-0.5 text-[10px] ${
                             paper.origin === "official"
                               ? "bg-accent/8 text-accent/90"
                               : "bg-line-soft text-ink-soft"
@@ -203,7 +203,7 @@ export function PaperLibrary({
                         <span className="truncate">{summary}</span>
                       </span>
                     </span>
-                    <span className="hidden shrink-0 items-center gap-2 text-[10.5px] text-ink-mute sm:flex">
+                    <span className="hidden shrink-0 items-center gap-2 text-[10px] text-ink-mute sm:flex">
                       <span>
                         {stat.answered}/{questionCount}
                       </span>
@@ -213,7 +213,7 @@ export function PaperLibrary({
                         </span>
                       )}
                     </span>
-                    <span className="shrink-0 font-mono text-[10.5px] text-ink-mute sm:hidden">
+                    <span className="shrink-0 font-mono text-[10px] text-ink-mute sm:hidden">
                       {questionCount}题
                     </span>
                   </Link>
@@ -225,7 +225,7 @@ export function PaperLibrary({
       ))}
 
       {papers.length === 0 && (
-        <p className="py-14 text-center text-[12.5px] text-ink-mute">
+        <p className="py-14 text-center text-[12px] text-ink-mute">
           还没有试卷数据，先运行 <code className="font-mono">npm run db:seed</code> 导入种子题库。
         </p>
       )}

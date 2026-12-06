@@ -3,6 +3,7 @@ import { prisma } from "@/lib/prisma";
 import { auth } from "@/lib/auth";
 import { SiteHeader } from "@/components/site-header";
 import { CreateHub, type HubWork } from "@/components/create/create-hub";
+import { CreationShowcase } from "@/components/create/creation-showcase";
 
 export const dynamic = "force-dynamic";
 
@@ -104,6 +105,12 @@ export default async function CreateHubPage() {
 
         {/* 拍照搜题已提升为一级导航「搜题」（/solve/photo），
             不再塞在创作中心里当窄条——它是独立功能，不是创作平台的子页面 */}
+
+        {/* 效果示例 + 创作教程：从首页移到这里，首页只留一行入口 */}
+        <CreationShowcase
+          heading="做出来是什么样"
+          note="效果示例 + 创作教程 · 不用点进工作台就能看懂产出长什么样"
+        />
 
         <CreateHub works={rows} signedIn={Boolean(userId)} />
       </main>

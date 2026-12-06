@@ -77,7 +77,7 @@ export async function SiteHeader({
           用 flex-wrap + order 控制换行，sm 以上恢复单行原布局。 */}
       <div className="mx-auto flex max-w-[1180px] flex-wrap items-center gap-x-3 gap-y-2 px-4 py-2 sm:py-1 lg:h-14 lg:flex-nowrap lg:gap-6 lg:px-5 lg:py-0">
         <Link href="/" className="group order-1 flex shrink-0 items-baseline gap-2 whitespace-nowrap">
-          <span className="font-serif text-[19px] tracking-tight text-ink">左文右题</span>
+          <span className="font-serif text-[20px] tracking-tight text-ink">左文右题</span>
           <span className="hidden text-[10px] tracking-[0.22em] text-ink-mute uppercase lg:inline">
             CET Reading
           </span>
@@ -88,7 +88,7 @@ export async function SiteHeader({
           {user ? (
             <Link
               href="/profile"
-              className="flex shrink-0 items-center gap-2 whitespace-nowrap rounded-full border border-line px-3 py-1 text-[13px] text-ink-soft transition-colors hover:border-ink-mute hover:text-ink"
+              className="flex shrink-0 items-center gap-2 whitespace-nowrap rounded-full border border-line px-3 py-1 text-[14px] text-ink-soft transition-colors hover:border-ink-mute hover:text-ink"
             >
               <span className="flex h-5 w-5 items-center justify-center rounded-full bg-accent text-[10px] text-white">
                 {(user.name ?? user.email ?? "?").slice(0, 1).toUpperCase()}
@@ -98,7 +98,7 @@ export async function SiteHeader({
           ) : (
             <Link
               href="/login"
-              className="shrink-0 whitespace-nowrap rounded-full bg-ink px-4 py-1.5 text-[13px] text-paper transition-opacity hover:opacity-85"
+              className="shrink-0 whitespace-nowrap rounded-full bg-ink px-4 py-1.5 text-[14px] text-paper transition-opacity hover:opacity-85"
             >
               登录 / 注册
             </Link>
@@ -121,7 +121,7 @@ export async function SiteHeader({
                 <Link
                   href={link.href}
                   aria-current={isActive ? "page" : undefined}
-                  className={`shrink-0 whitespace-nowrap rounded px-1.5 py-2 text-[12px] transition-colors sm:py-1 lg:px-2.5 lg:py-1.5 lg:text-[12.5px] ${
+                  className={`shrink-0 whitespace-nowrap rounded px-1.5 py-2.5 text-[12px] transition-colors sm:py-1.5 lg:px-2.5 lg:py-2 lg:text-[12px] ${
                     isActive
                       ? "text-ink hover:bg-transparent"
                       : "text-ink-soft hover:bg-paper-deep hover:text-ink"

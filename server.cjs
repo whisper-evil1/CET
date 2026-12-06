@@ -969,109 +969,241 @@ function holdingPage() {
   * { margin: 0; padding: 0; box-sizing: border-box; }
   body {
     min-height: 100vh; display: flex; align-items: center; justify-content: center;
-    background: #faf8f3; color: #17181a;
+    background: #faf8f3; color: #17181a; padding: 24px;
     font-family: "Microsoft YaHei", "PingFang SC", "Hiragino Sans GB", -apple-system, sans-serif;
-    padding: 24px;
   }
-  .card {
-    width: 100%; max-width: 420px; background: #fff; border: 1px solid #e5e0d6;
-    border-radius: 14px; padding: 34px 28px; text-align: center;
-    box-shadow: 0 8px 28px rgba(23, 24, 26, .06);
+  .boot { width: 100%; max-width: 660px; }
+
+  /* 胶囊窗口：像素场景装在一条细框里，像一扇横向的取景窗 */
+  .window {
+    position: relative; width: 100%; aspect-ratio: 640 / 260;
+    border: 3px solid #d9cfbb; border-radius: 40px; overflow: hidden;
+    background: #f7f2e7;
+    box-shadow: inset 0 0 0 4px #fbf7ee, 0 10px 30px -18px rgba(23, 24, 26, .45);
   }
-  .mark { font-size: 13px; letter-spacing: .3em; color: #a6392b; margin-bottom: 14px; }
-  h1 { font-size: 26px; letter-spacing: .12em; font-weight: 700; margin-bottom: 8px; }
-  .sub { font-size: 13px; color: #8a8479; margin-bottom: 26px; }
-  .hint { font-size: 14px; line-height: 1.85; color: #4a4640; min-height: 44px; }
-  .steps { list-style: none; text-align: left; max-width: 240px; margin: 20px auto 0; }
-  .steps li {
-    position: relative; padding-left: 22px; font-size: 13.5px; line-height: 2.15;
-    color: #b3aca1; transition: color .3s;
+  .window svg { display: block; width: 100%; height: 100%; }
+
+  /* 未加载部分蒙一层纸雾，已经「点亮」的左侧保持原色 */
+  .veil {
+    position: absolute; top: 0; right: 0; height: 100%; width: 100%;
+    background: rgba(247, 242, 231, .46);
+    transition: width 1s cubic-bezier(.22, .61, .36, 1);
   }
-  .steps li::before {
-    content: ""; position: absolute; left: 4px; top: 13px;
-    width: 7px; height: 7px; border-radius: 50%; background: #e0dad0; transition: background .3s;
+  /* 边界那道朱砂细线：读到这里的意思 */
+  .edge {
+    position: absolute; top: 0; height: 100%; width: 2px; left: 0;
+    background: #a6392b; opacity: .8;
+    transition: left 1s cubic-bezier(.22, .61, .36, 1), opacity .4s ease;
   }
-  .steps li.on { color: #17181a; font-weight: 600; }
-  .steps li.on::before { background: #a6392b; box-shadow: 0 0 0 3px rgba(166, 57, 43, .14); }
-  .steps li.done { color: #8a8479; }
-  .steps li.done::before { background: #a6392b; opacity: .45; }
-  .steps li.done::after { content: "✓"; position: absolute; left: 1px; top: 5px; font-size: 11px; color: #fff; }
-  .bar { height: 3px; background: #eee9df; border-radius: 2px; overflow: hidden; margin: 22px 0 12px; }
-  .bar span { display: block; height: 100%; width: 6%; background: #a6392b; border-radius: 2px;
-    transition: width .6s linear; }
-  .sec { font-size: 12px; color: #8a8479; }
-  .sec b { font-weight: 600; color: #4a4640; font-variant-numeric: tabular-nums; }
-  .err { margin-top: 12px; font-size: 12px; color: #a6392b; word-break: break-all; }
+
+  /* 右上角像素百分比牌 */
+  .pct {
+    position: absolute; top: 16px; right: 20px;
+    padding: 3px 9px; background: #f7f2e7;
+    border: 2px solid #b9ac93; box-shadow: 2px 2px 0 0 rgba(185, 172, 147, .35);
+    font-family: Consolas, "Courier New", monospace;
+    font-size: 13px; letter-spacing: .1em; color: #4a4640;
+    font-variant-numeric: tabular-nums;
+  }
+  .pct b { font-weight: 700; color: #a6392b; }
+
+  /* 像素动画：都用 steps 缓动，跳帧才像像素画，而不是平滑插值 */
+  .steam, .star, .tail, .pencil, .glow { will-change: transform, opacity; }
+  .steam { transform-box: fill-box; animation: steam 3.2s steps(6) infinite; }
+  .steam.s2 { animation-delay: 1.05s; }
+  .steam.s3 { animation-delay: 2.1s; }
+  @keyframes steam {
+    0% { transform: translateY(0); opacity: .62; }
+    70% { opacity: .18; }
+    100% { transform: translateY(-12px); opacity: 0; }
+  }
+
+  .star { animation: twinkle 2.8s steps(2, jump-none) infinite; }
+  .star.t2 { animation-delay: .8s; }
+  .star.t3 { animation-delay: 1.6s; }
+  @keyframes twinkle { 0%, 100% { opacity: .32; } 50% { opacity: 1; } }
+
+  .tail {
+    transform-box: fill-box; transform-origin: 100% 50%;
+    animation: wag 1.9s steps(3, jump-none) infinite;
+  }
+  @keyframes wag { 0%, 100% { transform: rotate(0deg); } 50% { transform: rotate(-14deg); } }
+
+  .pencil { transform-box: fill-box; animation: scribble 2.1s steps(2, jump-none) infinite; }
+  @keyframes scribble { 0%, 100% { transform: translate(0, 0); } 50% { transform: translate(-2px, -2px); } }
+
+  .glow { animation: lampGlow 4.4s steps(4, jump-none) infinite; }
+  @keyframes lampGlow { 0%, 100% { opacity: .42; } 50% { opacity: .2; } }
+
+  .mark {
+    margin-top: 18px; text-align: center;
+    font-size: 11.5px; letter-spacing: .32em; color: #a6392b; text-indent: .32em;
+  }
+  .status { margin-top: 8px; text-align: center; font-size: 12.5px; color: #8a8479; }
+  .status .sep { margin: 0 7px; color: #d8d2c7; }
+  .status b { color: #43454a; font-weight: 600; font-variant-numeric: tabular-nums; }
+  .err { margin-top: 10px; text-align: center; font-size: 11.5px; color: #a6392b; word-break: break-all; }
 </style>
 </head>
 <body>
-  <div class="card">
-    <div class="mark">左文右题</div>
-    <h1 id="title">正在启动</h1>
-    <p class="sub">CET 四六级阅读练习工具</p>
-    <p class="hint" id="hint">正在初始化服务…</p>
-    <ol class="steps" id="steps">
-      <li data-k="installing">准备运行环境</li>
-      <li data-k="building">编译前端</li>
-      <li data-k="starting">启动服务</li>
-    </ol>
-    <div class="bar"><span id="bar"></span></div>
-    <p class="sec">已等待 <b id="secs">${secs}</b> 秒</p>
+  <main class="boot">
+    <div class="window">
+      <svg viewBox="0 0 640 260" shape-rendering="crispEdges" aria-hidden="true">
+        <!-- 墙面 -->
+        <rect width="640" height="260" fill="#f4eee1"/>
+        <rect width="640" height="160" fill="#f7f2e7"/>
+
+        <!-- 背景书架：低饱和，退到后面去 -->
+        <rect x="0" y="32" width="640" height="6" fill="#ddcfb6"/>
+        <rect x="0" y="88" width="640" height="6" fill="#ddcfb6"/>
+        <rect x="0" y="154" width="640" height="6" fill="#d3c4a9"/>
+        <rect x="20" y="44" width="12" height="44" fill="#d8b9a8"/>
+        <rect x="36" y="52" width="10" height="36" fill="#bcc9d4"/>
+        <rect x="50" y="44" width="12" height="44" fill="#c4cdb8"/>
+        <rect x="66" y="56" width="10" height="32" fill="#d8c39a"/>
+        <rect x="330" y="48" width="12" height="40" fill="#c7b8cd"/>
+        <rect x="346" y="44" width="10" height="44" fill="#d8b9a8"/>
+        <rect x="360" y="56" width="12" height="32" fill="#bcc9d4"/>
+        <rect x="20" y="100" width="12" height="54" fill="#bcc9d4"/>
+        <rect x="36" y="108" width="10" height="46" fill="#c4cdb8"/>
+        <rect x="50" y="100" width="12" height="54" fill="#d8b9a8"/>
+        <rect x="330" y="104" width="12" height="50" fill="#c4cdb8"/>
+        <rect x="346" y="112" width="10" height="42" fill="#d8c39a"/>
+        <rect x="600" y="100" width="12" height="54" fill="#d8b9a8"/>
+        <rect x="616" y="108" width="10" height="46" fill="#bcc9d4"/>
+
+        <!-- 窗：夜与月，几点星在闪 -->
+        <rect x="516" y="24" width="104" height="120" fill="#2b3a55"/>
+        <rect x="540" y="40" width="16" height="16" fill="#f2e6b8"/>
+        <rect x="548" y="36" width="8" height="8" fill="#f2e6b8"/>
+        <rect class="star" x="568" y="56" width="6" height="6" fill="#f2e6b8"/>
+        <rect class="star t2" x="592" y="40" width="6" height="6" fill="#f2e6b8"/>
+        <rect class="star t3" x="524" y="104" width="6" height="6" fill="#f2e6b8"/>
+        <rect class="star t2" x="584" y="96" width="6" height="6" fill="#f2e6b8"/>
+        <rect x="516" y="24" width="104" height="6" fill="#c9b48f"/>
+        <rect x="516" y="138" width="104" height="6" fill="#c9b48f"/>
+        <rect x="516" y="24" width="6" height="120" fill="#c9b48f"/>
+        <rect x="614" y="24" width="6" height="120" fill="#c9b48f"/>
+        <rect x="564" y="24" width="6" height="120" fill="#c9b48f"/>
+        <rect x="516" y="80" width="104" height="6" fill="#c9b48f"/>
+
+        <!-- 桌面 -->
+        <rect x="0" y="160" width="640" height="30" fill="#dfcead"/>
+        <rect x="0" y="160" width="640" height="6" fill="#efe2c8"/>
+        <rect x="0" y="190" width="640" height="52" fill="#cbb794"/>
+        <rect x="0" y="242" width="640" height="18" fill="#f4eee1"/>
+
+        <!-- 书堆 -->
+        <rect x="32" y="144" width="88" height="16" fill="#a6392b"/>
+        <rect x="32" y="144" width="8" height="16" fill="#8e3025"/>
+        <rect x="40" y="128" width="80" height="16" fill="#4a6fa5"/>
+        <rect x="40" y="128" width="8" height="16" fill="#3d5c8a"/>
+        <rect x="36" y="112" width="72" height="16" fill="#2f6b51"/>
+        <rect x="36" y="112" width="8" height="16" fill="#275a44"/>
+
+        <!-- 猫：趴在书堆边打盹，尾巴一晃一晃 -->
+        <rect x="124" y="144" width="48" height="16" fill="#c98a4b"/>
+        <rect x="124" y="144" width="48" height="6" fill="#d99a5b"/>
+        <rect x="168" y="132" width="20" height="20" fill="#c98a4b"/>
+        <rect x="168" y="124" width="8" height="8" fill="#c98a4b"/>
+        <rect x="180" y="124" width="8" height="8" fill="#c98a4b"/>
+        <rect x="184" y="138" width="4" height="4" fill="#4a4640"/>
+        <rect x="170" y="150" width="8" height="4" fill="#e8b179"/>
+        <rect class="tail" x="110" y="148" width="14" height="6" fill="#c98a4b"/>
+
+        <!-- 咖啡杯：热气一格一格往上飘 -->
+        <rect x="200" y="136" width="24" height="24" fill="#fffdf8"/>
+        <rect x="200" y="136" width="24" height="6" fill="#efe7d6"/>
+        <rect x="224" y="144" width="6" height="10" fill="#fffdf8"/>
+        <rect class="steam" x="204" y="124" width="6" height="6" fill="#cfc6b4"/>
+        <rect class="steam s2" x="214" y="118" width="6" height="6" fill="#cfc6b4"/>
+        <rect class="steam s3" x="208" y="110" width="6" height="6" fill="#cfc6b4"/>
+
+        <!-- 摊开的试卷：朱砂划过一道 -->
+        <rect x="232" y="128" width="184" height="32" fill="#fffdf8"/>
+        <rect x="240" y="136" width="136" height="4" fill="#e6dfd0"/>
+        <rect x="240" y="148" width="168" height="4" fill="#e6dfd0"/>
+        <rect x="240" y="148" width="104" height="4" fill="#a6392b"/>
+
+        <!-- 铅笔：微微起伏，像正被人握着写 -->
+        <g class="pencil">
+          <rect x="424" y="144" width="40" height="8" fill="#e0b34a"/>
+          <rect x="424" y="144" width="40" height="4" fill="#efc766"/>
+          <rect x="464" y="144" width="8" height="8" fill="#8a7c66"/>
+          <rect x="416" y="144" width="8" height="8" fill="#a6392b"/>
+        </g>
+
+        <!-- 台灯：光在桌面上一呼一吸 -->
+        <g class="glow">
+          <rect x="462" y="112" width="40" height="8" fill="#e6c98b" opacity=".5"/>
+          <rect x="454" y="120" width="56" height="8" fill="#e6c98b" opacity=".34"/>
+          <rect x="446" y="128" width="72" height="8" fill="#e6c98b" opacity=".18"/>
+        </g>
+        <rect x="474" y="96" width="48" height="16" fill="#c0503f"/>
+        <rect x="474" y="96" width="48" height="4" fill="#d96a56"/>
+        <rect x="496" y="112" width="4" height="48" fill="#8a7c66"/>
+        <rect x="482" y="160" width="32" height="8" fill="#8a7c66"/>
+      </svg>
+
+      <div class="veil" id="veil"></div>
+      <div class="edge" id="edge"></div>
+      <div class="pct"><b id="pct">0</b>%</div>
+    </div>
+
+    <p class="mark">左文右题</p>
+    <p class="status"><span id="phase">正在把台灯拧亮</span><span class="sep">·</span><b id="secs">${secs}</b> 秒</p>
     <p class="err" id="err" hidden>${esc(errMsg)}</p>
-  </div>
+  </main>
 <script>
 (function () {
   var q = location.search || "";
-  var title = document.getElementById("title");
-  var hint = document.getElementById("hint");
-  var bar = document.getElementById("bar");
+  var veil = document.getElementById("veil");
+  var edge = document.getElementById("edge");
+  var pct = document.getElementById("pct");
+  var phaseEl = document.getElementById("phase");
   var secs = document.getElementById("secs");
   var errBox = document.getElementById("err");
-  var items = [].slice.call(document.querySelectorAll("#steps li"));
   var ORDER = ["installing", "building", "starting"];
-  var TITLE = {
-    boot: "正在启动",
-    installing: "正在准备运行环境",
-    building: "正在编译前端",
-    starting: "正在启动服务",
-    error: "正在重试"
-  };
-  var HINT = {
-    boot: "正在初始化服务…",
-    installing: "正在准备运行环境，通常几秒钟。",
-    building: "正在编译前端，通常半分钟内完成。",
-    starting: "正在启动服务，马上就好。"
+  var SHORT = {
+    boot: "正在把台灯拧亮",
+    installing: "正在铺开真题卷",
+    building: "正在给铅笔削尖",
+    starting: "马上翻到第一页",
+    error: "灯丝晃了一下，再试一次"
   };
   var last = "boot";
 
-  function progress(phase, t) {
-    if (phase === "installing") return Math.min(58, 8 + 50 * (1 - Math.exp(-t / 240)));
-    if (phase === "building") return Math.min(93, 62 + 31 * (1 - Math.exp(-t / 50)));
-    if (phase === "starting") return Math.min(99, 94 + 5 * (1 - Math.exp(-t / 12)));
+  function progress(p, t) {
+    if (p === "installing") return Math.min(58, 8 + 50 * (1 - Math.exp(-t / 240)));
+    if (p === "building") return Math.min(93, 62 + 31 * (1 - Math.exp(-t / 50)));
+    if (p === "starting") return Math.min(99, 94 + 5 * (1 - Math.exp(-t / 12)));
     return 8;
+  }
+
+  // 进度 → 雾从左往右退、朱砂线跟着走、右上角数字跳
+  function show(p) {
+    veil.style.width = Math.max(0, 100 - p).toFixed(2) + "%";
+    edge.style.left = p.toFixed(2) + "%";
+    pct.textContent = String(Math.round(p));
   }
 
   function paint(j) {
     var shown = j.phase === "error" ? last : j.phase;
-    var idx = ORDER.indexOf(shown);
-    title.textContent = TITLE[j.phase] || TITLE.boot;
-    hint.textContent = HINT[shown] || HINT.boot;
-    for (var i = 0; i < items.length; i++) {
-      items[i].className = i < idx ? "done" : i === idx ? "on" : "";
-    }
-    bar.style.width = progress(shown, j.elapsedSec || 0).toFixed(1) + "%";
+    phaseEl.textContent = SHORT[shown] || SHORT.boot;
+    show(progress(shown, j.elapsedSec || 0));
     secs.textContent = Math.round(j.elapsedSec || 0);
     if (j.error) {
       errBox.hidden = false;
       errBox.textContent = j.error;
     }
-    if (idx >= 0) last = shown;
+    if (ORDER.indexOf(shown) >= 0) last = shown;
   }
 
   function enter() {
-    bar.style.width = "100%";
-    hint.textContent = "已就绪，正在进入…";
-    setTimeout(function () { location.replace(location.pathname + q); }, 260);
+    show(100);
+    edge.style.opacity = "0";
+    phaseEl.textContent = "已就绪，正在进入";
+    setTimeout(function () { location.replace(location.pathname + q); }, 320);
   }
 
   function tick() {

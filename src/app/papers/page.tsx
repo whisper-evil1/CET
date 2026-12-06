@@ -102,8 +102,8 @@ export default async function PapersPage({
 
       <main className="mx-auto max-w-[1180px] px-4 pb-16 pt-6 sm:px-5">
         <div className="mb-4">
-          <h1 className="font-serif text-[24px] leading-tight text-ink">试卷库</h1>
-          <p className="mt-1.5 text-[12.5px] text-ink-mute">
+          <h1 className="font-serif text-[28px] leading-tight text-ink">试卷库</h1>
+          <p className="mt-1.5 text-[12px] text-ink-mute">
             2021 年 6 月至 2026 年 6 月，每场三套；左文右题，点单词即查。
           </p>
         </div>
