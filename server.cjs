@@ -1203,6 +1203,12 @@ function holdingPage() {
     show(100);
     edge.style.opacity = "0";
     phaseEl.textContent = "已就绪，正在进入";
+    /**
+     * 打一个「刚从引导页过来」的标记。
+     * 站内启动页（BootSplash）看到它就跳过本轮播放：否则冷启动时
+     * 引导页的像素场景刚淡出，页面又从头播一遍同一段动画，像卡住了。
+     */
+    try { sessionStorage.setItem("cet:booted", String(Date.now())); } catch (e) {}
     setTimeout(function () { location.replace(location.pathname + q); }, 320);
   }
 

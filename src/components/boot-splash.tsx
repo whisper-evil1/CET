@@ -43,6 +43,23 @@ export function BootSplash() {
       return;
     }
 
+    /**
+     * 冷启动时服务端已经播过一遍像素场景（server.cjs 的引导页），
+     * 它在交付页面前往 sessionStorage 写 cet:booted。这里认到标记就跳过，
+     * 避免同一段动画在 300ms 内连播两次；超过 10 秒的标记视为过期，
+     * 用户在别的标签页很久后回来仍然能看到进场动画。
+     */
+    try {
+      const bootedAt = Number(sessionStorage.getItem("cet:booted") ?? 0);
+      if (bootedAt && Date.now() - bootedAt < 10_000) {
+        sessionStorage.removeItem("cet:booted");
+        setPhase("gone");
+        return;
+      }
+    } catch {
+      // 隐私模式下 sessionStorage 可能被禁，按正常流程播
+    }
+
     let raf = 0;
     let timer = 0;
     // 起点取「第一次真正绘制的那一帧」，不是 effect 执行的那一刻：

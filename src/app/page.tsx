@@ -214,7 +214,7 @@ export default async function HomePage({
                   href="/create"
                   className="rounded-full border border-line-soft px-5 py-2.5 text-[14px] text-ink-soft transition-colors hover:border-accent hover:bg-surface hover:text-accent"
                 >
-                  创作平台
+                  作品库
                 </Link>
               </div>
 
@@ -335,22 +335,41 @@ export default async function HomePage({
           </div>
         </section>
 
-        {/* ============ 创作平台：首页只留一行入口，效果示例与教程在 /create ============ */}
+        {/* ============ 功能板块：与顶部导航同源的入口，卡片形态对齐「背单词」 ============ */}
         <section className="mt-8">
-          <Link
-            href="/create"
-            className="group flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1 border-t border-line pt-4 transition-colors"
-          >
-            <span className="flex flex-wrap items-baseline gap-x-2.5 gap-y-1">
-              <span className="font-serif text-[14px] text-ink transition-colors group-hover:text-accent">
-                创作平台
-              </span>
-              <span className="text-[12px] text-ink-mute">小说英译改编 · 短视频出海</span>
-            </span>
-            <span className="text-[12px] text-ink-mute transition-colors group-hover:text-accent">
-              作品库{creationCount > 0 ? ` · ${creationCount} 件` : ""} →
-            </span>
-          </Link>
+          <div className="mb-2.5 flex items-baseline justify-between">
+            <h2 className="font-serif text-[20px] text-ink">功能板块</h2>
+            <span className="text-[12px] text-ink-mute">共 9 个入口</span>
+          </div>
+          <div className="grid gap-2.5 sm:grid-cols-3">
+            {[
+              { href: "/vocab", seal: "本", name: "生词本", desc: "收藏生词 · 按遗忘曲线复习", tint: "tile-jade" },
+              { href: "/solve/photo", seal: "搜", name: "搜题", desc: "拍照或粘贴原文 · 逐句拆解", tint: "tile-amber" },
+              { href: "/papers", seal: "卷", name: "试卷库", desc: "66 套真题 · 按年份折叠", tint: "tile-sky" },
+              { href: "/mistakes", seal: "错", name: "错题", desc: "做错的自动归档 · 可重练", tint: "tile-rose" },
+              { href: "/favorites", seal: "藏", name: "收藏", desc: "句子与题目 · 随时回看", tint: "tile-indigo" },
+              { href: "/leaderboard", seal: "榜", name: "排行", desc: "连对榜 · 本周活跃", tint: "tile-sky" },
+              { href: "/create/novel", seal: "译", name: "创作 · 小说英译改编", desc: "中文小说 → 英文可读的改编稿", tint: "tile-indigo" },
+              { href: "/create/video", seal: "影", name: "创作 · 短视频出海", desc: "中文口播 → Shorts / TikTok 版", tint: "tile-amber" },
+              { href: "/profile", seal: "我", name: "我的", desc: "作答记录 · 账号与安全", tint: "tile-jade" },
+            ].map((item) => (
+              <Link
+                key={item.href}
+                href={item.href}
+                className="card-soft flex items-center gap-2.5 px-3.5 py-3 transition-colors hover:border-accent/40"
+              >
+                <span
+                  className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-[7px] font-serif text-[14px] ${item.tint}`}
+                >
+                  {item.seal}
+                </span>
+                <span className="min-w-0 flex-1">
+                  <span className="block truncate font-serif text-[14px] text-ink">{item.name}</span>
+                  <span className="mt-0.5 block truncate text-[12px] text-ink-mute">{item.desc}</span>
+                </span>
+              </Link>
+            ))}
+          </div>
         </section>
 
         {/* ============ 试卷库：按年份折叠 ============ */}
