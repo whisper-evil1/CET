@@ -32,8 +32,9 @@
     "**/*.ts",
     "**/*.tsx",
     ".next/types/**/*.ts",
+    "next-env.d.ts",
     "prod-artifacts/types/**/*.ts",
-    "next-env.d.ts"
+    ".next-dev/types/**/*.ts"
   ],
   "exclude": [
     "node_modules",
