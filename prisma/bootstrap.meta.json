@@ -1,0 +1,9 @@
+{
+  "users": 20,
+  "answers": 27,
+  "vocab": 52,
+  "signIns": 2,
+  "papers": 68,
+  "generatedAt": "2026-12-05T09:45:44.145Z",
+  "note": "restore-bootstrap.mjs 的基准值：线上用户数低于 users 时才会触发一次性恢复"
+}

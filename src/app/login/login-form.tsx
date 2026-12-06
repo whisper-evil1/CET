@@ -2,7 +2,8 @@
 
 import { useEffect, useRef, useState } from "react";
 import { signIn } from "next-auth/react";
-import { DemoLogin, DEMO_ACCOUNT } from "@/components/demo-login";
+import { DemoLogin, type DemoAccount } from "@/components/demo-login";
+import { withSharecode } from "@/lib/share-code";
 import { ResetPassword } from "@/components/reset-password";
 import { postJson } from "@/lib/api-client";
 import { cloud, cloudReady } from "@/lib/cloud";
@@ -75,8 +76,9 @@ export function LoginForm({
    */
   const [mounted, setMounted] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  /** 演示账号登录单独一套状态：它失败时提示的是「换个方式进」，和表单密码错要分开说 */
-  const [demoLoading, setDemoLoading] = useState(false);
+  /** 演示账号登录单独一套状态：它失败时提示的是「换个方式进」，和表单密码错要分开说。
+   *  记的是「哪个演示号正在进」，两个按钮各自显示进度，避免一起变灰看不出点了哪个。 */
+  const [demoBusy, setDemoBusy] = useState<DemoAccount["key"] | null>(null);
   const [demoError, setDemoError] = useState<string | null>(null);
 
   // 验证码登录状态
@@ -217,6 +219,8 @@ export function LoginForm({
     accountEmail: string,
     accountPassword: string,
     failHint?: string,
+    /** 覆盖登录后的落点：管理员演示号要直达 /admin，而不是回首页 */
+    navigateTo?: string,
   ) => {
     const result = await signIn("credentials", {
       email: accountEmail,
@@ -243,7 +247,7 @@ export function LoginForm({
     // 顺带把云会话建起来，成功与否都不影响这次登录
     await ensureCloudSession(normalized, accountPassword);
 
-    hardNavigate(safeNext);
+    hardNavigate(navigateTo ?? safeNext);
   };
 
   const handleSubmit = async (event: React.FormEvent) => {
@@ -343,21 +347,35 @@ export function LoginForm({
    * 失败时不重复「密码不对」这种没用的提示——演示号被重置是平台侧的事，
    * 用户能做的只有换一个入口，所以直接给换入口的办法。
    */
-  const handleDemoLogin = async () => {
-    if (demoLoading || !mounted) return;
-    setDemoLoading(true);
+  const handleDemoLogin = async (account: DemoAccount) => {
+    if (demoBusy || !mounted) return;
+    setDemoBusy(account.key);
     setDemoError(null);
     setError(null);
     setMode("login");
-    setEmail(DEMO_ACCOUNT.email);
-    setPassword(DEMO_ACCOUNT.password);
+    setEmail(account.email);
+    setPassword(account.password);
 
     try {
-      await loginWithPassword(DEMO_ACCOUNT.email, DEMO_ACCOUNT.password);
+      /**
+       * 管理员那条登录后直达 /admin：评委不用再去找「我的」里的入口。
+       * 必须过一道 withSharecode：线上有分享码门禁，裸跳 /admin 会被网关
+       * 拦成「链接不完整」，看起来就像登录失败了。
+       */
+      await loginWithPassword(
+        account.email,
+        account.password,
+        undefined,
+        withSharecode(account.next),
+      );
     } catch (err) {
       const detail = err instanceof Error ? err.message : "未知原因";
-      setDemoError(`演示账号这次没进去（${detail}）。用下面的表单注册一个新账号，功能完全一样。`);
-      setDemoLoading(false);
+      setDemoError(
+        account.key === "admin"
+          ? `管理员账号这次没进去（${detail}）。若线上刚改过口令，按 .env 里的 ADMIN_BOOTSTRAP_PASSWORD 为准，或先用学生视角体验。`
+          : `演示账号这次没进去（${detail}）。用下面的表单注册一个新账号，功能完全一样。`,
+      );
+      setDemoBusy(null);
     }
   };
 
@@ -425,8 +443,8 @@ export function LoginForm({
       {mode === "login" && (
         <>
           <DemoLogin
-            onLogin={() => void handleDemoLogin()}
-            busy={demoLoading}
+            onLogin={(account) => void handleDemoLogin(account)}
+            busyKey={demoBusy}
             disabled={!mounted}
             error={demoError}
           />

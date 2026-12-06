@@ -1,6 +1,8 @@
 import { Fragment } from "react";
 import Link from "next/link";
+import { redirect } from "next/navigation";
 import { auth } from "@/lib/auth";
+import { getAdminEmails } from "@/lib/admin";
 import { SignInCenter } from "./sign-in-center";
 
 /**
@@ -28,21 +30,39 @@ export async function SiteHeader({
 
   type NavKey = NonNullable<Parameters<typeof SiteHeader>[0]["active"]>;
 
+  /**
+   * 管理员账号只保留两页：用户数据 + 我的。
+   *
+   * 学生端十项导航对管理员没有意义（后台与学习台是两套流程），
+   * 但**不能**因此把这些页面从站点下线——它们仍是学生与游客的主界面。
+   * 所以收缩只发生在管理员这一条分支里，其余人看到的还是完整导航。
+   *
+   * 管理员手输学生页地址时在这里打回看板：/admin 与 /profile 用的是
+   * AdminHeader / 本组件，只有学生页会走到下面那个 redirect。
+   */
+  const isAdmin = getAdminEmails().has((user?.email ?? "").trim().toLowerCase());
+  if (isAdmin && active !== "profile") redirect("/admin");
+
   // 导航顺序 = 使用顺序：先读（闯关）再背（生词本）再写（创作），其余是个人数据。
   // 背单词（词书/词本管理）已并入「生词本」，不再单独一个入口。
   // 「试卷库」是独立页 /papers：点进去只有题库，不夹带首页的 Hero 与学习线。
-  const links: { href: string; label: string; key: NavKey }[] = [
-    { href: "/", label: "首页", key: "home" },
-    { href: "/arcade", label: "闯关", key: "arcade" },
-    { href: "/create", label: "创作", key: "create" },
-    { href: "/vocab", label: "生词本", key: "vocab" },
-    { href: "/solve/photo", label: "搜题", key: "solve" },
-    { href: "/papers", label: "试卷库", key: "papers" },
-    { href: "/mistakes", label: "错题", key: "mistakes" },
-    { href: "/favorites", label: "收藏", key: "favorites" },
-    { href: "/leaderboard", label: "排行", key: "leaderboard" },
-    { href: "/profile", label: "我的", key: "profile" },
-  ];
+  const links: { href: string; label: string; key: NavKey }[] = isAdmin
+    ? [
+        { href: "/admin", label: "用户数据", key: "home" },
+        { href: "/profile", label: "我的", key: "profile" },
+      ]
+    : [
+        { href: "/", label: "首页", key: "home" },
+        { href: "/arcade", label: "闯关", key: "arcade" },
+        { href: "/create", label: "创作", key: "create" },
+        { href: "/vocab", label: "生词本", key: "vocab" },
+        { href: "/solve/photo", label: "搜题", key: "solve" },
+        { href: "/papers", label: "试卷库", key: "papers" },
+        { href: "/mistakes", label: "错题", key: "mistakes" },
+        { href: "/favorites", label: "收藏", key: "favorites" },
+        { href: "/leaderboard", label: "排行", key: "leaderboard" },
+        { href: "/profile", label: "我的", key: "profile" },
+      ];
 
   // 加第 11 项前必须重算断点：≥1024 单行内容 ≈880px / 可用 984px，
   // 余量 ≈104px ≈ 2 项（按已登录态算，头像+用户名比「登录/注册」宽）。

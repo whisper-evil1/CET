@@ -1,6 +1,8 @@
 import Link from "next/link";
+import { redirect } from "next/navigation";
 import { prisma } from "@/lib/prisma";
 import { auth } from "@/lib/auth";
+import { getAdminEmails } from "@/lib/admin";
 import { SiteHeader } from "@/components/site-header";
 import { PaperLibrary } from "@/components/paper-library";
 import { PaperFilterBar } from "@/components/papers/paper-filter-bar";
@@ -23,6 +25,25 @@ export default async function HomePage({
   const session = await auth();
   const userId = session?.user?.id ?? null;
   const { level, year, q, full } = await searchParams;
+
+  /**
+   * 只有管理员账号被收敛到「用户数据 / 我的」两页；学生与游客照常看学习台。
+   *
+   * 判定用服务端白名单（ADMIN_EMAILS），前端拿不到名单。
+   * 跳转必须带上 sharecode：平台网关按查询参数校验分享码，丢了就是 403。
+   */
+  const isAdmin = getAdminEmails().has((session?.user?.email ?? "").trim().toLowerCase());
+  if (isAdmin) {
+    const sp = (await searchParams) as Record<string, string | string[] | undefined>;
+    const qs = new URLSearchParams();
+    for (const [key, value] of Object.entries(sp ?? {})) {
+      if (typeof value === "string") qs.set(key, value);
+      else if (Array.isArray(value)) value.forEach((v) => qs.append(key, v));
+    }
+    const tail = qs.toString();
+    redirect(tail ? `/admin?${tail}` : "/admin");
+  }
+
   // 只认 CET4 / CET6，其余当全部
   const activeLevel = level === "CET4" || level === "CET6" ? level : null;
 

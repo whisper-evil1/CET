@@ -27,6 +27,7 @@
  */
 const http = require("node:http");
 const net = require("node:net");
+const os = require("node:os");
 const fs = require("node:fs");
 const path = require("node:path");
 const { spawn } = require("node:child_process");
@@ -179,10 +180,53 @@ function has(...seg) {
  * 所以这里对**公开且无密**的两项做兜底；AUTH_SECRET 这类密钥不在此写死，
  * 缺了它线上应立刻暴露问题，而不是被一个默认值悄悄掩盖。
  */
+/**
+ * 运行时数据库位置：**项目目录之外**。
+ *
+ * 为什么必须搬出去（这是踩过的坑）：
+ *   沙箱每次发布都会把整个项目目录重新上传一遍。只要 SQLite 文件在项目里
+ *   （prisma/dev.db），发布包里的那份就会覆盖线上那份 —— 而构建过程会
+ *   顺手生成一个空的 dev.db，于是「发一次版，用户数据清零一次」。
+ *   2026-12-05 这次发布就是这么把线上 22 个注册用户盖掉的。
+ *
+ * 现在的规则：
+ *   1. 运行时库固定在 $HOME/.cet-data/cet.db，跨发布保留；
+ *   2. 仅当它不存在时初始化一次：优先 prisma/bootstrap.db（带示例数据），
+ *      否则 prisma/seed.db（只有题库、零用户）；
+ *   3. 之后永不覆盖，发布包里带什么库都影响不到线上数据；
+ *   4. 要重置，显式设置 CET_DB_URL 或删掉容器里的 cet.db。
+ */
+function runtimeDbUrl() {
+  if (process.env.CET_DB_URL) return process.env.CET_DB_URL;
+
+  const dir = path.join(os.homedir(), ".cet-data");
+  const db = path.join(dir, "cet.db");
+  const boot = path.join(__dirname, "prisma", "bootstrap.db");
+  const seed = path.join(__dirname, "prisma", "seed.db");
+
+  try {
+    fs.mkdirSync(dir, { recursive: true });
+    if (!fs.existsSync(db)) {
+      const src = fs.existsSync(boot) ? boot : seed;
+      if (fs.existsSync(src)) {
+        fs.copyFileSync(src, db);
+        log(`运行时库初始化：${path.basename(src)} → ${db}`);
+      }
+    }
+  } catch (error) {
+    // 复制失败不阻塞启动：退化成项目内库，至少服务能跑起来
+    log(`运行时库准备失败，回退到 prisma/dev.db：${error.message}`);
+    return "file:./dev.db";
+  }
+
+  return `file:${db}`;
+}
+
 function buildEnv() {
   return {
     ...process.env,
-    DATABASE_URL: process.env.DATABASE_URL || "file:./dev.db",
+    // 不再沿用 .env 里的 file:./dev.db：那个路径在项目目录内，会被发布覆盖
+    DATABASE_URL: runtimeDbUrl(),
     NEXT_PUBLIC_AGENT_MODE: process.env.NEXT_PUBLIC_AGENT_MODE || "1",
   };
 }
@@ -384,6 +428,41 @@ async function provision(env) {
       capture: true,
     });
     log("数据库结构已对齐");
+
+    /**
+     * 一次性数据救援：若运行库被清空（用户 ≤1 且零作答），用 prisma/bootstrap.db 补回。
+     * 只在首次执行，之后写标记，不会在用户主动清空数据时反复覆盖。
+     * 背景见 scripts/restore-bootstrap.mjs 顶部注释。
+     */
+    try {
+      // 脚本自己会 console.log，capture 会把结论带进 /__boot 的 logTail
+      await run(process.execPath, ["scripts/restore-bootstrap.mjs"], "restore bootstrap", {
+        env,
+        timeoutMs: 120000,
+        capture: true,
+      });
+    } catch (e) {
+      log("初始数据检查跳过:", e.message);
+    }
+
+    /**
+     * 管理员补建：线上库是容器自己的持久库，本地 admin:create 建的账号传不上来，
+     * 白名单里有邮箱、库里却没有这行，登录就被拒。这里按 .env 的
+     * ADMIN_BOOTSTRAP_EMAIL / ADMIN_BOOTSTRAP_PASSWORD 补一行，已存在则完全不动。
+     * 失败只记日志：后台进不去不影响站点本身能用。
+     */
+    try {
+      await run(process.execPath, ["scripts/ensure-admin.mjs"], "ensure admin", {
+        // 必须显式传 env：ensure-admin 自己会读 .env，而 .env 的 DATABASE_URL
+        // 指向项目内的 dev.db，不覆盖的话管理员会被建到那个空库里去
+        env,
+        timeoutMs: 60000,
+        capture: true,
+      });
+    } catch (e) {
+      log("管理员账号补建失败（不阻塞启动）:", e.message);
+    }
+
   } catch (e) {
     log("数据库结构同步失败（不阻塞启动）:", e.message);
   }

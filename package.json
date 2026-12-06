@@ -25,7 +25,8 @@
     "start:prod": "node server.cjs",
     "papers:listening": "node scripts/lazynote-listening.mjs",
     "papers:full": "node scripts/lazynote-full.mjs",
-    "papers:import": "node scripts/import-papers.mjs"
+    "papers:import": "node scripts/import-papers.mjs",
+    "admin:create": "node --env-file=.env scripts/create-admin.mjs"
   },
   "dependencies": {
     "@prisma/client": "^6.16.2",

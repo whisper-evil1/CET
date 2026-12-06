@@ -1,11 +1,15 @@
 import { redirect } from "next/navigation";
+import Link from "next/link";
 import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
+import { getAdminEmails } from "@/lib/admin";
 import { SiteHeader } from "@/components/site-header";
 import { LogoutButton } from "@/components/logout-button";
 import { AccountSecurity } from "@/components/account-security";
 
 export const dynamic = "force-dynamic";
+
+export const metadata = { title: "我的 · 左文右题" };
 
 export default async function ProfilePage() {
   const session = await auth();
@@ -42,6 +46,9 @@ export default async function ProfilePage() {
   const correctCount = answers.filter((a) => a.isCorrect).length;
   const accuracy = answeredCount ? Math.round((correctCount / answeredCount) * 100) : 0;
 
+  // 后台入口只对白名单邮箱出现；判定在服务端做，前端不持有名单
+  const isAdmin = getAdminEmails().has((user?.email ?? "").toLowerCase());
+
   const stats = [
     { label: "已作答", value: answeredCount },
     { label: "正确率", value: `${accuracy}%` },
@@ -67,7 +74,17 @@ export default async function ProfilePage() {
               <p className="mt-1 truncate font-mono text-[11.5px] text-ink-mute">{user?.email}</p>
             </div>
           </div>
-          <LogoutButton />
+          <div className="flex items-center gap-3">
+            {isAdmin && (
+              <Link
+                href="/admin"
+                className="rounded-full border border-line px-4 py-1.5 text-[12px] text-ink-soft transition hover:border-ink-mute"
+              >
+                管理后台
+              </Link>
+            )}
+            <LogoutButton />
+          </div>
         </section>
 
         <section className="grid grid-cols-2 border-b border-line sm:grid-cols-5 sm:divide-x sm:divide-line">
