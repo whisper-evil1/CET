@@ -4,7 +4,6 @@ import { auth } from "@/lib/auth";
 import { SiteHeader } from "@/components/site-header";
 import { PaperLibrary } from "@/components/paper-library";
 import { PaperFilterBar } from "@/components/papers/paper-filter-bar";
-import { CreationShowcase } from "@/components/create/creation-showcase";
 
 export const dynamic = "force-dynamic";
 
@@ -167,32 +166,32 @@ export default async function HomePage({
         <section className="hero-paper mt-5 rounded-[16px] px-5 py-6 sm:mt-6 sm:px-8 sm:py-8">
           <div className="grid gap-7 lg:grid-cols-[minmax(0,1fr)_248px] lg:gap-10">
             <div className="min-w-0">
-              <p className="text-[10.5px] tracking-[0.24em] text-accent uppercase">
+              <p className="text-[10px] tracking-[0.24em] text-accent uppercase">
                 Read · Write · Tell it in English
               </p>
               <h1 className="mt-3 font-serif text-[28px] leading-[1.22] tracking-tight text-ink sm:text-[36px]">
                 用英语，讲好中国故事
               </h1>
-              <p className="mt-3 max-w-[42ch] text-[13.5px] leading-[1.8] text-ink-soft">
+              <p className="mt-3 max-w-[42ch] text-[14px] leading-[1.8] text-ink-soft">
                 66 套四六级真题，左边读原文、右边答题。背词、闯关、写作三条路并排，哪条短就先补哪条。
               </p>
 
               <div className="mt-5 flex flex-wrap items-center gap-2.5">
                 <Link
                   href="#papers"
-                  className="rounded-full bg-ink px-5 py-2.5 text-[13.5px] text-paper transition-opacity hover:opacity-85"
+                  className="rounded-full bg-ink px-5 py-2.5 text-[14px] text-paper transition-opacity hover:opacity-85"
                 >
                   开始刷题
                 </Link>
                 <Link
                   href="/arcade"
-                  className="rounded-full border border-line-soft px-5 py-2.5 text-[13.5px] text-ink-soft transition-colors hover:border-accent hover:bg-surface hover:text-accent"
+                  className="rounded-full border border-line-soft px-5 py-2.5 text-[14px] text-ink-soft transition-colors hover:border-accent hover:bg-surface hover:text-accent"
                 >
                   趣味闯关
                 </Link>
                 <Link
                   href="/create"
-                  className="rounded-full border border-line-soft px-5 py-2.5 text-[13.5px] text-ink-soft transition-colors hover:border-accent hover:bg-surface hover:text-accent"
+                  className="rounded-full border border-line-soft px-5 py-2.5 text-[14px] text-ink-soft transition-colors hover:border-accent hover:bg-surface hover:text-accent"
                 >
                   创作平台
                 </Link>
@@ -202,14 +201,14 @@ export default async function HomePage({
               <div className="mt-6 border-t border-line-soft pt-4">
                 <div className="flex items-center justify-between">
                   <span className="text-[12px] tracking-[0.06em] text-ink-mute">今日</span>
-                  <span className="font-mono text-[10.5px] text-ink-mute">{doneCount}/3</span>
+                  <span className="font-mono text-[10px] text-ink-mute">{doneCount}/3</span>
                 </div>
                 <div className="mt-2 flex flex-wrap items-center gap-x-5 gap-y-1.5">
                   {tasks.map((task) => (
                     <Link
                       key={task.label}
                       href={task.href}
-                      className="group flex items-center gap-1.5 text-[12.5px] text-ink-soft transition-colors hover:text-ink"
+                      className="group flex items-center gap-1.5 text-[12px] text-ink-soft transition-colors hover:text-ink"
                     >
                       <span
                         className={`h-1.5 w-1.5 shrink-0 rounded-full ${
@@ -228,7 +227,7 @@ export default async function HomePage({
             <aside className="flex flex-col rounded-[12px] border border-line bg-surface/75 px-4 py-4">
               {userId ? (
                 <>
-                  <p className="text-[12.5px] tracking-[0.14em] text-ink-mute">我的进度</p>
+                  <p className="text-[12px] tracking-[0.14em] text-ink-mute">我的进度</p>
                   <dl className="mt-3 grid grid-cols-2 gap-x-4 gap-y-2.5 lg:grid-cols-1">
                     {[
                       { k: "已作答", v: totalAnswered, u: "题" },
@@ -237,8 +236,8 @@ export default async function HomePage({
                       { k: "已掌握", v: vocabMastered, u: "词" },
                     ].map((row) => (
                       <div key={row.k} className="flex items-baseline justify-between">
-                        <dt className="text-[12.5px] text-ink-soft">{row.k}</dt>
-                        <dd className="font-serif text-[14.5px] text-ink">
+                        <dt className="text-[12px] text-ink-soft">{row.k}</dt>
+                        <dd className="font-serif text-[14px] text-ink">
                           {row.v}
                           <span className="ml-0.5 text-[12px] text-ink-mute">{row.u}</span>
                         </dd>
@@ -248,7 +247,7 @@ export default async function HomePage({
                 </>
               ) : (
                 <>
-                  <p className="text-[12.5px] tracking-[0.14em] text-ink-mute">题库规模</p>
+                  <p className="text-[12px] tracking-[0.14em] text-ink-mute">题库规模</p>
                   <dl className="mt-3 grid grid-cols-2 gap-x-4 gap-y-2.5 lg:grid-cols-1">
                     {[
                       { k: "真题卷", v: `${papers.length || 66}`, u: "套" },
@@ -257,8 +256,8 @@ export default async function HomePage({
                       { k: "闯关", v: "14", u: "个" },
                     ].map((row) => (
                       <div key={row.k} className="flex items-baseline justify-between">
-                        <dt className="text-[12.5px] text-ink-soft">{row.k}</dt>
-                        <dd className="font-serif text-[14.5px] text-ink">
+                        <dt className="text-[12px] text-ink-soft">{row.k}</dt>
+                        <dd className="font-serif text-[14px] text-ink">
                           {row.v}
                           <span className="ml-0.5 text-[12px] text-ink-mute">{row.u}</span>
                         </dd>
@@ -269,7 +268,7 @@ export default async function HomePage({
               )}
               <Link
                 href={userId ? "/vocab/stats" : "/login"}
-                className="mt-auto block border-t border-line-soft pt-3 text-[12.5px] text-accent transition-opacity hover:opacity-80"
+                className="mt-auto block border-t border-line-soft pt-3 text-[12px] text-accent transition-opacity hover:opacity-80"
               >
                 {userId ? "数据面板 →" : "登录记录进度 →"}
               </Link>
@@ -280,10 +279,10 @@ export default async function HomePage({
         {/* ============ 三条学习线 ============ */}
         <section className="mt-8">
           <div className="mb-2.5 flex items-baseline justify-between">
-            <h2 className="font-serif text-[17px] text-ink">三条学习线</h2>
+            <h2 className="font-serif text-[20px] text-ink">三条学习线</h2>
             <Link
               href="/arcade"
-              className="text-[12.5px] text-ink-mute transition-colors hover:text-accent"
+              className="text-[12px] text-ink-mute transition-colors hover:text-accent"
             >
               全部闯关 →
             </Link>
@@ -300,13 +299,13 @@ export default async function HomePage({
                 className="card-soft flex items-center gap-2.5 px-3.5 py-3 transition-colors hover:border-accent/40"
               >
                 <span
-                  className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-[7px] font-serif text-[13.5px] ${item.tint}`}
+                  className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-[7px] font-serif text-[14px] ${item.tint}`}
                 >
                   {item.seal}
                 </span>
                 <span className="min-w-0 flex-1">
-                  <span className="block font-serif text-[14.5px] text-ink">{item.name}</span>
-                  <span className="mt-0.5 block truncate text-[12.5px] text-ink-mute">
+                  <span className="block font-serif text-[14px] text-ink">{item.name}</span>
+                  <span className="mt-0.5 block truncate text-[12px] text-ink-mute">
                     {item.desc}
                   </span>
                 </span>
@@ -315,8 +314,23 @@ export default async function HomePage({
           </div>
         </section>
 
-        {/* ============ 创作平台：效果示例 + 创作教程（远端新增展示区） ============ */}
-        <CreationShowcase />
+        {/* ============ 创作平台：首页只留一行入口，效果示例与教程在 /create ============ */}
+        <section className="mt-8">
+          <Link
+            href="/create"
+            className="group flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1 border-t border-line pt-4 transition-colors"
+          >
+            <span className="flex flex-wrap items-baseline gap-x-2.5 gap-y-1">
+              <span className="font-serif text-[14px] text-ink transition-colors group-hover:text-accent">
+                创作平台
+              </span>
+              <span className="text-[12px] text-ink-mute">小说英译改编 · 短视频出海</span>
+            </span>
+            <span className="text-[12px] text-ink-mute transition-colors group-hover:text-accent">
+              作品库{creationCount > 0 ? ` · ${creationCount} 件` : ""} →
+            </span>
+          </Link>
+        </section>
 
         {/* ============ 试卷库：按年份折叠 ============ */}
         <section className="mt-8">
@@ -334,7 +348,7 @@ export default async function HomePage({
         </section>
 
         {/* ============ 页脚信息：一行收口 ============ */}
-        <footer className="mt-8 flex flex-wrap items-center gap-x-4 gap-y-1.5 border-t border-line-soft pt-4 text-[12.5px] text-ink-mute">
+        <footer className="mt-8 flex flex-wrap items-center gap-x-4 gap-y-1.5 border-t border-line-soft pt-4 text-[12px] text-ink-mute">
           <span>收藏 {favoriteCount} 题</span>
           <span className="text-line">·</span>
           <span>作品 {creationCount} 件</span>

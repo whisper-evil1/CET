@@ -58,7 +58,7 @@ export function PaperFilterBar({ years, total, shown, basePath }: Props) {
     <div className="mb-4 rounded-[10px] border border-line bg-paper-deep/40 px-3 py-3">
       <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
         <div className="flex flex-wrap items-center gap-1.5">
-          <span className="mr-0.5 text-[11px] tracking-[0.1em] text-ink-mute">年份</span>
+          <span className="mr-0.5 text-[12px] tracking-[0.1em] text-ink-mute">年份</span>
           <button type="button" onClick={() => push({ year: null })} className={chip(!activeYear)}>
             全部
           </button>
@@ -80,7 +80,7 @@ export function PaperFilterBar({ years, total, shown, basePath }: Props) {
             value={keyword}
             onChange={(event) => setKeyword(event.target.value)}
             placeholder="年份 / 月份 / 四级 / 六级"
-            className="min-w-0 flex-1 bg-transparent text-[12.5px] text-ink outline-none placeholder:text-ink-mute/70"
+            className="min-w-0 flex-1 bg-transparent text-[12px] text-ink outline-none placeholder:text-ink-mute/70"
             aria-label="搜索试卷"
           />
           {keyword && (
@@ -107,7 +107,7 @@ export function PaperFilterBar({ years, total, shown, basePath }: Props) {
         </button>
       </div>
 
-      <p className="mt-2 text-[11px] text-ink-mute">
+      <p className="mt-2 text-[12px] text-ink-mute">
         {pending ? "筛选中…" : `共 ${total} 套 · 当前 ${shown} 套`}
         {onlyFull && " · 完整卷 = 写作 + 听力 25 题 + 阅读 30 题 + 翻译"}
       </p>
