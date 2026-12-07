@@ -237,7 +237,7 @@ export function MistakeAiPanel({ hasMistakes }: { hasMistakes: boolean }) {
 
   if (!hasMistakes) {
     return (
-      <div className="card-in rounded-[10px] border border-line bg-surface px-5 py-8 text-center">
+      <div className="card-in glass-card px-5 py-8 text-center">
         <p className="font-serif text-[16px] text-ink">还没有错题</p>
         <p className="mt-2 text-[12.5px] leading-[1.8] text-ink-mute">
           答错的题目会自动进到这里。先去挑一套卷子练练手，分析才有依据。
@@ -247,14 +247,14 @@ export function MistakeAiPanel({ hasMistakes }: { hasMistakes: boolean }) {
   }
 
   return (
-    <div className="card-in rounded-[10px] border border-line bg-surface">
-      <div className="flex items-center gap-3 border-b border-line px-5 py-3">
+    <div className="card-in glass-card">
+      <div className="flex items-center gap-3 border-b border-white/60 px-5 py-3">
         <h3 className="text-[13px] font-medium text-ink">AI 薄弱点分析</h3>
         {mode === "live" && (
           <span className="rounded-full bg-correct-soft px-2 py-0.5 text-[10px] text-correct">云模型已接入</span>
         )}
         {mode === "local" && (
-          <span className="rounded-full bg-paper-deep px-2 py-0.5 text-[10px] text-ink-mute">本地数据归纳</span>
+          <span className="rounded-full bg-white/55 px-2 py-0.5 text-[10px] text-ink-mute">本地数据归纳</span>
         )}
       </div>
 
@@ -277,7 +277,7 @@ export function MistakeAiPanel({ hasMistakes }: { hasMistakes: boolean }) {
         {fallbackNote && <p className="mt-3 text-[11px] leading-[1.6] text-ink-mute">{fallbackNote}</p>}
 
         {error && (
-          <p className="mt-3 rounded-[8px] border border-line bg-paper px-3 py-2 text-[12px] text-wrong">{error}</p>
+          <p className="glass-inset mt-3 px-3 py-2 text-[12px] text-wrong">{error}</p>
         )}
 
         <div className="mt-4 flex items-center gap-3">
@@ -293,7 +293,7 @@ export function MistakeAiPanel({ hasMistakes }: { hasMistakes: boolean }) {
             <button
               type="button"
               onClick={stop}
-              className="rounded-full border border-line px-4 py-1.5 text-[12.5px] text-ink-soft transition-colors hover:border-ink-mute hover:text-ink"
+              className="rounded-full border border-white/80 bg-white/40 px-4 py-1.5 text-[12.5px] text-ink-soft transition-colors hover:bg-white/70 hover:text-ink"
             >
               停止
             </button>

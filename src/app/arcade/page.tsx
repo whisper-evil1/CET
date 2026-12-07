@@ -233,7 +233,7 @@ function GameSection({
 }) {
   return (
     <section className="mt-9">
-      <div className="border-b border-[#eee8de] pb-3">
+      <div className="border-b border-white/60 pb-3">
         <p className="arcade-kicker">{index}</p>
         <h2 className="mt-1 font-serif text-[20px] leading-tight g-ink">{title}</h2>
         <p className="mt-1.5 max-w-[68ch] text-[11.5px] leading-[1.75] g-mute">{intro}</p>
@@ -267,7 +267,7 @@ export default async function ArcadePage() {
   return (
     <div className="min-h-screen">
       <SiteHeader active="arcade" />
-      <main className="arcade-skin mx-auto w-full max-w-[1180px] px-4 pt-5 pb-16 sm:px-5 sm:pt-7">
+      <main className="arcade-skin glass-scope mx-auto w-full max-w-[1180px] px-4 pt-5 pb-16 sm:px-5 sm:pt-7">
         <div className="grid gap-3.5 lg:grid-cols-12">
           {/* ---------- 主 Banner ---------- */}
           <section className="card-game overflow-hidden lg:col-span-12">

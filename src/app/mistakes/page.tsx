@@ -23,7 +23,7 @@ export default async function MistakesPage() {
     <div className="min-h-screen">
       <SiteHeader active="mistakes" />
 
-      <main className="mx-auto max-w-[1080px] px-5 pb-24">
+      <main className="glass-scope mx-auto max-w-[1080px] px-5 pb-24">
         <section className="border-b border-line py-8">
           <h1 className="font-serif text-[26px] text-ink">错题本</h1>
           <p className="mt-2 text-[13px] leading-relaxed text-ink-mute">
@@ -32,8 +32,9 @@ export default async function MistakesPage() {
           </p>
         </section>
 
-        {/* 概览数据卡：纯服务端渲染，零 JS，所有浏览器即时可见、延迟极低 */}
-        <section className="grid grid-cols-2 border-b border-line sm:grid-cols-4">
+        {/* 概览数据卡：纯服务端渲染，零 JS，所有浏览器即时可见、延迟极低。
+            玻璃形态：四格共用一块，格间用极淡的白色竖线分界，不用边框硬切 */}
+        <section className="glass-card mt-7 grid grid-cols-2 divide-y divide-[rgba(60,48,40,0.09)] overflow-hidden sm:grid-cols-4 sm:divide-x sm:divide-y-0">
           <Stat label="已作答" value={summary.answeredCount} />
           <Stat label="正确" value={summary.correctCount} tone="correct" />
           <Stat label="错题" value={summary.wrongCount} tone="wrong" />
@@ -72,7 +73,7 @@ export default async function MistakesPage() {
         <section className="border-t border-line pt-8">
           <h2 className="font-serif text-[18px] text-ink">错题清单</h2>
           {!hasMistakes ? (
-            <p className="mt-4 rounded-[10px] border border-line bg-surface px-5 py-10 text-center text-[13px] text-ink-mute">
+            <p className="glass-card mt-4 px-5 py-10 text-center text-[13px] text-ink-mute">
               目前还没有错题，保持住！答对每一题，这里就一直空着。
             </p>
           ) : (
@@ -99,7 +100,7 @@ function Stat({
 }) {
   const valueColor = tone === "correct" ? "text-correct" : tone === "wrong" ? "text-wrong" : "text-ink";
   return (
-    <div className="py-6 sm:px-5">
+    <div className="px-5 py-6">
       <p className="text-[11px] tracking-[0.14em] text-ink-mute">{label}</p>
       <p className={`mt-1.5 font-serif text-[26px] leading-none ${valueColor}`}>{value}</p>
     </div>
@@ -116,7 +117,7 @@ function Distribution({
   max: number;
 }) {
   return (
-    <div className="card-in rounded-[10px] border border-line bg-surface px-5 py-4">
+    <div className="card-in glass-card px-5 py-4">
       <h3 className="text-[11px] tracking-[0.18em] text-ink-mute uppercase">{title}</h3>
       {items.length === 0 ? (
         <p className="mt-3 text-[12.5px] text-ink-mute">暂无数据</p>
@@ -137,7 +138,7 @@ function Distribution({
                   width: 120,
                   overflow: "hidden",
                   borderRadius: 9999,
-                  background: "#f4f1e8",
+                  background: "rgba(60, 48, 40, 0.10)",
                   flex: "0 0 auto",
                 }}
               >
@@ -170,8 +171,8 @@ function MistakeCard({ item, index, total }: { item: MistakeItem; index: number;
   const optionAnalysis = q.optionAnalysis as OptionAnalysis | null;
 
   return (
-    <li className="card-in rounded-[10px] border border-line bg-surface px-5 py-4">
-      <div className="flex flex-wrap items-center gap-x-3 gap-y-1 border-b border-line-soft pb-3">
+    <li className="card-in glass-card px-5 py-4">
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-1 border-b border-white/60 pb-3">
         <span className="font-mono text-[11px] text-wrong">第 {q.number} 题</span>
         {q.type && (
           <span className="rounded-full border border-line px-2 py-0.5 text-[11px] text-ink-mute">{q.type}</span>
@@ -196,10 +197,10 @@ function MistakeCard({ item, index, total }: { item: MistakeItem; index: number;
               className={[
                 "flex items-start gap-3 rounded-[8px] border px-3.5 py-2.5",
                 isCorrect
-                  ? "border-correct bg-correct-soft"
+                  ? "border-correct/35 bg-correct-soft/75"
                   : isWrongChoice
-                    ? "border-wrong bg-wrong-soft"
-                    : "border-line bg-surface",
+                    ? "border-wrong/35 bg-wrong-soft/75"
+                    : "border-white/70 bg-white/45",
                 dimmed ? "opacity-55" : "",
               ].join(" ")}
             >
@@ -221,7 +222,7 @@ function MistakeCard({ item, index, total }: { item: MistakeItem; index: number;
         })}
       </ul>
 
-      <div className="mt-3 rounded-[8px] bg-paper-deep/60 px-4 py-3">
+      <div className="glass-inset mt-3 px-4 py-3">
         <p className="text-[11px] tracking-[0.16em] text-ink-mute uppercase">你的作答</p>
         <p className="mt-1 text-[13px] leading-[1.7] text-ink-soft">
           你选了 <span className="font-mono text-wrong">{item.choice}</span>
@@ -262,7 +263,7 @@ function MistakeCard({ item, index, total }: { item: MistakeItem; index: number;
       )}
 
       {q.evidenceText && (
-        <p className="mt-3 border-l-2 border-line pl-3 text-[12.5px] leading-[1.7] text-ink-mute">
+        <p className="mt-3 border-l-2 border-white/80 pl-3 text-[12.5px] leading-[1.7] text-ink-mute">
           <span className="font-mono text-accent">依据</span> · {q.evidenceText}
         </p>
       )}
