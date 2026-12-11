@@ -14,7 +14,7 @@ const PROVIDER_DEFAULTS: Record<string, { baseUrl: string; model: string }> = {
     baseUrl: "https://dashscope.aliyuncs.com/compatible-mode/v1",
     model: "qwen-plus",
   },
-  zhipu: { baseUrl: "https://open.bigmodel.cn/api/paas/v4", model: "glm-4.7-flash" },
+  zhipu: { baseUrl: "https://open.bigmodel.cn/api/paas/v4", model: "glm-4-flash-250414" },
   moonshot: { baseUrl: "https://api.moonshot.cn/v1", model: "moonshot-v1-8k" },
 };
 
