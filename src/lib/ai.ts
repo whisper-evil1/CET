@@ -14,7 +14,7 @@ const PROVIDER_DEFAULTS: Record<string, { baseUrl: string; model: string }> = {
     baseUrl: "https://dashscope.aliyuncs.com/compatible-mode/v1",
     model: "qwen-plus",
   },
-  zhipu: { baseUrl: "https://open.bigmodel.cn/api/paas/v4", model: "glm-4-flash" },
+  zhipu: { baseUrl: "https://open.bigmodel.cn/api/paas/v4", model: "glm-4.7-flash" },
   moonshot: { baseUrl: "https://api.moonshot.cn/v1", model: "moonshot-v1-8k" },
 };
 
@@ -104,36 +104,67 @@ async function fetchWithTimeout(
   }
 }
 
+/** 429/5xx 重试次数：免费模型并发只有 1，偶发限流很常见 */
+const RETRY_TIMES = 2;
+
+const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+
 export async function streamFromProvider(
   messages: ChatMessage[],
   config: AiConfig,
 ): Promise<ReadableStream<Uint8Array>> {
-  let response: Response;
-  try {
-    response = await fetchWithTimeout(
-      `${config.baseUrl}/chat/completions`,
-      {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          Authorization: `Bearer ${config.apiKey}`,
+  const payload: Record<string, unknown> = {
+    model: config.model,
+    messages,
+    stream: true,
+    temperature: 0.3,
+    max_tokens: 900,
+  };
+  // 智谱 GLM-4.5 之后是推理模型，默认先吐一大段思维链：
+  // 答疑场景要的是直接答案，且思维链会把 max_tokens 吃光导致正文为空。
+  if (config.provider === "zhipu") payload.thinking = { type: "disabled" };
+
+  let response: Response | undefined;
+  let lastError: unknown;
+  for (let attempt = 0; attempt <= RETRY_TIMES; attempt++) {
+    try {
+      response = await fetchWithTimeout(
+        `${config.baseUrl}/chat/completions`,
+        {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            Authorization: `Bearer ${config.apiKey}`,
+          },
+          body: JSON.stringify(payload),
         },
-        body: JSON.stringify({
-          model: config.model,
-          messages,
-          stream: true,
-          temperature: 0.3,
-          max_tokens: 900,
-        }),
-      },
-      CONNECTION_TIMEOUT_MS,
+        CONNECTION_TIMEOUT_MS,
+      );
+    } catch (error) {
+      lastError = error;
+      if (attempt < RETRY_TIMES) {
+        await sleep(800 * (attempt + 1));
+        continue;
+      }
+      const msg =
+        error instanceof Error && error.name === "AbortError"
+          ? "模型接口连接超时"
+          : `模型接口连接失败：${error instanceof Error ? error.message : "未知错误"}`;
+      throw new Error(msg);
+    }
+
+    // 免费模型限流（429）或上游抖动（5xx）时退避重试，别急着降级成内置讲解
+    if ((response.status === 429 || response.status >= 500) && attempt < RETRY_TIMES) {
+      await sleep(1200 * (attempt + 1));
+      continue;
+    }
+    break;
+  }
+
+  if (!response) {
+    throw new Error(
+      `模型接口连接失败：${lastError instanceof Error ? lastError.message : "未知错误"}`,
     );
-  } catch (error) {
-    const msg =
-      error instanceof Error && error.name === "AbortError"
-        ? "模型接口连接超时"
-        : `模型接口连接失败：${error instanceof Error ? error.message : "未知错误"}`;
-    throw new Error(msg);
   }
 
   if (!response.ok || !response.body) {
