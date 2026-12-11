@@ -1537,3 +1537,200 @@ body {
     transform: none;
   }
 }
+
+/* ================= v4 首页：导航液态玻璃框 + 自绘蓝色光标 ================= */
+
+/* ---------- 顶部导航：悬停时浮出一块液态透明玻璃框 ----------
+   做法与 .glass-card 同源（模糊 + 饱和 + 白色 sheen），但尺寸只有一行字高，
+   所以模糊半径降到 15px：再大就只剩一片白，看不出「透」。
+   玻璃画在 ::before 上、文字留在 .nav-label 里，两者分层，
+   否则半透明背景会把字压灰。 */
+.nav-glass {
+  position: relative;
+  isolation: isolate;
+  border-radius: 6px;
+  outline: none;
+}
+.nav-glass::before {
+  content: "";
+  position: absolute;
+  inset: 1px;
+  z-index: 0;
+  border-radius: inherit;
+  border: 1px solid rgba(255, 255, 255, 0);
+  background: linear-gradient(150deg, rgba(255, 255, 255, 0), rgba(255, 255, 255, 0));
+  opacity: 0;
+  transform: scale(0.68);
+  transform-origin: 50% 55%;
+  transition:
+    opacity 180ms ease,
+    transform 420ms var(--ease-out-soft),
+    background 260ms ease,
+    border-color 260ms ease,
+    box-shadow 260ms ease;
+  pointer-events: none;
+}
+.nav-glass > .nav-label {
+  position: relative;
+  z-index: 1;
+  transition: transform 340ms var(--ease-out-soft);
+}
+.nav-glass:hover::before,
+.nav-glass:focus-visible::before {
+  opacity: 1;
+  transform: scale(1);
+  border-color: rgba(166, 57, 43, 0.42);
+  background:
+    radial-gradient(130% 190% at 12% -80%, rgba(255, 255, 255, 0.94), rgba(255, 255, 255, 0) 58%),
+    radial-gradient(120% 160% at 98% 170%, rgba(166, 57, 43, 0.12), rgba(255, 255, 255, 0) 62%),
+    linear-gradient(160deg, rgba(166, 57, 43, 0.1), rgba(166, 57, 43, 0.04));
+  -webkit-backdrop-filter: blur(16px) saturate(175%);
+  backdrop-filter: blur(16px) saturate(175%);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.95),
+    inset 0 -1px 0 rgba(255, 255, 255, 0.35),
+    0 6px 14px -10px rgba(120, 40, 30, 0.3);
+}
+
+/* 一层横向掠过的高光：液态玻璃的「流」就靠它，没有它只是一块磨砂白。
+   只挂 ::after，不参与 backdrop-filter，成本极低。 */
+.nav-glass::after {
+  content: "";
+  position: absolute;
+  inset: 1px;
+  z-index: 0;
+  border-radius: inherit;
+  background: linear-gradient(
+    104deg,
+    rgba(255, 255, 255, 0) 38%,
+    rgba(255, 255, 255, 0.85) 50%,
+    rgba(255, 255, 255, 0) 62%
+  );
+  background-size: 260% 100%;
+  background-position: 132% 0;
+  opacity: 0;
+  pointer-events: none;
+}
+.nav-glass:hover::after,
+.nav-glass:focus-visible::after {
+  opacity: 1;
+  animation: navGlassSheen 2.6s ease-in-out 0.1s infinite;
+}
+@keyframes navGlassSheen {
+  0% {
+    background-position: 132% 0;
+  }
+  55%,
+  100% {
+    background-position: -32% 0;
+  }
+}
+.nav-glass:hover > .nav-label {
+  transform: translateY(-0.5px) scale(1.06);
+}
+.nav-glass:hover,
+.nav-glass:focus-visible {
+  color: var(--color-accent);
+}
+
+/* 当前页：常驻一块更淡的玻璃，比整块反白按钮轻，也不跟朱砂下划线打架 */
+.nav-glass--active::before {
+  opacity: 0.9;
+  transform: scale(1);
+  border-color: rgba(166, 57, 43, 0.2);
+  background: linear-gradient(160deg, rgba(166, 57, 43, 0.055), rgba(166, 57, 43, 0.02));
+  -webkit-backdrop-filter: blur(8px) saturate(150%);
+  backdrop-filter: blur(8px) saturate(150%);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.8);
+}
+.nav-glass--active:hover::before {
+  opacity: 1;
+}
+
+/* 老内核没有 backdrop-filter：退回高不透明白，保证字仍然清楚 */
+@supports not ((-webkit-backdrop-filter: blur(1px)) or (backdrop-filter: blur(1px))) {
+  .nav-glass:hover::before {
+    background: rgba(250, 243, 240, 0.97);
+  }
+  .nav-glass--active::before {
+    background: rgba(250, 243, 240, 0.92);
+  }
+}
+
+/* ---------- 首页自绘光标：朱砂红棕小圆点 ----------
+   用 #a6392b（站点 accent）而不是通用蓝色：纸感 + 朱砂的版面上，蓝点像贴纸。
+   只有一个点、不画外圈；悬停可点目标时放大到 12px，按下缩到 6px 再弹回
+   （easing 带一点过冲，就是「弹一下」的手感）。
+   位置由 components/cursor-dot.tsx 的 pointermove 直接写入 transform，
+   这里只负责形态与三种状态。 */
+.cet-cursor-dot {
+  position: fixed;
+  left: 0;
+  top: 0;
+  z-index: 9999;
+  pointer-events: none;
+  opacity: 0;
+  width: 8px;
+  height: 8px;
+  margin: -4px 0 0 -4px;
+  border-radius: 50%;
+  background: #a6392b;
+  box-shadow:
+    0 0 0 1px rgba(255, 255, 255, 0.78),
+    0 3px 10px rgba(166, 57, 43, 0.35);
+  will-change: transform;
+  transition:
+    opacity 180ms ease,
+    width 220ms cubic-bezier(0.34, 1.56, 0.64, 1),
+    height 220ms cubic-bezier(0.34, 1.56, 0.64, 1),
+    margin 220ms cubic-bezier(0.34, 1.56, 0.64, 1),
+    background-color 200ms ease,
+    box-shadow 220ms ease;
+}
+.cet-cursor-dot[data-on="1"] {
+  opacity: 1;
+}
+/* 悬停可点目标：略微放大 + 光晕加深，形成「这块能按」的预判 */
+.cet-cursor-dot[data-hot="1"] {
+  width: 12px;
+  height: 12px;
+  margin: -6px 0 0 -6px;
+  background: #8f2f22;
+  box-shadow:
+    0 0 0 1px rgba(255, 255, 255, 0.85),
+    0 4px 14px rgba(166, 57, 43, 0.45);
+}
+/* 按下：缩到 6px，松开时靠同一条过冲缓动弹回 12px */
+.accent-cursor-down .cet-cursor-dot {
+  width: 6px;
+  height: 6px;
+  margin: -3px 0 0 -3px;
+  background: #7a281c;
+  transition-duration: 90ms;
+}
+
+/* 原生光标只在自绘光标真正启用时隐藏 —— 类名由组件的 effect 加上，
+   脚本没跑（禁用 JS、老内核）就完全不受影响。 */
+@media (hover: hover) and (pointer: fine) {
+  html.accent-cursor-on,
+  html.accent-cursor-on * {
+    cursor: none !important;
+  }
+}
+/* 触屏/粗指针：装饰点永久隐身，原生触摸行为不变 */
+@media (hover: none), (pointer: coarse) {
+  .cet-cursor-dot {
+    display: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .nav-glass::before,
+  .nav-glass > .nav-label,
+  .cet-cursor-dot {
+    transition-duration: 1ms;
+  }
+  .nav-glass:hover > .nav-label {
+    transform: none;
+  }
+}

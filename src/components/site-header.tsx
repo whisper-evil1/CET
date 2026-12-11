@@ -121,13 +121,11 @@ export async function SiteHeader({
                 <Link
                   href={link.href}
                   aria-current={isActive ? "page" : undefined}
-                  className={`shrink-0 whitespace-nowrap rounded px-1.5 py-2.5 text-[12px] transition-colors sm:py-1.5 lg:px-2.5 lg:py-2 lg:text-[12px] ${
-                    isActive
-                      ? "text-ink hover:bg-transparent"
-                      : "text-ink-soft hover:bg-paper-deep hover:text-ink"
+                  className={`nav-glass shrink-0 whitespace-nowrap px-1.5 py-2.5 text-[12px] sm:py-1.5 lg:px-2.5 lg:py-2 lg:text-[12px] ${
+                    isActive ? "nav-glass--active text-ink" : "text-ink-soft hover:text-ink"
                   }`}
                 >
-                  <span className="relative inline-block">
+                  <span className="nav-label relative inline-block">
                     {link.label}
                     {isActive && (
                       <span
