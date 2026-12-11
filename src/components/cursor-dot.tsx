@@ -3,7 +3,7 @@
 import { useEffect } from "react";
 
 /**
- * 首页自绘光标：朱砂红棕圆点（跟随站点 accent，不用通用蓝色）。
+ * 全站自绘光标：朱砂红棕圆点（跟随站点 accent，不用通用蓝色）。
  *
  * 为什么不用 CSS 的 `cursor: url(...)`：
  * 1. 图片光标没法做「悬停放大 / 按下回弹」这类状态动画；
@@ -13,10 +13,26 @@ import { useEffect } from "react";
  * 不画外圈：只有一个小点，悬停可点目标时放大一点、按下时缩一下再弹回，
  * 视线不被一圈描边挡住。
  *
+ * 文本输入区（textarea / 文本类 input / contenteditable）例外：
+ * 那里需要 I-beam 指示插入点在哪两个字符之间，圆点替代不了这个信息，
+ * 所以进入这些元素时圆点隐身、原生文本光标还原（样式见 globals.css）。
+ *
  * 不启用的场景：
  * - 触屏 / 粗指针（`pointer: coarse`）：没有悬停语义，手指底下多一个点只会碍事；
  * - `prefers-reduced-motion: reduce`：这类用户明确拒绝跟随动画。
  */
+const TEXT_INPUT_TYPES = new Set(["", "text", "search", "email", "password", "number", "tel", "url"]);
+
+/** 当前指针是否落在需要原生文本光标的位置 */
+function isTextEntry(target: EventTarget | null): boolean {
+  if (!(target instanceof Element)) return false;
+  if (target.closest("[contenteditable]:not([contenteditable='false'])")) return true;
+  const field = target.closest("textarea, input");
+  if (!field) return false;
+  if (field.tagName === "TEXTAREA") return true;
+  return TEXT_INPUT_TYPES.has((field as HTMLInputElement).type);
+}
+
 export function AccentCursor() {
   useEffect(() => {
     const fine = window.matchMedia("(pointer: fine)").matches;
@@ -36,6 +52,14 @@ export function AccentCursor() {
 
     const onMove = (event: PointerEvent) => {
       dot.style.transform = `translate3d(${event.clientX}px, ${event.clientY}px, 0)`;
+
+      // 输入区里让位给原生 I-beam：圆点藏着，否则一个点和插入符叠在一起很乱
+      if (isTextEntry(event.target)) {
+        shown = false;
+        dot.dataset.on = "0";
+        return;
+      }
+
       if (!shown) {
         shown = true;
         dot.dataset.on = "1";

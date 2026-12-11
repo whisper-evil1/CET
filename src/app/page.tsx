@@ -4,7 +4,6 @@ import { prisma } from "@/lib/prisma";
 import { auth } from "@/lib/auth";
 import { getAdminEmails } from "@/lib/admin";
 import { SiteHeader } from "@/components/site-header";
-import { AccentCursor } from "@/components/cursor-dot";
 
 export const dynamic = "force-dynamic";
 
@@ -111,12 +110,32 @@ export default async function HomePage({
   const doneCount = tasks.filter((t) => t.done).length;
   const vocabRatio = vocabTotal ? Math.round((vocabMastered / vocabTotal) * 100) : 0;
 
+  /**
+   * Hero 右栏的四个数：登录看自己，游客看题库规模。
+   *
+   * 原来是一列四个「标签 ……… 数字」的 dl，在 248px 的窄栏里像一张没填完的表单，
+   * 数字右对齐还被挤到框边。改成 2×2 的数据格：数字在上、标签在下，
+   * 四个量一眼扫完，不用左右来回跳。
+   */
+  const statCells = userId
+    ? [
+        { k: "已作答", v: totalAnswered, u: "题" },
+        { k: "正确率", v: accuracy, u: "%" },
+        { k: "生词", v: vocabTotal, u: "词" },
+        { k: "已掌握", v: vocabMastered, u: "词" },
+      ]
+    : [
+        { k: "真题卷", v: paperTotal, u: "套" },
+        { k: "时间跨度", v: 5, u: "年" },
+        { k: "内置词书", v: 3800, u: "词" },
+        { k: "闯关", v: 14, u: "个" },
+      ];
+
   const cardHover =
     "transition duration-300 hover:-translate-y-0.5 hover:border-accent/30 hover:shadow-[0_2px_4px_rgba(40,32,20,0.05),0_20px_44px_-26px_rgba(40,32,20,0.42)]";
 
   return (
     <div className="min-h-screen">
-      <AccentCursor />
       <SiteHeader active="home" />
 
       <main className="mx-auto max-w-[1180px] px-4 pb-16 sm:px-5">
@@ -130,8 +149,12 @@ export default async function HomePage({
               <h1 className="mt-3 font-serif text-[28px] leading-[1.22] tracking-tight text-ink sm:text-[36px]">
                 用英语，讲好中国故事
               </h1>
-              <p className="mt-3 max-w-[42ch] text-[14px] leading-[1.8] text-ink-soft">
-                {paperTotal} 套四六级真题，左边读原文、右边答题。背词、闯关、写作三条路并排，哪条短就先补哪条。
+              {/* Hero 题词：用户指定的两句，按原句断行，不拆句、不改字。
+                  行高放到 1.9，两句之间靠 <br /> 留白，读起来像题在扉页上的话。 */}
+              <p className="mt-3.5 max-w-[34rem] text-[14px] leading-[1.9] text-ink-soft">
+                每一次阅读，都是与世界的一次对话；每一次积累，都是向更远处的一次抵达。
+                <br />
+                让英语成为看见世界的另一扇窗，让努力拥有通往未来的力量。
               </p>
 
               <div className="mt-5 flex flex-wrap items-center gap-2.5">
@@ -181,54 +204,44 @@ export default async function HomePage({
               </div>
             </div>
 
-            {/* 右栏：登录看自己，未登录看规模 —— 两侧都有内容，卡片不偏沉 */}
-            <aside className="flex flex-col self-start rounded-[12px] border border-line bg-surface/75 px-4 py-4">
-              {userId ? (
-                <>
-                  <p className="text-[12px] tracking-[0.14em] text-ink-mute">我的进度</p>
-                  <dl className="mt-3 grid grid-cols-2 gap-x-4 gap-y-2.5 lg:grid-cols-1">
-                    {[
-                      { k: "已作答", v: totalAnswered, u: "题" },
-                      { k: "正确率", v: accuracy, u: "%" },
-                      { k: "生词", v: vocabTotal, u: "词" },
-                      { k: "已掌握", v: vocabMastered, u: "词" },
-                    ].map((row) => (
-                      <div key={row.k} className="flex items-baseline justify-between">
-                        <dt className="text-[12px] text-ink-soft">{row.k}</dt>
-                        <dd className="font-serif text-[14px] text-ink">
-                          {row.v}
-                          <span className="ml-0.5 text-[12px] text-ink-mute">{row.u}</span>
-                        </dd>
-                      </div>
-                    ))}
-                  </dl>
-                </>
-              ) : (
-                <>
-                  <p className="text-[12px] tracking-[0.14em] text-ink-mute">题库规模</p>
-                  <dl className="mt-3 grid grid-cols-2 gap-x-4 gap-y-2.5 lg:grid-cols-1">
-                    {[
-                      { k: "真题卷", v: `${paperTotal}`, u: "套" },
-                      { k: "时间跨度", v: "5", u: "年" },
-                      { k: "内置词书", v: "3800", u: "词" },
-                      { k: "闯关", v: "14", u: "个" },
-                    ].map((row) => (
-                      <div key={row.k} className="flex items-baseline justify-between">
-                        <dt className="text-[12px] text-ink-soft">{row.k}</dt>
-                        <dd className="font-serif text-[14px] text-ink">
-                          {row.v}
-                          <span className="ml-0.5 text-[12px] text-ink-mute">{row.u}</span>
-                        </dd>
-                      </div>
-                    ))}
-                  </dl>
-                </>
-              )}
+            {/* 右栏：一块「成绩单」。登录看自己，未登录看规模 —— 两侧都有内容，卡片不偏沉 */}
+            <aside className="flex flex-col self-start rounded-[14px] border border-line bg-surface/85 p-4 pb-5 shadow-[inset_0_1px_0_rgba(255,255,255,0.9),0_12px_30px_-26px_rgba(40,32,20,0.6)]">
+              <div className="flex items-baseline justify-between">
+                <p className="text-[11px] tracking-[0.16em] text-ink-mute">
+                  {userId ? "我的进度" : "题库规模"}
+                </p>
+                <span className="font-mono text-[10px] tracking-[0.06em] text-ink-mute/65">
+                  {userId ? `今日 ${doneCount}/3` : "2021—2026"}
+                </span>
+              </div>
+
+              {/* 发丝线用 gap-px + 底色画：一层外框就是一张成绩表，比给每格描四条边干净。
+                  窄栏两列，Hero 折成单列的平板宽度四列 —— 四格并排比 2×2 更省高度。 */}
+              <div className="mt-3 grid grid-cols-2 gap-px overflow-hidden rounded-[10px] border border-line-soft bg-line-soft sm:grid-cols-4 lg:grid-cols-2">
+                {statCells.map((cell) => (
+                  <div key={cell.k} className="bg-surface px-3 py-2.5">
+                    <p className="flex items-baseline gap-1 font-serif text-[23px] leading-none tracking-tight text-ink tabular-nums sm:text-[26px] lg:text-[23px]">
+                      {cell.v}
+                      <span className="text-[11px] font-normal tracking-normal text-ink-mute">
+                        {cell.u}
+                      </span>
+                    </p>
+                    <p className="mt-1.5 text-[10px] tracking-[0.1em] text-ink-mute">{cell.k}</p>
+                  </div>
+                ))}
+              </div>
+
               <Link
                 href={userId ? "/vocab/stats" : "/login"}
-                className="mt-4 block border-t border-line-soft pt-3 text-[12px] text-accent transition-opacity hover:opacity-80"
+                className="group mt-4 flex items-center justify-between rounded-[9px] border border-accent/20 bg-accent-soft/55 px-3 py-2 text-[11px] text-accent transition-colors hover:border-accent/40 hover:bg-accent-soft"
               >
-                {userId ? "数据面板 →" : "登录记录进度 →"}
+                <span>{userId ? "数据面板" : "登录记录进度"}</span>
+                <span
+                  aria-hidden="true"
+                  className="transition-transform duration-200 group-hover:translate-x-0.5"
+                >
+                  →
+                </span>
               </Link>
             </aside>
           </div>

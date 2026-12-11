@@ -3,6 +3,7 @@ import "./globals.css";
 import "./legacy.css";
 import { ShareCodeSync } from "@/components/share-code-sync";
 import { BootSplash } from "@/components/boot-splash";
+import { AccentCursor } from "@/components/cursor-dot";
 import { POLYFILLS, FLOOR_CHECK } from "@/lib/compat-scripts";
 
 /**
@@ -51,6 +52,9 @@ export default function RootLayout({
         {/* 进入界面：1 秒的像素夜读书桌，纯装饰、不阻塞。
             layout 在客户端导航中不重新挂载，所以只播一次；刷新才重播。 */}
         <BootSplash />
+        {/* 自绘朱砂光标：挂在 layout 而不是首页，全站统一；
+            触屏 / 减少动态偏好下组件自己不启用，输入框里交还原生 I-beam。 */}
+        <AccentCursor />
         <noscript>
           <div
             style={{

@@ -282,14 +282,16 @@ html[data-css-fallback] [class*="article"] {
   line-height: 1.85;
 }
 
-/* ---------- 浮层（词卡 / AI 抽屉 / 笔记）---------- */
-html[data-css-fallback] aside,
+/* ---------- 浮层（词卡 / AI 抽屉 / 笔记）----------
+   只认抽屉 .drawer-in：写 `aside` 会把页面上每一块 aside（比如首页那块进度卡）
+   一起变成 440px 的右侧浮层，老内核一进来版面就是散的。 */
+html[data-css-fallback] aside.drawer-in,
 html[data-css-fallback] [class*="fixed"] {
   position: fixed;
   z-index: 40;
 }
 
-html[data-css-fallback] aside {
+html[data-css-fallback] aside.drawer-in {
   top: 0;
   right: 0;
   height: 100%;

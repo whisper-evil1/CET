@@ -86,8 +86,11 @@ html {
 }
 
 /* 刘海屏/Home 条：抽屉底部是输入框和发送按钮，不加安全区会被指示条盖住。
-   env() 不认的内核会直接丢弃这条声明，不需要写降级。 */
-aside {
+   env() 不认的内核会直接丢弃这条声明，不需要写降级。
+   必须限定在抽屉上：写成 `aside` 是元素选择器、又不在 @layer 里，
+   会盖掉页面上每一块 aside 的 padding-bottom —— 桌面 env() 取 0，
+   首页进度卡的「数据面板」按钮就是这么被压到底边上的。 */
+aside.drawer-in {
   padding-bottom: env(safe-area-inset-bottom);
 }
 
@@ -1657,12 +1660,13 @@ body {
   }
 }
 
-/* ---------- 首页自绘光标：朱砂红棕小圆点 ----------
+/* ---------- 全站自绘光标：朱砂红棕小圆点 ----------
    用 #a6392b（站点 accent）而不是通用蓝色：纸感 + 朱砂的版面上，蓝点像贴纸。
    只有一个点、不画外圈；悬停可点目标时放大到 12px，按下缩到 6px 再弹回
    （easing 带一点过冲，就是「弹一下」的手感）。
    位置由 components/cursor-dot.tsx 的 pointermove 直接写入 transform，
-   这里只负责形态与三种状态。 */
+   这里只负责形态与三种状态。
+   组件挂在 app/layout.tsx，所以每个页面都跟着走。 */
 .cet-cursor-dot {
   position: fixed;
   left: 0;
@@ -1715,6 +1719,15 @@ body {
   html.accent-cursor-on,
   html.accent-cursor-on * {
     cursor: none !important;
+  }
+
+  /* 文本输入区例外：插入点落在哪两个字符之间，只有 I-beam 说得清，
+     圆点替代不了。选择器特指度高于上面的 *，同带 !important 也能压住。
+     JS 侧同步隐藏圆点（components/cursor-dot.tsx 的 isTextEntry）。 */
+  html.accent-cursor-on textarea,
+  html.accent-cursor-on input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="color"]):not([type="file"]):not([type="submit"]):not([type="button"]):not([type="reset"]),
+  html.accent-cursor-on [contenteditable]:not([contenteditable="false"]) {
+    cursor: text !important;
   }
 }
 /* 触屏/粗指针：装饰点永久隐身，原生触摸行为不变 */
