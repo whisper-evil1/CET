@@ -13,7 +13,7 @@ export default async function PhotoSolvePage() {
   return (
     <div className="min-h-screen">
       <SiteHeader active="solve" />
-      <main className="mx-auto max-w-[1080px] px-4 pb-24 sm:px-5">
+      <main className="glass-scope mx-auto max-w-[1080px] px-4 pb-24 sm:px-5">
         <section className="pt-7 sm:pt-9">
           <p className="text-[10.5px] tracking-[0.26em] text-accent uppercase">Photo Solve</p>
           <h1 className="mt-2 font-serif text-[26px] leading-tight text-ink sm:text-[32px]">
