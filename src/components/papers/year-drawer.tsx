@@ -136,16 +136,24 @@ export function YearDrawer({ year, count, items, defaultOpen }: Props) {
                           </span>
                         </span>
 
+                        {/* 0/57 时画一条空轨等于画一条分隔线，看不出是「进度」；
+                            没作答就直接写一句状态，有进度才出轨道 */}
                         <span className="mt-auto flex items-center gap-2 pt-2">
-                          <span className="h-[3px] min-w-0 flex-1 overflow-hidden rounded-full bg-[rgba(60,48,40,0.09)]">
-                            <span
-                              className="block h-full rounded-full bg-accent"
-                              style={{ width: `${paper.progress}%` }}
-                            />
-                          </span>
-                          <span className="shrink-0 font-mono text-[10px] text-ink-mute">
-                            {paper.answered}/{paper.questionCount}
-                          </span>
+                          {paper.progress > 0 ? (
+                            <>
+                              <span className="h-[3px] min-w-0 flex-1 overflow-hidden rounded-full bg-[rgba(60,48,40,0.09)]">
+                                <span
+                                  className="block h-full rounded-full bg-accent"
+                                  style={{ width: `${paper.progress}%` }}
+                                />
+                              </span>
+                              <span className="shrink-0 font-mono text-[10px] text-ink-mute">
+                                {paper.answered}/{paper.questionCount}
+                              </span>
+                            </>
+                          ) : (
+                            <span className="text-[10px] text-ink-mute/75">未作答</span>
+                          )}
                         </span>
                       </Link>
                     )}
