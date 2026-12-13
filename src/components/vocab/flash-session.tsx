@@ -3,8 +3,8 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { postJson } from "@/lib/api-client";
 import { ExamEvidence, prefetchExamEvidence } from "@/components/vocab/exam-evidence";
-import { speakText, VOCAB_RATE } from "@/lib/pronounce";
-import { praiseFor, type Praise } from "@/lib/praise";
+import { speakText, VOCAB_RATE, prefetchSpeech } from "@/lib/pronounce";
+import { praiseFor, PRAISE_LINES, type Praise } from "@/lib/praise";
 import { createVoiceQueue, sleep } from "@/lib/voice-queue";
 import type { VocabItem } from "@/lib/types";
 
@@ -51,15 +51,37 @@ export function FlashSession({ words, onExit }: Props) {
 
   /** 自动发声串行队列：鼓励语与下一个词的读音不会叠在一起 */
   const voice = useRef(createVoiceQueue()).current;
+  /** 本轮词表是否已经播种；SWR 静默刷新不该把进度与读音重来一遍 */
+  const seeded = useRef(false);
 
   /* 队列顺序由调用方给：VocabApp 传的是「按优先级排好的今日队列」，
      这里不能再打乱，否则前面算的优先级就白算了。 */
   useEffect(() => {
+    /* 只播种一次。
+     *
+     * 原来依赖 words 的引用：SWR 每次 revalidate 都返回新数组，
+     * 服务端算队列时并列优先级的顺序还会抖动，于是「背到一半」队列被重置、
+     * index 归零、自动读音重新播一遍 —— 上一句还在响就被下一句打断，
+     * 听感就是「鼓励语和单词音乱成一团，有时干脆没声」。
+     * 这一轮用哪批词，进入时就定下来；想换词退出重进即可。 */
+    if (seeded.current || words.length === 0) return;
+    seeded.current = true;
     setQueue([...words]);
     setIndex(0);
     // 真题证据预取前 10 个词：闪卡切得快，别让卡片在等网络
     prefetchExamEvidence(words.slice(0, 10).map((w) => w.word));
+    // 读音也预取前几个词：进卡就该出声，而不是等音频下载
+    words.slice(0, 5).forEach((w) => prefetchSpeech(w.word, "en"));
   }, [words]);
+
+  /*
+   * 鼓励语音频一次预取好。
+   * 「答对就要听见 Nice!/Great!」是这次的核心诉求，现场再取流会慢半秒，
+   * 听感上就是「卡片变绿了但没声音」。
+   */
+  useEffect(() => {
+    PRAISE_LINES.forEach((line) => prefetchSpeech(line, "en"));
+  }, []);
 
   const current = queue[index];
   const finished = index >= queue.length;
@@ -77,8 +99,13 @@ export function FlashSession({ words, onExit }: Props) {
   useEffect(() => {
     if (!current) return;
     const word = current.word;
-    voice.enqueue(() => speak(word));
+    voice.enqueue(() => speak(word), 3400);
   }, [current, speak, voice]);
+
+  // 提前把后两个词的读音下载好：点「下一个」时开口延迟只剩几十毫秒
+  useEffect(() => {
+    queue.slice(index + 1, index + 3).forEach((item) => prefetchSpeech(item.word, "en"));
+  }, [queue, index]);
 
   const judge = async (result: "known" | "unknown") => {
     if (!current || busy || flash !== "none") return;
@@ -98,9 +125,9 @@ export function FlashSession({ words, onExit }: Props) {
       setPraise(nextPraise);
       if (nextPraise) {
         voice.enqueue(async () => {
-          await sleep(180);
+          await sleep(100);
           await speakText(nextPraise.say, "en", 1.05);
-        });
+        }, 2200);
       }
     } else {
       setCombo(0);

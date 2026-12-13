@@ -4,7 +4,7 @@
  * 跑法：npx tsx scripts/check-praise.ts
  * 退出码非 0 即失败，可接进 CI。
  */
-import { praiseFor, praiseGap, PRAISE_MAX_AT } from "../src/lib/praise";
+import { praiseFor, praiseGap, PRAISE_MAX_AT, PRAISE_LINES } from "../src/lib/praise";
 
 let failed = 0;
 
@@ -70,6 +70,18 @@ for (let streak = 1; streak <= 30; streak += 1) {
   }
 }
 console.log("✓ 1~30 连音画文案一致");
+
+// 预取清单：页面挂载时按这份清单下载音频，漏一条就有一条鼓励念不出声
+check("预取清单条数", PRAISE_LINES.length, 9);
+check("预取清单无空项", PRAISE_LINES.every((line) => line.trim().length > 0), true);
+check("预取清单无重复", new Set(PRAISE_LINES).size, PRAISE_LINES.length);
+check(
+  "预取清单覆盖每一档",
+  Array.from({ length: PRAISE_MAX_AT }, (_, i) => praiseFor(i + 1)!.say).every((say) =>
+    PRAISE_LINES.includes(say),
+  ),
+  true,
+);
 
 // 还差几次升档
 check("0 连差 1 次升级", praiseGap(0), 1);

@@ -47,6 +47,14 @@ const LADDER: readonly Omit<Praise, "tier">[] = [
 export const PRAISE_MAX_AT = LADDER[LADDER.length - 1]!.at;
 
 /**
+ * 所有会念出口的鼓励语，供页面挂载时预取音频。
+ *
+ * 不预取的话，第一次答对要等「取音频 → 解码 → 播放」，在慢网下就是
+ * 「卡片已经变绿了，声音一秒后才来」，听感像没响。预取后开口延迟只剩几十毫秒。
+ */
+export const PRAISE_LINES: readonly string[] = LADDER.map((step) => step.say);
+
+/**
  * 取当前连对次数对应的鼓励语；`streak < 1`（答错、尚未作答）返回 null。
  *
  * @example
