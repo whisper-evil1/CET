@@ -17,6 +17,7 @@ import { CLOUD_ENABLED, CLOUD_PUBLIC_CONFIG } from "./cloud-config";
 import { withChunkTimeout } from "./cloud-stream";
 import { extractJson } from "./creation";
 import { redactText } from "./agent-redact";
+import { aiConfig } from "./ai";
 import type { PhotoSolveData } from "./agent-adapter";
 
 const CALL_TIMEOUT_MS = 45_000;
@@ -85,6 +86,45 @@ async function visionModels(llm: VisionModel): Promise<string[]> {
   }
 }
 
+/**
+ * 视觉能力出口：优先走 .env 里的 AI_API_KEY（OpenAI 兼容，默认智谱视觉模型），
+ * 只有当项目没配 AI_API_KEY 时，才回落到 WorkBuddy 云服务的视觉通道。
+ *
+ * 之前的实现只认云服务——云服务未连接时这整条搜题链路直接 502，
+ * 而文本 AI 早已通过 AI_API_KEY 接通，两条链路走的是不同的出口。
+ */
+async function chatText(
+  messages: Parameters<VisionModel["chat"]["completions"]["create"]>[0]["messages"],
+  temperature: number,
+): Promise<string> {
+  const cfg = aiConfig();
+  if (cfg.enabled) {
+    const model = process.env.AI_VISION_MODEL?.trim() || "glm-4v-flash";
+    const res = await fetch(`${cfg.baseUrl}/chat/completions`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: `Bearer ${cfg.apiKey}`,
+      },
+      body: JSON.stringify({ model, messages, temperature, stream: false, max_tokens: 1000 }),
+      signal: AbortSignal.timeout(CALL_TIMEOUT_MS),
+    });
+    if (!res.ok) {
+      const detail = await res.text().catch(() => "");
+      throw new Error(`视觉模型返回 ${res.status}: ${detail.slice(0, 160)}`);
+    }
+    const json = (await res.json()) as { choices?: { message?: { content?: string } }[] };
+    const text = json.choices?.[0]?.message?.content ?? "";
+    if (!text.trim()) throw new Error("视觉模型未返回正文");
+    return text;
+  }
+
+  // 未配 AI_API_KEY：回落到云服务视觉通道
+  const cloud = cloudClient();
+  const models = await visionModels(cloud.llm);
+  return streamText(cloud.llm, messages, models, temperature);
+}
+
 const RECOGNIZE_SYSTEM = `你是题目识别助手。只读图识别题干，不解题。只输出合法 JSON，不要解释、前后缀或代码块标记。
 字段固定：{"stem":"题干文字","options":["选项A","选项B"],"type":"选择题|填空题|判断题|阅读理解|解答题|其他","confidence":"high|low","need_recapture":false,"pii_notice":""}
 规则：
@@ -141,12 +181,8 @@ export async function solvePhotoBuiltin(
   const prefix = MIME_DATA_URL[mime];
   if (!prefix) throw new Error("不支持的图片格式");
   const dataUrl = `${prefix}${imageBuffer.toString("base64")}`;
-  const cloud = cloudClient();
-  const models = await visionModels(cloud.llm);
-
   // 1. 视觉识别题干
-  const recognizedRaw = await streamText(
-    cloud.llm,
+  const recognizedRaw = await chatText(
     [
       { role: "system", content: RECOGNIZE_SYSTEM },
       {
@@ -157,7 +193,6 @@ export async function solvePhotoBuiltin(
         ],
       },
     ] as never,
-    models,
     0.1,
   );
   const parsed = extractJson(recognizedRaw) as Record<string, unknown> | null;
@@ -189,13 +224,11 @@ export async function solvePhotoBuiltin(
   }
 
   // 2. 生成解答
-  const solutionMd = await streamText(
-    cloud.llm,
+  const solutionMd = await chatText(
     [
       { role: "system", content: SOLVE_SYSTEM },
       { role: "user", content: `题目（已脱敏）：\n${questionText}` },
     ] as never,
-    models,
     0.2,
   );
 

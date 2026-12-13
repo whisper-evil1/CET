@@ -38,7 +38,10 @@ async function chatOnce(messages: ChatMessage[]): Promise<ProviderResult> {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
   try {
-    const response = await fetch(`${config.baseUrl}/chat/completions`, {
+    // 免费模型并发为 1，连续请求必然撞 429；退避重试两次再判定失败
+    let response: Response | undefined;
+    for (let attempt = 0; attempt <= 2; attempt++) {
+      response = await fetch(`${config.baseUrl}/chat/completions`, {
       method: "POST",
       headers: {
         "Content-Type": "application/json",
@@ -51,8 +54,14 @@ async function chatOnce(messages: ChatMessage[]): Promise<ProviderResult> {
         stream: false,
         temperature: 0.65,
         max_tokens: 2200,
-      }),
-    });
+        // 智谱 GLM-4.5+ 默认先吐思维链，正文会为空；这里要的是直接产出
+        ...(config.provider === "zhipu" ? { thinking: { type: "disabled" } } : {}),
+        }),
+      });
+      if (response.status !== 429 && response.status < 500) break;
+      if (attempt < 2) await new Promise((r) => setTimeout(r, 2000 * (attempt + 1)));
+    }
+    if (!response) return { error: "模型接口无响应" };
 
     if (!response.ok) {
       const detail = await response.text().catch(() => "");

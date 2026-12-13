@@ -104,7 +104,21 @@ export function stripDanglingEmphasis(input: string): string {
     .join("");
 }
 
+
+/**
+ * 剥掉整段包裹的代码围栏。
+ *
+ * 模型经常把整篇回答写成 ```markdown ... ``` 的形式。渲染器会把它当代码块处理，
+ * 结果是：里面的 ** 不解析、<pre> 不换行导致横向溢出、行距被拉开。
+ * 只剥最外层（整段包裹）的围栏，中间的代码块保持原样。
+ */
+export function unwrapFence(input: string): string {
+  const s = input.trim();
+  const wrapped = s.match(/^```[a-zA-Z]*[ \t]*\n([\s\S]*?)\n?```$/);
+  return wrapped ? wrapped[1] : s;
+}
+
 /** 渲染前统一走一遍 */
 export function prepareMarkdown(input: string): string {
-  return stripDanglingEmphasis(normalizeCjkEmphasis(input));
+  return stripDanglingEmphasis(normalizeCjkEmphasis(unwrapFence(input)));
 }

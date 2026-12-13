@@ -269,9 +269,8 @@ export function AiDrawer({ questionId, quickPrompts, onClose }: Props) {
 
         if (lastError) throw lastError;
       } else {
-        // 回退：服务端演示流式
-        setMode("mock");
-        await streamFromServer(questionId, nextMessages, controller, appendAssistant);
+        // 回退：走服务端。真实通道以响应头为准（可能仍是 live）
+        await streamFromServer(questionId, nextMessages, controller, appendAssistant, setMode);
       }
     } catch (err) {
       // 超时（AI_TIMEOUT / AI_EMPTY_RESPONSE）走普通 Error 分支，
@@ -282,13 +281,12 @@ export function AiDrawer({ questionId, quickPrompts, onClose }: Props) {
       // 云 LLM 失败/超时时自动回退一次到服务端演示流式
       if (canUseCloud) {
         cloudFailedRef.current = true;
-        setMode("mock");
         setFallbackNote(describeCloudError(err));
         try {
           // 回退时新建一个 controller，因为原 controller 可能已被超时 abort
           const fbController = new AbortController();
           abortRef.current = fbController;
-          await streamFromServer(questionId, nextMessages, fbController, appendAssistant);
+          await streamFromServer(questionId, nextMessages, fbController, appendAssistant, setMode);
           return;
         } catch (e2) {
           if ((e2 as Error).name === "AbortError") return;
@@ -324,12 +322,12 @@ export function AiDrawer({ questionId, quickPrompts, onClose }: Props) {
         <h3 className="text-[13px] font-medium text-ink">问 AI</h3>
         {mode === "mock" && (
           <span className="rounded-full bg-paper-deep px-2 py-0.5 text-[10px] text-ink-mute">
-            内置讲解
+            内置讲解（模型繁忙，稍后自动恢复）
           </span>
         )}
         {mode === "live" && (
           <span className="rounded-full bg-correct-soft px-2 py-0.5 text-[10px] text-correct">
-            云模型已接入
+            模型已接入
           </span>
         )}
         <button
@@ -459,6 +457,9 @@ async function streamFromServer(
   messages: ChatMessage[],
   controller: AbortController,
   onChunk: (acc: string) => void,
+  /** 服务端在响应头里给出真实通道（live=调了模型 / mock=内置讲解），
+   *  界面标签必须听它的，不能凭「云模型没连上」就一律标成演示模式 */
+  onMode?: (mode: "live" | "mock") => void,
 ): Promise<void> {
   // 客户端兜底超时：服务端已加超时，这里再兜一层，30s 没拿完就报错，绝不无限挂起
   let timedOut = false;
@@ -483,6 +484,10 @@ async function streamFromServer(
       throw new Error(payload?.message ?? `请求失败（HTTP ${response.status}）`);
     }
     if (!response.body) throw new Error("浏览器不支持流式响应");
+
+    // 服务端可能是真模型（live），也可能是限流/故障后的内置讲解（mock），
+    // 这里以响应头为准，避免界面和服务端说的不是一回事
+    onMode?.(response.headers.get("X-AI-Mode") === "live" ? "live" : "mock");
 
     const reader = response.body.getReader();
     const decoder = new TextDecoder();

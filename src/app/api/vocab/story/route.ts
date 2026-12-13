@@ -47,7 +47,9 @@ async function chatOnce(messages: ChatMessage[]): Promise<ProviderResult> {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
   try {
-    const response = await fetch(`${config.baseUrl}/chat/completions`, {
+    let response: Response | undefined;
+    for (let attempt = 0; attempt <= 2; attempt++) {
+      response = await fetch(`${config.baseUrl}/chat/completions`, {
       method: "POST",
       headers: {
         "Content-Type": "application/json",
@@ -60,8 +62,15 @@ async function chatOnce(messages: ChatMessage[]): Promise<ProviderResult> {
         stream: false,
         temperature: 0.7,
         max_tokens: 1200,
-      }),
-    });
+        // 同上：不关思考会拿到空正文
+        ...(config.provider === "zhipu" ? { thinking: { type: "disabled" } } : {}),
+        }),
+      });
+      if (response.status !== 429 && response.status < 500) break;
+      if (attempt < 2) await new Promise((r) => setTimeout(r, 2000 * (attempt + 1)));
+    }
+    if (!response) return { error: "模型接口无响应" };
+
     if (!response.ok) {
       const detail = await response.text().catch(() => "");
       return { error: `模型接口返回 ${response.status}: ${detail.slice(0, 160)}` };

@@ -109,7 +109,8 @@ export function buildStoryPrompt(words: StoryWord[]): string {
     "把下面这些英语单词按给定顺序编成一段通顺的英文小故事，帮助中国大学生（四六级水平）背单词。",
     "规则：",
     "1. 每个单词都必须用上，严格按给出的顺序出现，每个词只用一次；",
-    "2. 每个目标单词出现时用两个英文星号包起来，例如：**prestigious**；",
+    "2. 只用两个英文星号包住下面列表里的目标词，例如列表里有 abandon 就写成 **abandon**；",
+    "   不要给列表以外的任何单词加星号（包括本说明里出现的示范词）；",
     "3. 除星号标记外只输出英文故事正文——不要中文、不要解释、不要标题、不要编号、不要代码块；",
     "4. 故事要通顺自然，读完能让人联想到每个词的大意；总长度控制在 200 个英文单词以内。",
     `单词：${list}`,
@@ -133,21 +134,41 @@ export function validateMarked(marked: string, words: StoryWord[]): boolean {
     let m: RegExpExecArray | null;
     while ((m = loose.exec(marked)) !== null) found.push(m[1].trim());
   }
-  if (found.length !== words.length) return false;
-  return found.every((token, i) => {
+  // 只统计命中词表的标记：模型常把提示词里的示例词也打上星号（实测出现过
+  // 多标一个 prestigious），那是噪声，不该让整段故事作废。
+  // 顺序同样不作要求——模型为句子通顺会调换词序，对记忆没有影响。
+  const pool = words.map((w) => w.word.trim().toLowerCase());
+  let hit = 0;
+  for (const token of found) {
     const got = token.toLowerCase();
-    const want = words[i].word.trim().toLowerCase();
-    return got === want || got.startsWith(want);
-  });
+    const idx = pool.findIndex(
+      (want) => got === want || got.startsWith(want) || want.startsWith(got),
+    );
+    if (idx >= 0) {
+      pool.splice(idx, 1);
+      hit += 1;
+    }
+  }
+  return hit === words.length;
 }
 
 /** 把 `**word**`（或 `**word**（模型自加的释义）`）替换为 `**word**（我们词库里的释义）` */
 export function injectGlosses(marked: string, words: StoryWord[]): string {
-  let i = 0;
-  const out = marked.replace(/\*\*([^*]+)\*\*(?:（[^）]*）)?/g, (_all, raw: string) => {
-    const item = words[Math.min(i, words.length - 1)];
-    i += 1;
-    return `**${raw.trim()}**（${item.zh}）`;
+  // 按词匹配释义：故事里的词序可能与词表不同，按位置取会把释义标错
+  const glossOf = (token: string): string => {
+    const key = token.trim().toLowerCase();
+    const exact = words.find((w) => w.word.trim().toLowerCase() === key);
+    if (exact) return exact.zh;
+    const fuzzy = words.find((w) => {
+      const base = w.word.trim().toLowerCase();
+      return key.startsWith(base) || base.startsWith(key);
+    });
+    return fuzzy?.zh ?? "";
+  };
+  const out = marked.replace(/\*\*([^*]+)\*\*(?:（[^）]*）)?/g, (all: string, raw: string) => {
+    const zh = glossOf(raw);
+    // 不是目标词的标记（模型误标的示例词）原样保留，不挂空释义
+    return zh ? `**${raw.trim()}**（${zh}）` : all;
   });
   // 顺手去掉模型偶尔带的代码块围栏和多余空行
   return out
