@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { PaperFilterBar } from "@/components/papers/paper-filter-bar";
+import { YearDrawer, type PaperItem } from "@/components/papers/year-drawer";
 
 export type LibraryPaper = {
   id: string;
@@ -35,9 +36,13 @@ type Props = {
 };
 
 /**
- * 试卷库列表：按年份折叠，默认只展开最近一年。
- * 首页与 /papers 共用这一份，保证两处结构完全一致——
- * 各写一遍迟早会漂移，改了一处忘了另一处。
+ * 试卷库：按年份分抽屉，默认只展开最近一年。
+ *
+ * v5：年份段从「一条 <details> 折叠列表」改成抽屉 —— 每一年是一块玻璃卡，
+ * 点开时高度过渡着滑出来，卷子在抽屉里排成 2~3 列的小卡（凹槽），
+ * 66 套卷不必再靠一行行长文本滚到底。
+ * 计算仍留在服务端（题量、板块汇总、作答进度都在这儿算好），
+ * 抽屉本体是客户端组件，只负责开合动画。
  */
 export function PaperLibrary({
   papers,
@@ -74,6 +79,36 @@ export function PaperLibrary({
     return by;
   };
 
+  /** 把一套卷压成抽屉里那张小卡要的字段，客户端组件只拿纯数据 */
+  const toItem = (paper: LibraryPaper): PaperItem => {
+    const questionCount = paper.passages.reduce((sum, p) => sum + p._count.questions, 0);
+    const stat = answeredByPaper.get(paper.id) ?? { answered: 0, correct: 0 };
+    const progress = questionCount ? Math.round((stat.answered / questionCount) * 100) : 0;
+
+    const by = sectionsOf(paper);
+    const parts: string[] = [];
+    if (by.get("listening")) parts.push(`听力 ${by.get("listening")} 题`);
+    if (by.get("reading")) parts.push(`阅读 ${by.get("reading")} 题`);
+    if (by.get("writing")) parts.push("写作");
+    if (by.get("translation")) parts.push("翻译");
+
+    return {
+      id: paper.id,
+      level: paper.level,
+      title: paper.title,
+      // 三态：整卷真题 / 只有听力是真题 / 全仿真，别把仿真说成真题
+      originLabel:
+        paper.origin === "official" ? "官方原题" : paper.origin === "hybrid" ? "听力真题" : "仿真材料",
+      isOfficial: paper.origin === "official",
+      summary: `${parts.join(" · ")} · 共 ${questionCount} 题`,
+      short: `共 ${questionCount} 题`,
+      questionCount,
+      answered: stat.answered,
+      progress,
+      isDraft: paper.status !== "ready",
+    };
+  };
+
   return (
     <div id={sectionId} className={sectionId ? "scroll-mt-20" : undefined}>
       <div className="mb-2.5 flex flex-wrap items-baseline justify-between gap-2">
@@ -81,7 +116,7 @@ export function PaperLibrary({
           {!hideTitle && <h2 className="font-serif text-[20px] text-ink">试卷库</h2>}
           <span className="text-[12px] text-ink-mute">2021.6 — 2026.6 · 共 {papers.length} 套</span>
         </div>
-        <div className="flex items-center gap-0.5 rounded-full border border-line p-0.5 text-[12px]">
+        <div className="flex items-center gap-0.5 rounded-full border border-white/70 bg-white/45 p-0.5 text-[12px]">
           <Link
             href={filterHref()}
             className={`rounded-full px-2.5 py-1 transition-colors ${
@@ -116,117 +151,21 @@ export function PaperLibrary({
         basePath={basePath}
       />
 
-      {yearGroups.map((group, index) => (
-        <details
-          key={group.year}
-          open={index === 0}
-          className="group border-t border-line [&::-webkit-details-marker]:hidden"
-        >
-          <summary className="flex cursor-pointer list-none items-center justify-between py-2.5 transition-colors hover:text-accent [&::-webkit-details-marker]:hidden">
-            <span className="flex items-baseline gap-2.5">
-              <span className="font-serif text-[14px] text-ink">{group.year} 年</span>
-              <span className="text-[12px] text-ink-mute">{group.items.length} 套</span>
-            </span>
-            <span className="text-[12px] text-ink-mute">
-              {/* 箭头对读屏不可读，补成对的可访问状态文本 */}
-              <span className="sr-only group-open:hidden">展开</span>
-              <span className="hidden sr-only group-open:inline">收起</span>
-              <span
-                aria-hidden="true"
-                className="inline-block transition-transform group-open:rotate-180"
-              >
-                ▾
-              </span>
-            </span>
-          </summary>
-
-          <ul className="pb-2">
-            {group.items.map((paper) => {
-              const questionCount = paper.passages.reduce((sum, p) => sum + p._count.questions, 0);
-              const stat = answeredByPaper.get(paper.id) ?? { answered: 0, correct: 0 };
-              const progress = questionCount ? Math.round((stat.answered / questionCount) * 100) : 0;
-              const isDraft = paper.status !== "ready";
-
-              // 副标题按板块汇总量，不列材料名
-              const by = sectionsOf(paper);
-              const parts: string[] = [];
-              if (by.get("listening")) parts.push(`听力 ${by.get("listening")} 题`);
-              if (by.get("reading")) parts.push(`阅读 ${by.get("reading")} 题`);
-              if (by.get("writing")) parts.push("写作");
-              if (by.get("translation")) parts.push("翻译");
-              const summary = `${parts.join(" · ")} · 共 ${questionCount} 题`;
-              // 三态：整卷真题 / 只有听力是真题 / 全仿真，别把仿真说成真题
-              const originLabel =
-                paper.origin === "official" ? "官方原题" : paper.origin === "hybrid" ? "听力真题" : "仿真材料";
-
-              if (isDraft) {
-                return (
-                  <li key={paper.id} className="border-b border-line-soft">
-                    <div className="flex items-center gap-3 border-b border-dashed border-line-soft py-2.5">
-                      <span className="w-9 shrink-0 font-mono text-[10px] tracking-wider text-ink-mute">
-                        {paper.level}
-                      </span>
-                      <span className="min-w-0 flex-1 truncate font-serif text-[14px] text-ink-soft">
-                        {paper.title}
-                      </span>
-                      <span className="shrink-0 rounded-full border border-line px-2 py-0.5 text-[12px] text-ink-soft">
-                        待补
-                      </span>
-                    </div>
-                  </li>
-                );
-              }
-
-              return (
-                <li key={paper.id} className="border-b border-line-soft">
-                  <Link
-                    href={`/practice/${paper.id}`}
-                    className="group/item flex items-center gap-3 py-2.5 transition-colors hover:text-accent"
-                  >
-                    <span className="w-9 shrink-0 font-mono text-[10px] tracking-wider text-accent">
-                      {paper.level}
-                    </span>
-                    <span className="min-w-0 flex-1">
-                      <span className="block truncate font-serif text-[14px] text-ink group-hover/item:text-accent">
-                        {paper.title}
-                      </span>
-                      <span className="mt-0.5 flex items-center gap-2 truncate text-[12px] text-ink-mute">
-                        <span
-                          className={`shrink-0 rounded-full px-1.5 py-0.5 text-[10px] ${
-                            paper.origin === "official"
-                              ? "bg-accent/8 text-accent/90"
-                              : "bg-line-soft text-ink-soft"
-                          }`}
-                        >
-                          {originLabel}
-                        </span>
-                        <span className="truncate">{summary}</span>
-                      </span>
-                    </span>
-                    <span className="hidden shrink-0 items-center gap-2 text-[10px] text-ink-mute sm:flex">
-                      <span>
-                        {stat.answered}/{questionCount}
-                      </span>
-                      {progress > 0 && (
-                        <span className="block h-[2px] w-10 bg-line-soft">
-                          <span className="block h-full bg-accent" style={{ width: `${progress}%` }} />
-                        </span>
-                      )}
-                    </span>
-                    <span className="shrink-0 font-mono text-[10px] text-ink-mute sm:hidden">
-                      {questionCount}题
-                    </span>
-                  </Link>
-                </li>
-              );
-            })}
-          </ul>
-        </details>
-      ))}
+      <div className="mt-3 space-y-2">
+        {yearGroups.map((group, index) => (
+          <YearDrawer
+            key={group.year}
+            year={group.year}
+            count={group.items.length}
+            items={group.items.map(toItem)}
+            defaultOpen={index === 0}
+          />
+        ))}
+      </div>
 
       {papers.length === 0 && (
         <p className="py-14 text-center text-[12px] text-ink-mute">
-          还没有试卷数据，先运行 <code className="font-mono">npm run db:seed</code> 导入种子题库。
+          这一年没有符合条件的卷子，换个年份或清掉筛选。
         </p>
       )}
     </div>

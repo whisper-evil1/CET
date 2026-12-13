@@ -55,7 +55,7 @@ export function PaperFilterBar({ years, total, shown, basePath }: Props) {
     }`;
 
   return (
-    <div className="mb-4 rounded-[10px] border border-line bg-paper-deep/40 px-3 py-3">
+    <div className="glass-inset mb-4 rounded-[14px] px-3 py-3">
       <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
         <div className="flex flex-wrap items-center gap-1.5">
           <span className="mr-0.5 text-[12px] tracking-[0.1em] text-ink-mute">年份</span>
@@ -74,7 +74,7 @@ export function PaperFilterBar({ years, total, shown, basePath }: Props) {
           ))}
         </div>
 
-        <label className="ml-auto flex min-w-[190px] flex-1 items-center gap-2 rounded-full border border-line bg-paper px-3 py-1.5 sm:max-w-[280px]">
+        <label className="ml-auto flex min-w-[190px] flex-1 items-center gap-2 rounded-full border border-white/80 bg-white/60 px-3 py-1.5 sm:max-w-[280px]">
           <span className="text-[12px] text-ink-mute">搜</span>
           <input
             value={keyword}

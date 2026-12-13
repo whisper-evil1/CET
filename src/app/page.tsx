@@ -138,7 +138,10 @@ export default async function HomePage({
     <div className="min-h-screen">
       <SiteHeader active="home" />
 
-      <main className="mx-auto max-w-[1180px] px-4 pb-16 sm:px-5">
+      {/* glass-scope 铺在 main 上而不是单给工具区：::before 是 fixed + z-index:-1，
+          挂在后置 section 上会把光斑盖到上面的 Hero 文字上；挂在 main 上才是「整页背后」，
+          Hero 自己的 paper 渐变照旧压在上面，只有玻璃卡会把这些光斑折射出来。 */}
+      <main className="glass-scope glass-scope--paper mx-auto max-w-[1180px] px-4 pb-16 sm:px-5">
         {/* ============ Hero：一句话主张 + 三个入口 + 今日进度 ============ */}
         <section className="hero-paper mt-5 rounded-[16px] px-5 py-6 sm:mt-6 sm:px-8 sm:py-8">
           <div className="grid gap-7 lg:grid-cols-[minmax(0,1fr)_248px] lg:gap-10">
@@ -249,8 +252,11 @@ export default async function HomePage({
 
         {/* ============ 三条学习线：三张竖卡，序号 + 大色块，比原来的一行小条更有分量 ============ */}
         <section className="mt-10">
-          <div className="mb-3 flex items-baseline justify-between">
-            <h2 className="font-serif text-[20px] text-ink">今天从哪条线开始</h2>
+          <div className="mb-3 flex items-baseline justify-between border-b border-line-soft pb-2.5">
+            <div className="flex items-baseline gap-2.5">
+              <span className="font-mono text-[10px] tracking-[0.2em] text-ink-mute/55">01</span>
+              <h2 className="font-serif text-[20px] text-ink">今天从哪条线开始</h2>
+            </div>
             <Link
               href="/arcade"
               className="text-[12px] text-ink-mute transition-colors hover:text-accent"
@@ -300,8 +306,11 @@ export default async function HomePage({
 
         {/* ============ 学习工具：bento 布局，两张主卡各占半行，其余按 2/2/2 与 3/3 排 ============ */}
         <section className="mt-10">
-          <div className="mb-3 flex items-baseline justify-between">
-            <h2 className="font-serif text-[20px] text-ink">学习工具</h2>
+          <div className="mb-3 flex items-baseline justify-between border-b border-line-soft pb-2.5">
+            <div className="flex items-baseline gap-2.5">
+              <span className="font-mono text-[10px] tracking-[0.2em] text-ink-mute/55">02</span>
+              <h2 className="font-serif text-[20px] text-ink">学习工具</h2>
+            </div>
             <span className="text-[12px] text-ink-mute">七个入口，都在导航里</span>
           </div>
 
@@ -309,7 +318,7 @@ export default async function HomePage({
             {/* 主卡 1：生词本 —— 唯一带进度的卡，给两条轨宽 */}
             <Link
               href="/vocab"
-              className={`group relative flex flex-col gap-4 rounded-[18px] border border-line bg-surface px-5 py-5 shadow-soft sm:col-span-2 lg:col-span-3 ${cardHover}`}
+              className="group relative flex flex-col gap-4 tool-glass glass-card px-5 py-5 sm:col-span-2 lg:col-span-3"
             >
               <div className="flex items-start justify-between gap-3">
                 <div className="flex min-w-0 items-center gap-3">
@@ -356,7 +365,7 @@ export default async function HomePage({
             {/* 主卡 2：错题 —— 用真实的错题数，不做假数据 */}
             <Link
               href="/mistakes"
-              className={`group relative flex flex-col gap-4 rounded-[18px] border border-line bg-surface px-5 py-5 shadow-soft sm:col-span-2 lg:col-span-3 ${cardHover}`}
+              className="group relative flex flex-col gap-4 tool-glass glass-card px-5 py-5 sm:col-span-2 lg:col-span-3"
             >
               <div className="flex items-start justify-between gap-3">
                 <div className="flex min-w-0 items-center gap-3">
@@ -406,7 +415,7 @@ export default async function HomePage({
               <Link
                 key={item.href}
                 href={item.href}
-                className={`group flex items-start gap-3 rounded-[16px] border border-line bg-surface px-4 py-4 shadow-soft sm:col-span-1 lg:col-span-2 ${cardHover}`}
+                className="group flex items-start gap-3 tool-glass tool-glass--sm glass-card px-4 py-4 sm:col-span-1 lg:col-span-2"
               >
                 <span
                   className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-[10px] font-serif text-[15px] transition-transform duration-300 group-hover:-rotate-6 group-hover:scale-105 ${item.tint}`}
@@ -438,7 +447,7 @@ export default async function HomePage({
               <Link
                 key={item.href}
                 href={item.href}
-                className={`group flex items-center gap-3.5 rounded-[16px] border border-line bg-surface px-4 py-4 shadow-soft lg:col-span-3 ${cardHover}`}
+                className="group flex items-center gap-3.5 tool-glass tool-glass--sm glass-card px-4 py-4 lg:col-span-3"
               >
                 <span
                   className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-[10px] font-serif text-[15px] transition-transform duration-300 group-hover:-rotate-6 group-hover:scale-105 ${item.tint}`}
@@ -459,8 +468,11 @@ export default async function HomePage({
 
         {/* ============ 创作：两张宽卡，色晕只做背景，不抢标题 ============ */}
         <section className="mt-10">
-          <div className="mb-3 flex items-baseline justify-between">
-            <h2 className="font-serif text-[20px] text-ink">创作</h2>
+          <div className="mb-3 flex items-baseline justify-between border-b border-line-soft pb-2.5">
+            <div className="flex items-baseline gap-2.5">
+              <span className="font-mono text-[10px] tracking-[0.2em] text-ink-mute/55">03</span>
+              <h2 className="font-serif text-[20px] text-ink">创作</h2>
+            </div>
             <Link href="/create" className="text-[12px] text-ink-mute transition-colors hover:text-accent">
               作品库 →
             </Link>

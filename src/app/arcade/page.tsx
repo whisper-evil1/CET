@@ -275,11 +275,16 @@ export default async function ArcadePage() {
               <div className="min-w-0 px-5 py-5 sm:px-7 sm:py-7">
                 <p className="text-[10.5px] font-medium tracking-[0.24em] g-blue uppercase">Arcade</p>
                 <h1 className="mt-2 font-serif text-[24px] leading-[1.25] g-ink sm:text-[32px]">
-                  用游戏的方式，把英语练成条件反射
+                  每一次挑战，都是一次成长
                 </h1>
-                <p className="mt-2.5 max-w-[46ch] text-[12.5px] leading-[1.85] g-mute sm:text-[13px]">
-                  按「词汇反应 / 听 / 读写」分成三区，共十四个关卡。每关一条规则、一种手感，
-                  成绩都写回生词本、错题本和写作批改，不另起一套进度。
+                {/* 题词：用户给定的两句，原句不改。
+                    上句是对句（学海 / 求知），下句是长一点的铺陈，所以拆成两段：
+                    第一段压在 g-ink 上提一点分量，第二段仍用 g-mute，避免四句平铺成一段灰字。 */}
+                <p className="mt-2.5 max-w-[48ch] text-[12.5px] leading-[1.9] sm:text-[13px]">
+                  <span className="block g-ink">学海无涯，贵在日积月累；求知有径，始于步履不停。</span>
+                  <span className="mt-1 block g-mute">
+                    将知识融入挑战，把坚持化作习惯，在点滴积累中厚植语言功底，于循序渐进中遇见更好的自己。
+                  </span>
                 </p>
                 <div className="mt-5 flex flex-wrap items-center gap-2.5">
                   <Link href="/arcade/vocab" className="btn-game">
