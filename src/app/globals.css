@@ -299,6 +299,9 @@ body {
   font-size: 14px;
   line-height: 1.75;
   color: var(--color-ink-soft);
+  /* 长串英文/URL 也必须在框内断开，避免把卡片顶宽 */
+  overflow-wrap: anywhere;
+  word-break: break-word;
 }
 .prose-tight > * + * {
   margin-top: 0.65em;
@@ -314,6 +317,25 @@ body {
 }
 .prose-tight ol {
   list-style: decimal;
+}
+/* 列表项之间留出呼吸，避免 1/2/3 挤成一坨 */
+.prose-tight li + li {
+  margin-top: 0.35em;
+}
+.prose-tight li > p {
+  margin: 0;
+}
+.prose-tight pre {
+  /* 模型偶尔仍会给整段代码块：允许折行，否则一长行就把内容顶出卡片 */
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  background: var(--color-paper-deep);
+  padding: 0.7em 0.9em;
+  border-radius: 6px;
+}
+.prose-tight pre code {
+  background: transparent;
+  padding: 0;
 }
 .prose-tight code {
   font-family: var(--font-mono);
