@@ -42,7 +42,6 @@ type Props = {
 export function YearDrawer({ year, count, items, defaultOpen }: Props) {
   const [open, setOpen] = useState(defaultOpen);
   const panelId = `year-panel-${year}`;
-  const index = year.length === 4 ? year.slice(2) : "—";
 
   return (
     <section className="glass-card year-drawer" data-open={open ? "1" : "0"}>
@@ -53,10 +52,11 @@ export function YearDrawer({ year, count, items, defaultOpen }: Props) {
         aria-controls={panelId}
         className="year-drawer__toggle flex w-full items-center justify-between gap-3 rounded-[16px] px-4 py-3 text-left transition-colors hover:text-accent"
       >
-        <span className="flex items-baseline gap-2.5">
-          <span className="font-mono text-[10px] tracking-[0.18em] text-ink-mute/55">{index}</span>
-          <span className="font-serif text-[16px] leading-none text-ink">{year} 年</span>
-          <span className="text-[12px] text-ink-mute">{count} 套</span>
+        <span className="flex items-baseline gap-1.5">
+          {/* 只写「2026 年 · 6 套」：再加一枚 26 的序号会读成「26 2026 年」，重复 */}
+          <span className="font-serif text-[17px] leading-none text-ink tabular-nums">{year}</span>
+          <span className="text-[11px] text-ink-mute/80">年</span>
+          <span className="text-[12px] text-ink-mute">· {count} 套</span>
         </span>
         <span className="flex shrink-0 items-center gap-2 text-[11px] text-ink-mute">
           <span className="hidden sm:inline">{open ? "收起" : "展开"}</span>
