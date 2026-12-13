@@ -2,7 +2,8 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { apiFetch } from "@/lib/api-client";
-import { speakText } from "@/lib/pronounce";
+import { speakText, VOCAB_RATE } from "@/lib/pronounce";
+import { praiseFor } from "@/lib/praise";
 import { createVoiceQueue, sleep } from "@/lib/voice-queue";
 import { GameError, GameIntro, GameLoading, GameResult } from "./match-ui";
 import { ComboBadge, ComboBurst, comboPraise, LevelDots } from "./game-hud";
@@ -226,7 +227,8 @@ export function ReviewGame({
   const speak = useCallback(async (text: string, manual = false) => {
     if (!text) return;
     setSpeaking(true);
-    const channel = await speakText(text, "en", 0.95);
+    // 背单词默认 1.15：0.95 在 TTS 上拖得明显，用户反馈「读得太慢」
+    const channel = await speakText(text, "en", VOCAB_RATE);
     setSpeaking(false);
     if (manual) setAudioHint(channel === "failed" ? "这台设备发不了声，换 Chrome / Safari 试试" : "");
   }, []);
@@ -499,8 +501,13 @@ export function ReviewGame({
 
   const revealed = stage === "reveal";
   const isRight = picked !== null && picked === answerKey;
+  /** 本轮全局连对（跨词累计），与词内 streak 分开：答错清零，答对逐级升档 */
+  const praise = isRight ? praiseFor(combo) : null;
+  /** 这个词本轮还差几次过关 —— 鼓励语旁边给一个可执行的目标 */
+  const leftForPass = Math.max(0, PASS_STREAK - current.streak - (isRight ? 1 : 0));
 
   return (
+    <>
     <div className="card-soft relative mt-5 overflow-hidden">
       <ComboBurst combo={combo} />
 
@@ -615,6 +622,28 @@ export function ReviewGame({
               <p className="text-[12px] tracking-[0.22em] g-mute uppercase">
                 {verdict === "known" ? "验证：你选的是这个意思吗" : "四选一"}
               </p>
+
+              {/* 反馈放在选项上方：手机端选项有 4 行，放在列表尾部会掉到视口外 */}
+              {revealed && (
+                <div className="mt-3">
+                  {praise && (
+                    <p key={combo} className="pop font-serif text-[24px] leading-tight text-[#12805c]">
+                      {praise.text}
+                      <span className="ml-1.5 align-[2px] text-[19px]" aria-hidden="true">
+                        {praise.emoji}
+                      </span>
+                    </p>
+                  )}
+                  <p className={`mt-1.5 text-[15px] ${isRight ? "text-[#12805c]" : "text-[#b3261e]"}`}>
+                    {isRight
+                      ? leftForPass > 0
+                        ? `对了 · 再对 ${leftForPass} 次这个词本轮就过`
+                        : "对了 · 这个词本轮过关"
+                      : `不完全是 · 正确释义：${options.find((o) => o.key === answerKey)?.text ?? ""}`}
+                  </p>
+                </div>
+              )}
+
               <ul className="mt-4 grid gap-3">
                 {options.map((option) => {
                   const isAnswer = option.key === answerKey;
@@ -643,16 +672,6 @@ export function ReviewGame({
                   );
                 })}
               </ul>
-
-              {revealed && (
-                <p className={`mt-4 text-[15px] ${isRight ? "text-[#12805c]" : "text-[#b3261e]"}`}>
-                  {isRight
-                    ? verdict === "known"
-                      ? "对，确实认识 · 再对两次这个词本轮就过"
-                      : "对了 · 再对两次本轮就过"
-                    : `不完全是 · 正确释义：${options.find((o) => o.key === answerKey)?.text ?? ""}`}
-                </p>
-              )}
             </>
           )}
 
@@ -663,5 +682,21 @@ export function ReviewGame({
         </div>
       </div>
     </div>
+
+    {/*
+      手机端答对后，左栏揭晓释义会把右栏整体往下推，原位那句鼓励会被挤出视口。
+      所以小屏额外给一条视口底部浮层（pointer-events-none，不挡「下一个」），
+      桌面端右栏顶部已有同文案，不重复显示。
+    */}
+    {revealed && praise && (
+      <p
+        key={combo}
+        className="pop pointer-events-none fixed inset-x-0 bottom-6 z-50 mx-auto w-fit max-w-[86vw] rounded-full bg-[#0f766e] px-5 py-2.5 text-center font-serif text-[18px] text-white shadow-lg lg:hidden"
+        aria-live="polite"
+      >
+        {praise.text} {praise.emoji}
+      </p>
+    )}
+    </>
   );
 }

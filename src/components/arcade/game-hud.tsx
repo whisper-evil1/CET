@@ -1,5 +1,7 @@
 "use client";
 
+import { praiseFor } from "@/lib/praise";
+
 /**
  * 闯关三关共用的游戏化零件。
  *
@@ -43,28 +45,17 @@ export function ComboBadge({ combo }: { combo: number }) {
 /**
  * 连击彩蛋：答对时从中心炸开一圈 emoji + 一句鼓励语。
  *
- * 只在 3 连及以上出现，key 用 combo 值 —— 每次连击都重新挂载，
- * CSS 动画才会重新播一遍（同一个节点只改 className 不会再触发）。
- * 纯装饰：`aria-hidden`，读屏不读；真正的成绩由 HUD 与结算页承担。
+ * 文案不再写在本文件里，统一由 `lib/praise` 的阶梯给出（1 连起逐级上升）。
+ * 画面上仍从 3 连才炸开：每一题都炸屏会盖住题目本身，而且刷词时很吵；
+ * 3 连之前的鼓励由按钮旁的一句文案与语音承担，不缺反馈。
  */
-const COMBO_PRAISE: Record<number, { text: string; emoji: string; say: string }> = {
-  3: { text: "手感来了", emoji: "✨", say: "Nice!" },
-  5: { text: "连击不断", emoji: "🔥", say: "Great job!" },
-  8: { text: "势如破竹", emoji: "⚡", say: "On fire!" },
-  10: { text: "十连！", emoji: "👑", say: "Unstoppable!" },
-};
-
 export function comboPraise(combo: number) {
-  if (combo >= 10) return COMBO_PRAISE[10]!;
-  if (combo >= 8) return COMBO_PRAISE[8]!;
-  if (combo >= 5) return COMBO_PRAISE[5]!;
-  if (combo >= 3) return COMBO_PRAISE[3]!;
-  return null;
+  return praiseFor(combo);
 }
 
 export function ComboBurst({ combo }: { combo: number }) {
   const praise = comboPraise(combo);
-  if (!praise) return null;
+  if (!praise || combo < 3) return null;
   const sparks = ["✦", "★", "✧", "✺", "❋", "✹", "❉", "✷"];
   return (
     <div key={combo} className="combo-burst" aria-hidden="true">

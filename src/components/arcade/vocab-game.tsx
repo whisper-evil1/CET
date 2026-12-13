@@ -4,7 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { apiFetch } from "@/lib/api-client";
 import type { VocabItem, VocabQueue } from "@/lib/types";
-import { speakText } from "@/lib/pronounce";
+import { speakText, VOCAB_RATE } from "@/lib/pronounce";
 import type { PoolWord } from "./word-pool";
 import { ComboBurst, GameHud, StarRow, comboPraise } from "./game-hud";
 import { createVoiceQueue, sleep } from "@/lib/voice-queue";
@@ -291,7 +291,7 @@ export function VocabGame() {
   const currentWord = round?.item.word ?? "";
 
   /** 读一个词：先音频文件、再语音合成，两条都不通才提示（与做题页同一套通道） */
-  const speakWord = useCallback(async (text: string, manual = false, rate = 0.95) => {
+  const speakWord = useCallback(async (text: string, manual = false, rate = VOCAB_RATE) => {
     if (!text) return;
     setSpeaking(true);
     const channel = await speakText(text, "en", rate);
@@ -345,9 +345,11 @@ export function VocabGame() {
         setCombo(nextCombo);
         setPeakCombo((peak) => (nextCombo > peak ? nextCombo : peak));
         setScore((s) => s + 10 + Math.min(nextCombo, 5) * 2);
-        // 连击到 3/5/8/10 时给一句鼓励语音，和画面彩蛋同时发生
+        // 连击到 3/5/8/10… 时给一句鼓励语音，和画面彩蛋同时发生。
+        // 这里是有 20 秒计时、850ms 自动切题的竞速关，1~2 连就念会把下一题读音挤后，
+        // 所以语音仍从 3 连起；1~2 连的「Nice! / Great!」由背单词与刷词两个慢节奏入口承担。
         const praise = comboPraise(nextCombo);
-        if (praise) {
+        if (praise && nextCombo >= 3) {
           if (praiseRef.current !== null) window.clearTimeout(praiseRef.current);
           /*
            * 鼓励语也进队列，并且先占位：这样 700ms 后切词时，

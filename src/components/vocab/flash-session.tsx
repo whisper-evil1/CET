@@ -1,8 +1,11 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { postJson } from "@/lib/api-client";
 import { ExamEvidence, prefetchExamEvidence } from "@/components/vocab/exam-evidence";
+import { speakText, VOCAB_RATE } from "@/lib/pronounce";
+import { praiseFor, type Praise } from "@/lib/praise";
+import { createVoiceQueue, sleep } from "@/lib/voice-queue";
 import type { VocabItem } from "@/lib/types";
 
 type Props = {
@@ -37,8 +40,17 @@ export function FlashSession({ words, onExit }: Props) {
   const [busy, setBusy] = useState(false);
   const [hideDefs, setHideDefs] = useState(false);
   const [stats, setStats] = useState({ known: 0, unknown: 0, mastered: 0 });
+  /** 连续答对次数（跨卡累计，答错清零）——鼓励语按它升档 */
+  const [combo, setCombo] = useState(0);
+  /** 本轮最高连对，结算时用 */
+  const [peakCombo, setPeakCombo] = useState(0);
+  /** 刚答对时的那句鼓励；答错或切卡后清空 */
+  const [praise, setPraise] = useState<Praise | null>(null);
   /** 刚答完一个词时，调度结果给的「下次再见」提示 */
   const [nextLabel, setNextLabel] = useState("");
+
+  /** 自动发声串行队列：鼓励语与下一个词的读音不会叠在一起 */
+  const voice = useRef(createVoiceQueue()).current;
 
   /* 队列顺序由调用方给：VocabApp 传的是「按优先级排好的今日队列」，
      这里不能再打乱，否则前面算的优先级就白算了。 */
@@ -52,24 +64,48 @@ export function FlashSession({ words, onExit }: Props) {
   const current = queue[index];
   const finished = index >= queue.length;
 
-  const speak = useCallback((word: string) => {
-    if (typeof window === "undefined" || !("speechSynthesis" in window)) return;
-    const u = new SpeechSynthesisUtterance(word);
-    u.lang = "en-US";
-    u.rate = 0.9;
-    window.speechSynthesis.cancel();
-    window.speechSynthesis.speak(u);
+  /*
+   * 发音统一走 lib/pronounce：先真人音源、再退回 TTS，语速用背单词档 1.15。
+   * 原来直接调 speechSynthesis 且 rate=0.9，安卓上既慢又常常没声。
+   */
+  const speak = useCallback(async (word: string) => {
+    if (!word) return;
+    await speakText(word, "en", VOCAB_RATE);
   }, []);
 
-  // 进入新词时自动朗读
+  // 进入新词时自动朗读（走队列，避免把还没说完的鼓励语掐断）
   useEffect(() => {
-    if (current) speak(current.word);
-  }, [current, speak]);
+    if (!current) return;
+    const word = current.word;
+    voice.enqueue(() => speak(word));
+  }, [current, speak, voice]);
 
   const judge = async (result: "known" | "unknown") => {
     if (!current || busy || flash !== "none") return;
     setBusy(true);
     setFlash(result);
+
+    /*
+     * 答对就给一句鼓励，并且随连对次数升档（Nice! → Great! → Great job! …）。
+     * 画面文案与语音用 praise 的同一份数据，避免「写 Great、念 Nice」。
+     * 语音排在队列里、晚 180ms 开口：先让卡片闪绿和文字出现，再出声。
+     */
+    if (result === "known") {
+      const nextCombo = combo + 1;
+      const nextPraise = praiseFor(nextCombo);
+      setCombo(nextCombo);
+      setPeakCombo((peak) => (nextCombo > peak ? nextCombo : peak));
+      setPraise(nextPraise);
+      if (nextPraise) {
+        voice.enqueue(async () => {
+          await sleep(180);
+          await speakText(nextPraise.say, "en", 1.05);
+        });
+      }
+    } else {
+      setCombo(0);
+      setPraise(null);
+    }
 
     try {
       // 两种结果都要落库：答错要记 lapses 并把词挪到 10 分钟后，
@@ -108,6 +144,7 @@ export function FlashSession({ words, onExit }: Props) {
   const advance = useCallback(() => {
     setIndex((prev) => prev + 1);
     setFlash("none");
+    setPraise(null);
     setNextLabel("");
   }, []);
 
@@ -155,8 +192,14 @@ export function FlashSession({ words, onExit }: Props) {
       <div className="mt-2 flex flex-wrap items-baseline gap-x-2 text-[11.5px] text-ink-mute">
         <span>
           认识 {stats.known} · 不认识 {stats.unknown} · 本次掌握 {stats.mastered}
+          {combo >= 2 && (
+            <>
+              {" · "}
+              <b className="font-mono font-normal text-accent">连对 ×{combo}</b>
+            </>
+          )}
         </span>
-        {nextLabel && <span className="text-correct">下次复习：{nextLabel}</span>}
+        {nextLabel && <span className="text-correct">· 下次复习：{nextLabel}</span>}
       </div>
 
       {/* 卡片区 */}
@@ -172,14 +215,22 @@ export function FlashSession({ words, onExit }: Props) {
           <p className="text-[13px] text-ink-soft">
             认识 {stats.known} · 不认识 {stats.unknown} · 本次掌握 {stats.mastered}
           </p>
+          {peakCombo >= 3 && (
+            <p className="font-serif text-[16px] text-correct">
+              {praiseFor(peakCombo)?.text} 本轮最高连对 ×{peakCombo}
+            </p>
+          )}
           <div className="flex gap-3">
             <button
               type="button"
               onClick={() => {
-                // 保持优先级顺序再来一轮，只是把进度归零
+                // 保持优先级顺序再来一轮，只是把进度与连对归零
                 setQueue([...words]);
                 setIndex(0);
                 setFlash("none");
+                setPraise(null);
+                setCombo(0);
+                setPeakCombo(0);
                 setNextLabel("");
                 setStats({ known: 0, unknown: 0, mastered: 0 });
               }}
@@ -201,7 +252,7 @@ export function FlashSession({ words, onExit }: Props) {
           <div className="flex flex-1 flex-col justify-center">
             <button
               type="button"
-              onClick={() => speak(current.word)}
+              onClick={() => void speak(current.word)}
               className={`rounded-[14px] border px-8 py-10 text-center transition-colors ${cardBg}`}
             >
               <p className="font-serif text-[34px] leading-tight tracking-tight text-ink">
@@ -244,8 +295,28 @@ export function FlashSession({ words, onExit }: Props) {
             </button>
           </div>
 
+          {/* 答对反馈：固定高度，鼓励语换句时卡片不上下跳 */}
+          <div className="mt-3 flex min-h-[32px] items-center justify-center">
+            {flash === "known" && praise ? (
+              <p
+                key={combo}
+                className="pop flex items-baseline gap-2 font-serif text-[23px] leading-none text-correct"
+              >
+                {praise.text}
+                <span className="text-[17px]" aria-hidden="true">
+                  {praise.emoji}
+                </span>
+                {combo >= 2 && (
+                  <span className="font-sans text-[11px] font-normal text-ink-mute">连对 ×{combo}</span>
+                )}
+              </p>
+            ) : flash === "unknown" ? (
+              <p className="text-[12px] text-ink-mute">没关系，这个词待会儿还会再出现</p>
+            ) : null}
+          </div>
+
           {/* 认识/不认识 —— 常驻可点 */}
-          <div className="mt-5 flex gap-3">
+          <div className="mt-2 flex gap-3">
             <button
               type="button"
               disabled={busy || flash !== "none"}

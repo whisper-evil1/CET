@@ -2,6 +2,7 @@
 
 import { useMemo, useState } from "react";
 import { delJson, patchJson } from "@/lib/api-client";
+import { VOCAB_RATE } from "@/lib/pronounce";
 import type { VocabItem, VocabQueue } from "@/lib/types";
 
 type Props = {
@@ -65,7 +66,8 @@ export function WordListView({
     if (typeof window === "undefined" || !("speechSynthesis" in window)) return;
     const u = new SpeechSynthesisUtterance(word);
     u.lang = "en-US";
-    u.rate = 0.9;
+    // 0.9 在 TTS 引擎上明显拖腔，词表点喇叭要「一点就听清」
+    u.rate = VOCAB_RATE;
     window.speechSynthesis.cancel();
     window.speechSynthesis.speak(u);
   };

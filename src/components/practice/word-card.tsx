@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import useSWR from "swr";
 import { delJson, postJson, swrFetcher } from "@/lib/api-client";
-import { speakText, stopSpeaking } from "@/lib/pronounce";
+import { speakText, stopSpeaking, VOCAB_RATE } from "@/lib/pronounce";
 import { normalizeForVocab, sentenceAround } from "@/lib/text-segments";
 import type { BookSummary } from "@/lib/books";
 import type { WordEntry } from "@/lib/types";
@@ -156,7 +156,7 @@ export function WordCard({ payload, passageId, onClose }: Props) {
     setSpeaking(true);
     setError(null);
     const word = entry?.word ?? payload.word;
-    const channel = await speakText(word, "en", 0.95, accent);
+    const channel = await speakText(word, "en", VOCAB_RATE, accent);
     setSpeaking(false);
     if (channel === "failed") {
       setError("当前浏览器播放不了发音，换 Chrome / Safari / 微信打开即可");

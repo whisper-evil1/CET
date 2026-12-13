@@ -17,6 +17,15 @@ export type SpeakChannel = "audio" | "tts" | "failed";
 /** 口音：美式 / 英式，只影响有道音源，备源与语音合成都按美式走 */
 export type Accent = "us" | "uk";
 
+/**
+ * 背单词 / 刷词等「看一眼就要听清」的场景默认语速。
+ *
+ * 原来这些入口写死 0.9，TTS 引擎本身又偏慢，连起来听就是「拖长腔」；
+ * 1.15 是有道真人音源不变调、TTS 也不糊的上限附近的值。
+ * 辨音类游戏（听音选义）故意保留更慢的 0.85，不共用这个常量。
+ */
+export const VOCAB_RATE = 1.15;
+
 /** 单个音频源的最长等待；超时视为该源失败，换下一个 */
 const SOURCE_TIMEOUT_MS = 6000;
 /** 语音合成的兜底超时（极少数内核 onend 不触发） */
@@ -93,7 +102,16 @@ function playAudioUrl(url: string, rate: number): Promise<boolean> {
     const timer = setTimeout(() => finish(false), SOURCE_TIMEOUT_MS);
 
     audio.preload = "auto";
+    /*
+     * 语速要设两处：Chrome 在给 <audio> 赋 src 之后会把 playbackRate 重置回
+     * defaultPlaybackRate（1），只设 playbackRate 的话第一次播放仍是原速。
+     * defaultPlaybackRate 先兜住，metadata 到了再补一次，覆盖「先 play 后加载」的竞态。
+     */
+    audio.defaultPlaybackRate = rate;
     audio.playbackRate = rate;
+    audio.onloadedmetadata = () => {
+      audio.playbackRate = rate;
+    };
     audio.onended = () => finish(true);
     audio.onerror = () => finish(false);
 
