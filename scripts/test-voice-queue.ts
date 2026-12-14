@@ -98,6 +98,17 @@ async function main() {
     check("reset 后仍能继续排队", started >= 1, `实际启动 ${started} 条`);
   }
 
+  /* ---- 场景 5：一条永久卡住，预算到点必须放行（安卓 TTS 既不 onend 也不 onerror） ---- */
+  {
+    const ch = makeChannel();
+    const voice = createVoiceQueue();
+    voice.enqueue(() => new Promise<void>(() => {}), 400);
+    voice.enqueue(() => ch.speak("after-stuck", 60));
+    await sleep(900);
+    const played = ch.log.some((e) => e.who === "after-stuck" && e.action === "start");
+    check("卡住的语音不会堵住下一个词", played);
+  }
+
   console.log(`\n==== 人声队列 ${pass}/${pass + fail} ====`);
     process.exit(fail === 0 ? 0 : 1);
 

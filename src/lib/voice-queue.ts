@@ -17,19 +17,47 @@
  * 注意：用户手动点喇叭不该排队 —— 他点就是要立刻听到，那条路仍然直连 speakText。
  */
 export type VoiceQueue = {
-  /** 排队；前面的说完才轮到它。任务抛错不会卡住后面的 */
-  enqueue: (task: () => Promise<void>) => void;
+  /**
+   * 排队；前面的说完才轮到它。任务抛错不会卡住后面的。
+   *
+   * @param maxHoldMs 这条最多占住队列多久。超时直接放行下一条 ——
+   *   某些内核的语音合成既不 onend 也不 onerror，不加这个上限，
+   *   一句鼓励就能把后面所有单词读音堵十几秒，用户看到的就是「答对了没声、
+   *   切下一个词也没声」。
+   */
+  enqueue: (task: () => Promise<void>, maxHoldMs?: number) => void;
   /** 清空排队（换局、退出时用）。已经在说的那条会自己结束 */
   reset: () => void;
 };
 
+/** 单条任务默认最多占住队列的时长；单词读音比鼓励语给得宽一些 */
+const DEFAULT_MAX_HOLD_MS = 4200;
+
+/** 给任务套一个「占位上限」，无论它自己多久 resolve，到点都放行 */
+function withBudget(task: () => Promise<void>, maxHoldMs: number): Promise<void> {
+  return new Promise<void>((resolve) => {
+    const timer = setTimeout(resolve, maxHoldMs);
+    const done = () => {
+      clearTimeout(timer);
+      resolve();
+    };
+    try {
+      void task().then(done, done);
+    } catch {
+      done();
+    }
+  });
+}
+
 export function createVoiceQueue(): VoiceQueue {
   let chain: Promise<void> = Promise.resolve();
   return {
-    enqueue(task) {
-      chain = chain.then(task).catch(() => {
-        /* 单条失败不能毒化整条链 */
-      });
+    enqueue(task, maxHoldMs = DEFAULT_MAX_HOLD_MS) {
+      chain = chain
+        .then(() => withBudget(task, maxHoldMs))
+        .catch(() => {
+          /* 单条失败不能毒化整条链 */
+        });
     },
     reset() {
       chain = Promise.resolve();

@@ -5,9 +5,10 @@ import { IconSpeaker } from "@/components/icons";
 import Link from "next/link";
 import { apiFetch } from "@/lib/api-client";
 import type { VocabItem, VocabQueue } from "@/lib/types";
-import { speakText } from "@/lib/pronounce";
+import { speakText, VOCAB_RATE, prefetchSpeech } from "@/lib/pronounce";
 import type { PoolWord } from "./word-pool";
-import { ComboBurst, GameHud, StarRow, comboPraise } from "./game-hud";
+import { ComboBurst, GameHud, StarRow } from "./game-hud";
+import { praiseFor, PRAISE_LINES } from "@/lib/praise";
 import { createVoiceQueue, sleep } from "@/lib/voice-queue";
 
 /**
@@ -265,6 +266,8 @@ export function VocabGame() {
       }
       setFromBook(usedBook);
       setRounds(built);
+      // 前几个词的读音先取回来：换题就能立刻出声
+      built.slice(0, 6).forEach((item) => prefetchSpeech(item.item.word, "en"));
       setIndex(0);
       setPicked(null);
       setScore(0);
@@ -292,7 +295,7 @@ export function VocabGame() {
   const currentWord = round?.item.word ?? "";
 
   /** 读一个词：先音频文件、再语音合成，两条都不通才提示（与做题页同一套通道） */
-  const speakWord = useCallback(async (text: string, manual = false, rate = 0.95) => {
+  const speakWord = useCallback(async (text: string, manual = false, rate = VOCAB_RATE) => {
     if (!text) return;
     setSpeaking(true);
     const channel = await speakText(text, "en", rate);
@@ -312,8 +315,19 @@ export function VocabGame() {
     voice.enqueue(async () => {
       if (liveWord.current !== word) return; // 已经翻到别的词了，别补读
       await speakWord(word);
-    });
+    }, 3400);
   }, [phase, currentWord, speakWord, voice]);
+
+  /* 鼓励语音频预取：答对瞬间就要出声，不等取流 */
+  useEffect(() => {
+    PRAISE_LINES.forEach((line) => prefetchSpeech(line, "en"));
+  }, []);
+
+  /* 下一题读音预先取回：850ms 自动切题时能立刻开口 */
+  useEffect(() => {
+    const nextWord = rounds[index + 1]?.item.word;
+    if (nextWord) prefetchSpeech(nextWord, "en");
+  }, [rounds, index]);
 
   const submit = useCallback(
     (grade: "good" | "again") => {
@@ -346,21 +360,22 @@ export function VocabGame() {
         setCombo(nextCombo);
         setPeakCombo((peak) => (nextCombo > peak ? nextCombo : peak));
         setScore((s) => s + 10 + Math.min(nextCombo, 5) * 2);
-        // 连击到 3/5/8/10 时给一句鼓励语音，和画面彩蛋同时发生
-        const praise = comboPraise(nextCombo);
+        // 答对就出声：1 连也是 Nice!，和画面上的鼓励语共用 praiseFor，避免图文不一致。
+        // 本关 850ms 后自动切题，所以鼓励语最多占 1800ms，到点放行，不挤掉下一题读音。
+        const praise = praiseFor(nextCombo);
         if (praise) {
           if (praiseRef.current !== null) window.clearTimeout(praiseRef.current);
           /*
-           * 鼓励语也进队列，并且先占位：这样 700ms 后切词时，
+           * 鼓励语也进队列，并且先占位：这样 850ms 后切词时，
            * 新单词会排在它后面，不会出现「两句人声同时响」。
-           * 300ms 是让画面彩蛋先炸开、再开口的节奏。
+           * 110ms 是让画面彩蛋先炸开、紧接着开口；1800ms 是占位上限。
            */
           voice.enqueue(async () => {
-            await sleep(300);
+            await sleep(110);
             // 期间如果用户已经切词，这句鼓励就不念了，免得和正在读的单词抢
             if (liveWord.current !== round.item.word) return;
             await speakWord(praise.say, false, 1.05);
-          });
+          }, 1800);
         }
       } else {
         setCombo(0);
