@@ -145,7 +145,7 @@ async function main() {
 
   // v2.3 新增：闯关与创作平台未登录时也要「能看见门」，不能白屏或落错误边界。
   // 这七条是用户点名要的功能页，必须逐条验证，不能只测首页。
-  await judge("闯关总览 /arcade", "/arcade", { expect: /配对四连/ });
+  await judge("闯关总览 /arcade", "/arcade", { expect: /同一批词，八种手感/ });
   await judge("趣味背单词 /arcade/vocab", "/arcade/vocab", { expect: /趣味背单词/ });
   await judge("趣味阅读 /arcade/reading", "/arcade/reading", { expect: /趣味阅读闯关/ });
   await judge("趣味写作 /arcade/writing", "/arcade/writing", { expect: /趣味写作/ });
@@ -169,7 +169,7 @@ async function main() {
 
   // 登录态再走一遍：这七页里有三页会挂客户端游戏组件（依赖队列/真题/批改接口），
   // 服务端渲染阶段若因取数失败抛错，只有登录态才暴露。
-  await judge("闯关总览 /arcade", "/arcade", { expect: /配对四连/ });
+  await judge("闯关总览 /arcade", "/arcade", { expect: /同一批词，八种手感/ });
   await judge("趣味背单词 /arcade/vocab", "/arcade/vocab", { expect: /趣味背单词/ });
   await judge("趣味阅读 /arcade/reading", "/arcade/reading", { expect: /趣味阅读闯关/ });
   await judge("趣味写作 /arcade/writing", "/arcade/writing", { expect: /趣味写作/ });

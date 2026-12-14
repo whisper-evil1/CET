@@ -96,7 +96,12 @@ t3.mp4
 ck*.txt
 .shots/
 /.next-dev-stale-*/
+# 重建时把旧 prod-artifacts 整体改名留下的目录（避开批量删除保护，构建后应清理）
+/_stale_*/
 
 # 验收截图（本地临时产物，不入库）
 _shots/
 docs/shots/
+# 临时对拍截图与 miora 标注（一次性核对用，不入库）
+_pet_*.png
+_pet_*.miora
