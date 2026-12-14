@@ -332,9 +332,23 @@ function depsReady() {
 function prismaReady() {
   const dir = path.join("node_modules", ".prisma", "client");
   if (!fs.existsSync(path.join(dir, "index.js"))) return false;
+
+  /**
+   * 平台判定别看「文件名里有没有 linux」—— 那是个恒失效的判据。
+   *
+   * 2026-12 实测：Linux 引擎落盘名是 `libquery_engine-debian-openssl-3.0.x.so.node`，
+   * 里面既没有 "linux" 也没有 "linux-musl"，只有 `debian`。旧写法
+   * `f.includes("linux")` 在容器里恒为 false，于是**每次冷启动**都判「未生成」，
+   * 白跑一遍 `prisma generate`（实测独占 3.4 秒 / 冷启动共 4.2 秒），
+   * 访客就得多看三秒「正在铺开真题卷」—— 正是这张截图里的那一屏。
+   *
+   * 可靠特征只有后缀：Linux 引擎是 Node 原生插件，必定以 `.so.node` 结尾；
+   * Windows 是 `.dll.node`，macOS 是 `.dylib.node`。按后缀认，不按发行版名认。
+   * 另注：generate 失败留下的 `*.so.node.tmp12345` 不算数，后缀不匹配，正好排除。
+   */
   if (process.platform !== "linux") return true;
   try {
-    return fs.readdirSync(dir).some((f) => f.includes("linux"));
+    return fs.readdirSync(dir).some((f) => f.endsWith(".so.node"));
   } catch {
     return false;
   }
@@ -465,6 +479,37 @@ async function provision(env) {
 
   } catch (e) {
     log("数据库结构同步失败（不阻塞启动）:", e.message);
+  }
+
+  /**
+   * 增量补题库：把 bootstrap.db 里有、运行库里没有的试卷补进去。
+   *
+   * 为什么放在 db push 的 try 之外（这一步是刻意的）：
+   *   db push、restore-bootstrap、补库原来挤在同一个 try 里，任何一步抛错都会
+   *   连带跳过后面所有步骤，日志却只有一行「不阻塞启动」。2026-12 在 Windows
+   *   上就撞到过：`spawn EINVAL` 让 db push 失败，补库因此**一行日志都没打**
+   *   就被跳过，看起来像「补库跑了但没活可干」。补库只依赖运行库文件本身
+   *   （表结构由 bootstrap 带来，与 db push 是否有变更无关），没有理由受它牵连。
+   *
+   * 与 restore-bootstrap 分工不同，两者不能互相替代：
+   *   restore-bootstrap 处理「库被清空」，判据是用户数低于基准，做法是整库替换；
+   *   这里处理「库还在、但题库停在旧版本」，做法是**只补试卷、绝不动用户表**。
+   *
+   * 为什么必须有这一步：runtimeDbUrl() 只在运行库不存在时才从 bootstrap 复制一次，
+   * 之后永不覆盖（防「发一次版用户数据清零一次」）。副作用是后续往 bootstrap.db
+   * 新增的试卷永远进不到线上 —— 线上曾长期停在只有 2 套示例卷。
+   *
+   * 幂等：脚本按试卷 id 判断，已存在的整卷跳过，每次启动跑一遍也只补缺的那部分。
+   * 失败只记日志：题库补不上不该挡住站点启动。
+   */
+  try {
+    await run(process.execPath, ["scripts/backfill-papers.mjs"], "backfill papers", {
+      env,
+      timeoutMs: 180000,
+      capture: true,
+    });
+  } catch (e) {
+    log("题库补全跳过:", e.message);
   }
 
   return installed;
@@ -1323,6 +1368,82 @@ const server = http.createServer((req, res) => {
 
   if (phase === "ready") {
     proxy(req, res);
+    return;
+  }
+
+  /**
+   * 站内跳转（RSC）与文档请求，在未就绪时必须分开处理。
+   *
+   * 背景（2026-12 复现并定位）：容器闲置被平台回收，下次请求要在原地冷启动。
+   * 冷启动期间本进程对**所有**请求都返回引导页 HTML，包括站内跳转 ——
+   * 而 Next 的 <Link> 点击发的是 RSC 请求（`RSC: 1` / `accept: text/x-component`，
+   * 要的是分片载荷）。拿一整页 HTML 去喂它，Next 解析失败后会**退化成 MPA
+   * 整页导航**（NavigationResultTag.MPA），浏览器真的去打开新地址：
+   * 于是整站被引导页顶掉、地址栏已经变了，用户看到的就是截图里那屏
+   * 「正在铺开真题卷 · 8%」，而且点一次跳一次，回不到原页面。
+   *
+   * 处理分两层：
+   *   1. 主路 —— 挂起等待就绪（最多 RSC_WAIT_MS），就绪后照常转发。
+   *      悬着不响比报错更好：浏览器不会主动超时，用户只是「点了一下、稍慢」，
+   *      页面不跳走、不白屏、不丢当前状态，落点还是他点的那个页面。
+   *      冷启动实测 4.2 秒，其中 3.4 秒是白跑的 prisma generate（已修，见
+   *      prismaReady），修完后只剩解包约 0.8 秒，8 秒上限足够宽裕。
+   *   2. 兜底 —— 真的等超了才回 503。带 x-boot-state: waking 让人能远程
+   *      分辨「在唤醒」与「真崩了」，不让前端在错误里盲目重试。
+   *
+   * 只拦 GET/HEAD：POST 的 server action 带请求体，挂起会让 socket 积压；
+   * 且 action 在未就绪时本就该明确失败，不该假装排队。
+   */
+  const isRsc =
+    req.headers["rsc"] === "1" ||
+    (req.headers["accept"] || "").includes("text/x-component");
+
+  if (isRsc) {
+    if (req.method !== "GET" && req.method !== "HEAD") {
+      res.writeHead(503, {
+        "content-type": "text/plain; charset=utf-8",
+        "cache-control": "no-store",
+        "x-boot-state": "waking",
+        "retry-after": "1",
+      });
+      res.end("服务正在唤醒，请稍候");
+      return;
+    }
+
+    // 客户端中途关页就别再等了，否则每个被放弃的跳转都留一个定时器。
+    // 盯 res 而不是 req：req 的 close 在请求体读完时也可能触发（Node 16+），
+    // 那会把「正常等着的请求」误判成已放弃，永远不转发。
+    let gone = false;
+    res.on("close", () => {
+      if (!res.writableEnded) gone = true;
+    });
+
+    const RSC_WAIT_MS = 8000;
+    const begun = Date.now();
+    const timer = setInterval(() => {
+      if (gone) {
+        clearInterval(timer);
+        return;
+      }
+      if (phase === "ready") {
+        clearInterval(timer);
+        proxy(req, res);
+        return;
+      }
+      // error 是终局，再等也不会有结果，立刻给结论
+      const elapsed = Date.now() - begun;
+      if (phase === "error" || elapsed >= RSC_WAIT_MS) {
+        clearInterval(timer);
+        if (res.headersSent) return;
+        res.writeHead(503, {
+          "content-type": "text/plain; charset=utf-8",
+          "cache-control": "no-store",
+          "x-boot-state": phase === "error" ? "failed" : "waking",
+          "retry-after": "1",
+        });
+        res.end("服务正在唤醒，请稍候");
+      }
+    }, 60);
     return;
   }
 
