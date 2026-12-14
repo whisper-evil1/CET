@@ -93,13 +93,18 @@ html[data-css-fallback] header > div {
 
 html[data-css-fallback] nav {
   display: flex;
-  flex-wrap: wrap;
+  /* 与正常模式一致：单行横滑，不换行（换行会把顶栏撑到近 3 倍高） */
+  flex-wrap: nowrap;
+  overflow-x: auto;
   align-items: center;
   gap: 4px;
 }
 
 html[data-css-fallback] nav a {
-  display: inline-block;
+  /* 导航项内含图标 + 文字，必须是行内 flex；inline-block 会让两者上下堆叠 */
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
   padding: 6px 10px;
   border-radius: 4px;
   font-size: 13px;
@@ -107,6 +112,22 @@ html[data-css-fallback] nav a {
   /* 老内核里没有 white-space:nowrap 时，标签会被逐字竖排 */
   white-space: nowrap;
   flex-shrink: 0;
+}
+
+html[data-css-fallback] nav a > svg {
+  display: block;
+  flex-shrink: 0;
+}
+
+/* 降级模式下 Tailwind 的 hidden/sm:block 不生效，图标会一直在；
+   小屏必须隐藏，否则导航宽度翻倍 */
+@media (max-width: 639px) {
+  html[data-css-fallback] nav a > svg {
+    display: none;
+  }
+  html[data-css-fallback] nav a {
+    gap: 0;
+  }
 }
 
 /* ---------- 主体容器 ---------- */
@@ -127,14 +148,36 @@ html[data-css-fallback] section {
    minmax(0,1fr) 会塌成 0，正文被挤成一字一行。宁可少还原一点，也不能把布局弄坏。 */
 
 /* ---------- 颜色（写死，因为 @theme 变量拿不到）---------- */
-html[data-css-fallback] [class*="bg-ink"] {
+html[data-css-fallback] [class*="bg-ink"]:not([class*="bg-ink-"]) {
   background: #17181a;
   color: #faf8f3;
 }
 
-html[data-css-fallback] [class*="bg-accent"] {
+/* 注意：这里必须排除 -soft 变体。
+   `[class*="bg-accent"]` 是子串匹配，`bg-accent-soft/55` 同样命中，
+   于是「淡朱砂底 + 朱砂字」的次级按钮被刷成「实心朱砂底 + 朱砂字」，
+   文字完全看不见 —— 首页 Hero 的「数据面板」入口就这么消失过。
+   同名问题也存在于 bg-wrong-soft / bg-correct-soft。
+   :not([class*="-soft"]) 把淡色底留给下面的专门规则处理。 */
+html[data-css-fallback] [class*="bg-accent"]:not([class*="-soft"]) {
   background: #a6392b;
   color: #ffffff;
+}
+
+/* 淡色底：保持浅色，文字用同族深色，对比 ≥ 4.5:1 */
+html[data-css-fallback] [class*="bg-accent-soft"] {
+  background: #f6e7e3;
+  color: #8f2f22;
+}
+
+html[data-css-fallback] [class*="bg-wrong-soft"] {
+  background: #f8e9e6;
+  color: #a6392b;
+}
+
+html[data-css-fallback] [class*="bg-correct-soft"] {
+  background: #e8f2ec;
+  color: #2e6b4f;
 }
 
 html[data-css-fallback] [class*="bg-surface"] {
@@ -230,13 +273,13 @@ html[data-css-fallback] button {
   color: #17181a;
 }
 
-html[data-css-fallback] button[class*="bg-ink"] {
+html[data-css-fallback] button[class*="bg-ink"]:not([class*="bg-ink-"]) {
   background: #17181a;
   color: #faf8f3;
   border-color: #17181a;
 }
 
-html[data-css-fallback] button[class*="bg-accent"] {
+html[data-css-fallback] button[class*="bg-accent"]:not([class*="-soft"]) {
   background: #a6392b;
   color: #ffffff;
   border-color: #a6392b;

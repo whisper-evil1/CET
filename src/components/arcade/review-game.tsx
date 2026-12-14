@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { IconSpeaker } from "@/components/icons";
 import { apiFetch } from "@/lib/api-client";
 import { speakText } from "@/lib/pronounce";
 import { createVoiceQueue, sleep } from "@/lib/voice-queue";
@@ -537,7 +538,7 @@ export function ReviewGame({
                 speaking ? "speaking-pulse bg-[var(--game-blue-soft)] text-[var(--game-blue)]" : "bg-white text-[var(--game-blue-deep)]"
               }`}
             >
-              🔊
+              <IconSpeaker size={21} />
             </button>
           </div>
           {current.item.phonetic && (

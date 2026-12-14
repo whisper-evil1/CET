@@ -1,7 +1,8 @@
 import Link from "next/link";
 import { prisma } from "@/lib/prisma";
 import { AdminHeader } from "@/components/admin-header";
-import { ADMIN_PAGE_SIZE, accuracyOf, requireAdminPage } from "@/lib/admin";
+import { ResetPasswordButton } from "@/components/reset-password-button";
+import { ADMIN_PAGE_SIZE, accuracyOf, getAdminEmails, requireAdminPage } from "@/lib/admin";
 import {
   RANGE_OPTIONS,
   STATE_LABEL,
@@ -216,7 +217,7 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
   const periodStart = daysAgoStart(range);
   const prevStart = daysAgoStart(range * 2);
 
-  const [totalUsers, todayNew, periodNew, prevNew, active7, active30, series, retention, users] =
+  const [totalUsers, todayNew, periodNew, prevNew, active7, active30, series, retention, todaySignIn, users] =
     await Promise.all([
       prisma.user.count(),
       prisma.user.count({ where: { createdAt: { gte: todayStart } } }),
@@ -226,6 +227,13 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
       activeUserIds(daysAgoStart(30)),
       dailySeries(30),
       retentionD7(),
+      /**
+       * 今日签到人数。口径上排除管理员：管理员不参与签到（api/signin 也拦了），
+       * 若历史数据里留下过他的签到，算进「学生签到率」会让分母没错、分子虚高。
+       */
+      prisma.signIn.count({
+        where: { day: dayKey(now), NOT: { user: { email: { in: [...getAdminEmails()] } } } },
+      }),
       prisma.user.findMany({
         orderBy: { createdAt: "desc" },
         select: {
@@ -233,6 +241,9 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
           email: true,
           name: true,
           phone: true,
+          // 密码列要显示「已设 / 未设」。取的是这个布尔标记，
+          // 不是 password 字段 —— 摘要对后台没有任何用处，不该出现在列表查询里。
+          passwordSet: true,
           createdAt: true,
           _count: {
             select: {
@@ -307,6 +318,9 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
   const activeRate = totalUsers ? Math.round((active7.size / totalUsers) * 100) : 0;
   const newDelta = delta(periodNew, prevNew);
 
+  /** 判断某行是不是当前管理员自己：自己那行不给「重置密码」 */
+  const isSelf = (uid: string) => uid === admin.userId;
+
   const href = (patch: Partial<Record<keyof Search, string>>) => {
     const params = new URLSearchParams();
     const merged = { q, range: String(range), status, sort, page: String(currentPage), ...patch };
@@ -337,6 +351,11 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
       label: "近 7 天活跃",
       value: String(active7.size),
       hint: `活跃率 ${activeRate}% · 近 30 天 ${active30.size} 人`,
+    },
+    {
+      label: "今日签到",
+      value: String(todaySignIn),
+      hint: `占近 7 天活跃 ${active7.size} 人的 ${active7.size ? Math.round((todaySignIn / active7.size) * 100) : 0}%`,
     },
     {
       label: "D7 留存",
@@ -395,7 +414,7 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
           ))}
         </div>
 
-        <section className="mt-5 grid grid-cols-2 gap-y-6 border-b border-line pb-6 lg:grid-cols-4">
+        <section className="mt-5 grid grid-cols-2 gap-y-6 border-b border-line pb-6 sm:grid-cols-3 lg:grid-cols-5">
           {kpis.map((kpi) => (
             <div key={kpi.label} className="px-1">
               <p className="text-[11px] tracking-[0.12em] text-ink-mute">{kpi.label}</p>
@@ -575,11 +594,39 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
                   return (
                     <tr key={u.id} className="border-b border-line/60 hover:bg-black/[0.02]">
                       <td className="py-2.5 pr-4">
-                        {/* 只保留这一页：不再挂单用户明细链接（那个页已收回） */}
-                        <span className="font-mono text-[12px] text-ink">{u.email}</span>
-                        <div className="mt-0.5 flex items-center gap-2 text-[10.5px] text-ink-mute">
+                        {/* 详情页入口恢复（2026-12）：后台的职责是「看清每个学生」，
+                            只给一行汇总会让「他到底错在哪类题」无处可查。
+                            这个页一直存在、一直有 requireAdminPage 守着，
+                            此前只是链接被收回，现在接回来。 */}
+                        <Link
+                          href={`/admin/users/${u.id}`}
+                          className="font-mono text-[12px] text-ink underline-offset-2 hover:text-accent hover:underline"
+                        >
+                          {u.email}
+                        </Link>
+                        <div className="mt-0.5 flex flex-wrap items-center gap-2 text-[10.5px] text-ink-mute">
                           {u.name && <span>{u.name}</span>}
                           {u.phone && <span className="font-mono">{maskPhone(u.phone)}</span>}
+                          {/* 密码状态：只报「有没有设」，不涉及任何摘要内容。
+                              验证码账号显示为「未设密码」，这类账号本来就没有密码，
+                              和「设过但忘了」是两件事，不能混成一个灰点。 */}
+                          <span
+                            className={
+                              u.passwordSet
+                                ? "rounded-full border border-line px-1.5 py-px"
+                                : "rounded-full border border-accent/30 bg-accent-soft px-1.5 py-px text-accent"
+                            }
+                          >
+                            {u.passwordSet ? "已设密码" : "未设密码"}
+                          </span>
+                          {!isSelf(u.id) && (
+                            <ResetPasswordButton userId={u.id} email={u.email} />
+                          )}
+                          {isSelf(u.id) && (
+                            <span className="text-ink-mute" title="自己的密码请走「我的 → 账号安全」">
+                              本人账号
+                            </span>
+                          )}
                         </div>
                       </td>
                       <td className="py-2.5 pr-4 text-ink-mute">{fmt(u.createdAt)}</td>

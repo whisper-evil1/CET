@@ -1,6 +1,7 @@
 import { prisma } from "@/lib/prisma";
 import { Errors, ok, withApi } from "@/lib/api-helpers";
 import { currentUserId } from "@/lib/auth";
+import { getAdminEmails } from "@/lib/admin";
 import { addDays, dateKey, startOfDay } from "@/lib/period";
 import { SIGN_IN_EGGS, eggIndexForDay, type SignInEgg } from "@/lib/signin-eggs";
 
@@ -80,10 +81,32 @@ async function snapshot(userId: string): Promise<SignInState> {
   };
 }
 
+/**
+ * 管理员不签到。
+ *
+ * 两层都要拦：前端（site-header）已经不给他签到入口，但那只是藏按钮 ——
+ * 直接打这个接口照样能写进 SignIn 表。管理员是运维身份，他的签到混进
+ * 「学生签到率 / 连续天数」就是脏数据，而且没人会去追查是谁多签了。
+ *
+ * 判据用邮箱查白名单而不是看 User 行有没有 role 字段：这个站的管理员身份
+ * 就只存在 ADMIN_EMAILS 里（见 lib/admin.ts 顶部那段解释），对齐同一个来源。
+ */
+async function adminGuard(): Promise<Response | null> {
+  const userId = await currentUserId();
+  if (!userId) return null;
+  const user = await prisma.user.findUnique({ where: { id: userId }, select: { email: true } });
+  const email = (user?.email ?? "").trim().toLowerCase();
+  if (!email) return null;
+  if (!getAdminEmails().has(email)) return null;
+  return Errors.forbidden();
+}
+
 /** GET /api/signin —— 今日是否已签、连续天数、近 7 天、今日彩蛋 */
 export const GET = withApi(async () => {
   const userId = await currentUserId();
   if (!userId) return Errors.unauthorized();
+  const blocked = await adminGuard();
+  if (blocked) return blocked;
   return ok(await snapshot(userId));
 });
 
@@ -91,6 +114,9 @@ export const GET = withApi(async () => {
 export const POST = withApi(async () => {
   const userId = await currentUserId();
   if (!userId) return Errors.unauthorized();
+
+  const blocked = await adminGuard();
+  if (blocked) return blocked;
 
   const day = dateKey(new Date());
   let isNew = false;

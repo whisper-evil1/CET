@@ -4,6 +4,7 @@ import { prisma } from "@/lib/prisma";
 import { auth } from "@/lib/auth";
 import { getAdminEmails } from "@/lib/admin";
 import { SiteHeader } from "@/components/site-header";
+import { HeroArt } from "@/components/hero-art";
 
 export const dynamic = "force-dynamic";
 
@@ -116,19 +117,23 @@ export default async function HomePage({
    * 原来是一列四个「标签 ……… 数字」的 dl，在 248px 的窄栏里像一张没填完的表单，
    * 数字右对齐还被挤到框边。改成 2×2 的数据格：数字在上、标签在下，
    * 四个量一眼扫完，不用左右来回跳。
+   *
+   * ratio 只给「有真实分母」的格：正确率的分母是总作答数，已掌握的分母是词库总量。
+   * 已作答 / 生词是绝对计数，硬凑一个分母就是编数据，所以留 null，格子里不画刻度。
+   * 刻度色跟着语义走：正确率走朱砂（与错题卡的准确率条同色），已掌握走墨绿。
    */
   const statCells = userId
     ? [
-        { k: "已作答", v: totalAnswered, u: "题" },
-        { k: "正确率", v: accuracy, u: "%" },
-        { k: "生词", v: vocabTotal, u: "词" },
-        { k: "已掌握", v: vocabMastered, u: "词" },
+        { k: "已作答", v: totalAnswered, u: "题", ratio: null as number | null, color: "" },
+        { k: "正确率", v: accuracy, u: "%", ratio: totalAnswered ? accuracy : null, color: "var(--color-accent)" },
+        { k: "生词", v: vocabTotal, u: "词", ratio: null as number | null, color: "" },
+        { k: "已掌握", v: vocabMastered, u: "词", ratio: vocabTotal ? vocabRatio : null, color: "var(--color-correct)" },
       ]
     : [
-        { k: "真题卷", v: paperTotal, u: "套" },
-        { k: "时间跨度", v: 5, u: "年" },
-        { k: "内置词书", v: 3800, u: "词" },
-        { k: "闯关", v: 14, u: "个" },
+        { k: "真题卷", v: paperTotal, u: "套", ratio: null as number | null, color: "" },
+        { k: "时间跨度", v: 5, u: "年", ratio: null as number | null, color: "" },
+        { k: "内置词书", v: 3800, u: "词", ratio: null as number | null, color: "" },
+        { k: "闯关", v: 14, u: "个", ratio: null as number | null, color: "" },
       ];
 
   const cardHover =
@@ -143,9 +148,14 @@ export default async function HomePage({
           Hero 自己的 paper 渐变照旧压在上面，只有玻璃卡会把这些光斑折射出来。 */}
       <main className="glass-scope glass-scope--paper mx-auto max-w-[1180px] px-4 pb-16 sm:px-5">
         {/* ============ Hero：一句话主张 + 三个入口 + 今日进度 ============ */}
-        <section className="hero-paper mt-5 rounded-[16px] px-5 py-6 sm:mt-6 sm:px-8 sm:py-8">
+        <section className="hero-paper glass-card mt-5 rounded-[16px] px-5 py-6 sm:mt-6 sm:px-8 sm:py-8">
           <div className="grid gap-7 lg:grid-cols-[minmax(0,1fr)_248px] lg:gap-10">
-            <div className="min-w-0">
+            <div className="relative min-w-0">
+              {/* 右上的自绘图示：只在 lg 出现。
+                  lg 下左栏可用宽度 ≈892px，而正文上限 34rem=544px，右端空出 ≈300px，
+                  260px 的图示正好落进去 —— 不用改任何既有排版，也不挤压文字。
+                  小于 lg 时左栏被压窄，硬塞会撞标题，直接隐藏。 */}
+              <HeroArt className="pointer-events-none absolute -top-1 right-0 hidden w-[260px] text-ink-mute/70 lg:block" />
               <p className="text-[10px] tracking-[0.24em] text-accent uppercase">
                 Read · Write · Tell it in English
               </p>
@@ -163,19 +173,19 @@ export default async function HomePage({
               <div className="mt-5 flex flex-wrap items-center gap-2.5">
                 <Link
                   href="/papers"
-                  className="rounded-full bg-ink px-5 py-2.5 text-[14px] text-paper transition-opacity hover:opacity-85"
+                  className="btn-game-lg"
                 >
                   开始刷题
                 </Link>
                 <Link
                   href="/arcade"
-                  className="rounded-full border border-line-soft px-5 py-2.5 text-[14px] text-ink-soft transition-colors hover:border-accent hover:bg-surface hover:text-accent"
+                  className="btn-game-ghost-lg"
                 >
                   趣味闯关
                 </Link>
                 <Link
                   href="/create"
-                  className="rounded-full border border-line-soft px-5 py-2.5 text-[14px] text-ink-soft transition-colors hover:border-accent hover:bg-surface hover:text-accent"
+                  className="btn-game-ghost-lg"
                 >
                   作品库
                 </Link>
@@ -207,8 +217,10 @@ export default async function HomePage({
               </div>
             </div>
 
-            {/* 右栏：一块「成绩单」。登录看自己，未登录看规模 —— 两侧都有内容，卡片不偏沉 */}
-            <aside className="flex flex-col self-start rounded-[14px] border border-line bg-surface/85 p-4 pb-5 shadow-[inset_0_1px_0_rgba(255,255,255,0.9),0_12px_30px_-26px_rgba(40,32,20,0.6)]">
+            {/* 右栏：一块「成绩单」。登录看自己，未登录看规模 —— 两侧都有内容，卡片不偏沉。
+                这里刻意不用 .glass-card：Hero 已经是玻璃卡，卡里再嵌一层 backdrop-filter
+                在手机上会叠两次模糊，滚动直接掉帧。改成「玻璃里挖出来的凹槽」，视觉上更对。 */}
+            <aside className="glass-inset flex flex-col self-start p-4 pb-5">
               <div className="flex items-baseline justify-between">
                 <p className="text-[11px] tracking-[0.16em] text-ink-mute">
                   {userId ? "我的进度" : "题库规模"}
@@ -220,9 +232,9 @@ export default async function HomePage({
 
               {/* 发丝线用 gap-px + 底色画：一层外框就是一张成绩表，比给每格描四条边干净。
                   窄栏两列，Hero 折成单列的平板宽度四列 —— 四格并排比 2×2 更省高度。 */}
-              <div className="mt-3 grid grid-cols-2 gap-px overflow-hidden rounded-[10px] border border-line-soft bg-line-soft sm:grid-cols-4 lg:grid-cols-2">
+              <div className="mt-3 grid grid-cols-2 gap-px overflow-hidden rounded-[10px] border border-white/55 bg-[rgba(60,48,40,0.1)] sm:grid-cols-4 lg:grid-cols-2">
                 {statCells.map((cell) => (
-                  <div key={cell.k} className="bg-surface px-3 py-2.5">
+                  <div key={cell.k} className="bg-white/45 px-3 py-2.5">
                     <p className="flex items-baseline gap-1 font-serif text-[23px] leading-none tracking-tight text-ink tabular-nums sm:text-[26px] lg:text-[23px]">
                       {cell.v}
                       <span className="text-[11px] font-normal tracking-normal text-ink-mute">
@@ -230,15 +242,30 @@ export default async function HomePage({
                       </span>
                     </p>
                     <p className="mt-1.5 text-[10px] tracking-[0.1em] text-ink-mute">{cell.k}</p>
+                    {/* 比例量：一格 2px 的发丝刻度，只在有真实分母时出现。
+                        没有它，23px 的数字只是一串读数；有了它，「68%」才知道离满分还有多远。
+                        外槽恒定占 2px（哪怕这格不画轨），四格底边才对得齐 ——
+                        让空比例格塌掉 10px 会在 2×2 里露出生硬的错位。
+                        0% 不画空轨：一根淡灰线在小格里读起来像分隔线，而「0 词」已经说清了。 */}
+                    <span className="mt-2 block h-[2px] w-full" aria-hidden="true">
+                      {cell.ratio !== null && cell.ratio > 0 && (
+                        <span className="block h-full w-full overflow-hidden rounded-full bg-[rgba(60,48,40,0.1)]">
+                          <span
+                            className="block h-full rounded-full transition-[width] duration-700"
+                            style={{ width: `${cell.ratio}%`, background: cell.color }}
+                          />
+                        </span>
+                      )}
+                    </span>
                   </div>
                 ))}
               </div>
 
               <Link
-                href={userId ? "/vocab/stats" : "/login"}
+                href={userId ? "/insights" : "/login"}
                 className="group mt-4 flex items-center justify-between rounded-[9px] border border-accent/20 bg-accent-soft/55 px-3 py-2 text-[11px] text-accent transition-colors hover:border-accent/40 hover:bg-accent-soft"
               >
-                <span>{userId ? "数据面板" : "登录记录进度"}</span>
+                <span>{userId ? "学习看板" : "登录记录进度"}</span>
                 <span
                   aria-hidden="true"
                   className="transition-transform duration-200 group-hover:translate-x-0.5"
@@ -537,8 +564,8 @@ export default async function HomePage({
           <span>作品 {creationCount} 件</span>
           <span className="text-line">·</span>
           <span>2021.6 — 2026.6 共 {paperTotal} 套</span>
-          <Link href="/vocab/stats" className="ml-auto transition-colors hover:text-accent">
-            单词数据面板 →
+          <Link href="/insights" className="ml-auto transition-colors hover:text-accent">
+            学习数据看板 →
           </Link>
         </footer>
       </main>

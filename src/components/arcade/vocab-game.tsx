@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { IconSpeaker } from "@/components/icons";
 import Link from "next/link";
 import { apiFetch } from "@/lib/api-client";
 import type { VocabItem, VocabQueue } from "@/lib/types";
@@ -585,7 +586,7 @@ export function VocabGame() {
                 speaking ? "speaking-pulse bg-[var(--game-blue-soft)] text-[var(--game-blue)]" : "bg-white text-[var(--game-blue-deep)]"
               }`}
             >
-              🔊
+              <IconSpeaker size={18} />
             </button>
           </div>
           {round.item.phonetic && (

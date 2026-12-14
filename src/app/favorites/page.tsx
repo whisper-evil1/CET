@@ -2,7 +2,9 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
+import { loadFavoriteInsights } from "@/lib/insights";
 import { SiteHeader } from "@/components/site-header";
+import { ColumnChart, DonutGauge, RankedBars, StatTile } from "@/components/charts/plot";
 
 export const dynamic = "force-dynamic";
 
@@ -11,23 +13,26 @@ export default async function FavoritesPage() {
   const userId = session?.user?.id;
   if (!userId) redirect("/login?next=/favorites");
 
-  const rows = await prisma.favorite.findMany({
-    where: { userId },
-    orderBy: { createdAt: "desc" },
-    include: {
-      question: {
-        select: {
-          id: true,
-          number: true,
-          stem: true,
-          type: true,
-          passage: {
-            select: { title: true, paper: { select: { id: true, title: true, level: true } } },
+  const [rows, insight] = await Promise.all([
+    prisma.favorite.findMany({
+      where: { userId },
+      orderBy: { createdAt: "desc" },
+      include: {
+        question: {
+          select: {
+            id: true,
+            number: true,
+            stem: true,
+            type: true,
+            passage: {
+              select: { title: true, paper: { select: { id: true, title: true, level: true } } },
+            },
           },
         },
       },
-    },
-  });
+    }),
+    loadFavoriteInsights(userId),
+  ]);
 
   const groups = new Map<
     string,
@@ -56,19 +61,29 @@ export default async function FavoritesPage() {
     groups.set(paper.id, group);
   }
 
+  const hasRows = rows.length > 0;
+
   return (
     <div className="min-h-screen">
       <SiteHeader active="favorites" />
 
-      <main className="mx-auto max-w-[860px] px-5 pb-24">
-        <div className="border-b border-line py-7">
-          <h1 className="font-serif text-[26px] text-ink">收藏的题目</h1>
-          <p className="mt-1.5 text-[12.5px] text-ink-mute">
-            共 {rows.length} 道 · 点进去直达那道题
-          </p>
+      <main className="glass-scope glass-scope--paper mx-auto max-w-[1080px] px-5 pb-24">
+        <div className="flex flex-wrap items-end justify-between gap-3 border-b border-line py-7">
+          <div>
+            <h1 className="font-serif text-[26px] text-ink">收藏的题目</h1>
+            <p className="mt-1.5 text-[12.5px] text-ink-mute">
+              共 {insight.total} 道 · 已练 {insight.done} · 未练 {insight.pending}
+            </p>
+          </div>
+          <Link
+            href="/mistakes"
+            className="rounded-full border border-line px-3.5 py-1.5 text-[12px] text-ink-soft transition-colors hover:border-ink-mute hover:text-ink"
+          >
+            看错题本 →
+          </Link>
         </div>
 
-        {rows.length === 0 && (
+        {!hasRows ? (
           <div className="py-24 text-center">
             <p className="text-[13.5px] text-ink-soft">还没有收藏任何题目</p>
             <p className="mt-2 text-[12.5px] text-ink-mute">
@@ -81,6 +96,156 @@ export default async function FavoritesPage() {
               去刷题
             </Link>
           </div>
+        ) : (
+          <>
+            {/* 概览 */}
+            <section className="mt-7 grid grid-cols-2 gap-x-6 gap-y-6 glass-card px-5 py-6 sm:grid-cols-4">
+              <StatTile
+                label="已收藏"
+                value={insight.total}
+                unit="题"
+                hint={`覆盖 ${insight.byPaper.length} 套卷`}
+              />
+              <StatTile
+                label="已练过"
+                value={insight.done}
+                unit="题"
+                hint={`占 ${insight.total ? Math.round((insight.done / insight.total) * 100) : 0}%`}
+              />
+              <StatTile
+                label="待回看"
+                value={insight.pending}
+                unit="题"
+                tone={insight.pending > 0 ? "accent" : "ink"}
+                hint="收藏了但还没作答"
+              />
+              <StatTile
+                label="收藏题正确率"
+                value={insight.correctRate == null ? "—" : insight.correctRate}
+                unit={insight.correctRate == null ? "" : "%"}
+                tone={
+                  insight.correctRate == null
+                    ? "ink"
+                    : insight.correctRate >= 70
+                      ? "correct"
+                      : "wrong"
+                }
+                hint="只统计已作答的收藏题"
+              />
+            </section>
+
+            {/* 图区 */}
+            <section className="mt-4 grid gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,320px)]">
+              <div className="glass-card p-5">
+                <div className="flex flex-wrap items-baseline justify-between gap-2">
+                  <div>
+                    <h2 className="font-serif text-[16px] text-ink">近 30 天收藏节奏</h2>
+                    <p className="mt-1 text-[11px] text-ink-mute">哪天收藏得多，说明那天读到的难点密集</p>
+                  </div>
+                  <span className="font-mono text-[10.5px] text-ink-mute">
+                    峰值 {Math.max(0, ...insight.timeline.map((p) => p.total))} 道/天
+                  </span>
+                </div>
+                <div className="mt-4">
+                  <ColumnChart
+                    points={insight.timeline}
+                    height={132}
+                    labelEvery={5}
+                    gridLines={3}
+                  />
+                </div>
+              </div>
+
+              <div className="flex flex-col glass-card p-5">
+                <h2 className="font-serif text-[16px] text-ink">练习进度</h2>
+                <p className="mt-1 text-[11px] text-ink-mute">收藏不等于会，练过才算</p>
+                <div className="mt-4 flex flex-1 items-center justify-center">
+                  <DonutGauge
+                    size={140}
+                    thickness={13}
+                    segments={[
+                      { value: insight.done, color: "var(--color-correct)" },
+                      { value: insight.pending, color: "var(--color-line)" },
+                    ]}
+                    center={
+                      <>
+                        <span className="font-serif text-[24px] leading-none text-ink">
+                          {insight.total ? Math.round((insight.done / insight.total) * 100) : 0}%
+                        </span>
+                        <span className="mt-1 text-[10px] text-ink-mute">已练</span>
+                      </>
+                    }
+                  />
+                </div>
+                <div className="mt-4 flex items-center justify-between text-[11px]">
+                  <span className="flex items-center gap-1.5 text-ink-soft">
+                    <span
+                      style={{
+                        width: 8,
+                        height: 8,
+                        borderRadius: 2,
+                        background: "var(--color-correct)",
+                      }}
+                    />
+                    已练 {insight.done}
+                  </span>
+                  <span className="flex items-center gap-1.5 text-ink-soft">
+                    <span
+                      style={{ width: 8, height: 8, borderRadius: 2, background: "var(--color-line)" }}
+                    />
+                    未练 {insight.pending}
+                  </span>
+                </div>
+              </div>
+            </section>
+
+            <section className="mt-4 grid gap-4 lg:grid-cols-2">
+              <div className="glass-card p-5">
+                <h2 className="font-serif text-[16px] text-ink">收藏集中在哪些题型</h2>
+                <p className="mt-1 text-[11px] text-ink-mute">哪类题反复被收藏，就是你的阅读难点</p>
+                <div className="mt-4">
+                  <RankedBars
+                    rows={insight.byType.slice(0, 7).map((t) => ({
+                      key: t.type,
+                      label: t.type,
+                      value: t.count,
+                    }))}
+                    unit=" 道"
+                    showPct
+                    total={insight.total}
+                  />
+                </div>
+              </div>
+
+              <div className="glass-card p-5">
+                <h2 className="font-serif text-[16px] text-ink">集中在哪几套卷</h2>
+                <p className="mt-1 text-[11px] text-ink-mute">一套卷收藏多，通常说明那篇长难句多</p>
+                <div className="mt-4">
+                  <RankedBars
+                    rows={insight.byPaper.map((p) => ({
+                      key: p.paperId,
+                      label: p.title,
+                      value: p.count,
+                      hint: p.level,
+                    }))}
+                    unit=" 道"
+                    barTone="var(--color-jade-ink)"
+                    compact
+                  />
+                </div>
+                <div className="mt-4 flex flex-wrap gap-2 border-t border-line-soft pt-3">
+                  {insight.byLevel.map((lv) => (
+                    <span
+                      key={lv.level}
+                      className="rounded-full bg-paper-deep px-2.5 py-1 text-[10.5px] text-ink-soft"
+                    >
+                      {lv.level === "CET4" ? "四级" : "六级"} {lv.count}
+                    </span>
+                  ))}
+                </div>
+              </div>
+            </section>
+          </>
         )}
 
         {[...groups.values()].map((group) => (
@@ -88,6 +253,9 @@ export default async function FavoritesPage() {
             <div className="flex items-baseline gap-3">
               <span className="font-mono text-[11px] text-accent">{group.level}</span>
               <h2 className="font-serif text-[17px] text-ink">{group.paperTitle}</h2>
+              <span className="ml-auto font-mono text-[10.5px] text-ink-mute">
+                {group.items.length} 道
+              </span>
             </div>
 
             <ul className="mt-3 border-t border-line">

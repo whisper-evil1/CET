@@ -4,12 +4,15 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 
 /**
- * 每日签到：导航里的入口 + 进站自动弹窗 + 签到后的庆祝彩蛋。
+ * 每日签到：导航里的入口 + 签到后的庆祝彩蛋。
  *
  * 三个刻意的决定：
  * 1. 弹窗挂到 document.body（portal）。header 上有 backdrop-blur，
  *    它会成为 fixed 后代的包含块，弹窗会被锁在导航条里。
- * 2. 自动弹窗一天只弹一次（sessionStorage 记账），否则每次点导航都糊脸。
+ * 2. **不自动弹窗**（2026-12 改）。原来进站 900ms 后自动弹出，
+ *    每次登录都糊脸一次 —— 用户的原话是「不需要每次登录账号就弹出来」。
+ *    现在改成入口上的一个红点：没签就亮，签了自动灭。红点不打断任何操作，
+ *    但一直在视野里，比弹窗更不容易被错过。
  * 3. 失败一律静默：签到是锦上添花，不能因为它挂掉把整站交互拖住。
  */
 
@@ -62,7 +65,8 @@ export function SignInCenter() {
 
   useEffect(() => setMounted(true), []);
 
-  // 拉一次今日状态；未登录（401）就安静退出，不弹任何东西
+  // 拉一次今日状态；未登录（401）就安静退出。这个请求只为两件事：
+  // 决定红点亮不亮、以及打开弹窗时能立刻显示周视图（不用等第二次请求）。
   useEffect(() => {
     let alive = true;
     fetch("/api/signin", { headers: { accept: "application/json" }, cache: "no-store" })
@@ -73,24 +77,12 @@ export function SignInCenter() {
       .then((body) => {
         if (!alive || !body?.data) return;
         setState(body.data);
-        if (body.data.signedToday) return;
-        // 背单词页不自动弹：那里是「进来就开始背」的场景，一张签到卡片正好压在
-        // 第一个词上面，得先关掉才能看题。不写 sessionStorage 就等于没消耗今天的
-        // 额度，回到首页/其它页照样会弹一次。
-        // 背单词已并入生词本（/vocab），两处都不自动弹。
-        const p = window.location.pathname;
-        if (p.startsWith("/study") || p.startsWith("/vocab")) return;
-        const key = `signin:auto:${body.data.day}`;
-        try {
-          if (sessionStorage.getItem(key)) return;
-          sessionStorage.setItem(key, "1");
-        } catch {
-          // 隐私模式下 sessionStorage 可能抛错，照常自动弹
-        }
-        window.setTimeout(() => setOpen(true), 900);
+        // 这里刻意什么都不做 —— 不再 setTimeout 弹窗。
+        // 红点由渲染时读 state.signedToday 决定，是纯派生值，
+        // 不需要额外的「有没有提示过」记账（sessionStorage 那套已删掉）。
       })
       .catch(() => {
-        /* 签到状态拿不到不影响页面其它功能 */
+        /* 签到状态拿不到不影响页面其它功能，红点也就不会亮 */
       });
     return () => {
       alive = false;
@@ -139,6 +131,15 @@ export function SignInCenter() {
   }, [busy]);
 
   const alreadySigned = state?.signedToday ?? false;
+  /**
+   * 未签到的提醒态。
+   *
+   * 必须等 state 真的拿到才判定：初始 state 是 null，alreadySigned 会是 false，
+   * 如果直接按 !alreadySigned 上提醒样式，**已经签过的用户每次进站都会先闪一下红点**，
+   * 然后等接口回来才灭 —— 那一下反而比不提示更像 bug。
+   * 所以要求 state !== null，宁可晚 100ms 亮，也不要先亮错再灭。
+   */
+  const remind = state !== null && !alreadySigned;
   const dayLabel = useMemo(() => (state ? dateLabel(state.day) : ""), [state]);
 
   return (
@@ -146,9 +147,10 @@ export function SignInCenter() {
       <button
         type="button"
         onClick={openDialog}
-        className="signin-chip"
+        className={remind ? "signin-chip is-remind" : "signin-chip"}
         aria-haspopup="dialog"
-        aria-label={alreadySigned ? "查看今日签到" : "去签到"}
+        title={alreadySigned ? "今天已签到" : "今天还没签到"}
+        aria-label={alreadySigned ? "查看今日签到" : "今天还没签到，去签到"}
       >
         <span className={alreadySigned ? "signin-dot is-done" : "signin-dot"} aria-hidden="true" />
         签到

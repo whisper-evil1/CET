@@ -6,6 +6,7 @@ import { apiFetch } from "@/lib/api-client";
 import { ComboBadge, TimerRing } from "./game-hud";
 import { GameError, GameIntro, GameLoading } from "./match-ui";
 import { getBest, localProgress, saveBest, saveLocalProgress, shortDef } from "./word-pool";
+import { IconLock } from "@/components/icons";
 import { speakText } from "@/lib/pronounce";
 
 /**
@@ -262,7 +263,7 @@ export function BlastLevelsGame() {
                 }`}
               >
                 <p className="font-mono text-[17px] font-semibold g-blue-deep">
-                  {open ? data.level : "🔒"}
+                  {open ? data.level : <IconLock size={17} className="mx-auto opacity-70" />}
                 </p>
                 <p className="mt-1 text-[12.5px] font-medium g-ink">{data.name}</p>
                 <p className="mt-0.5 text-[10.5px] g-mute">

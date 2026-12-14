@@ -4,6 +4,8 @@ import "./legacy.css";
 import { ShareCodeSync } from "@/components/share-code-sync";
 import { BootSplash } from "@/components/boot-splash";
 import { AccentCursor } from "@/components/cursor-dot";
+import { PageTransition } from "@/components/page-transition";
+import { PetAssistant } from "@/components/pet/pet-assistant";
 import { POLYFILLS, FLOOR_CHECK } from "@/lib/compat-scripts";
 
 /**
@@ -55,6 +57,14 @@ export default function RootLayout({
         {/* 自绘朱砂光标：挂在 layout 而不是首页，全站统一；
             触屏 / 减少动态偏好下组件自己不启用，输入框里交还原生 I-beam。 */}
         <AccentCursor />
+        {/* 页面切换过渡：顶部朱砂进度线 + 正文淡入。
+            layout 在客户端导航中不重新挂载，所以 state 能跨页保留；
+            组件内部按 pathname 变化触发，首次挂载故意不播。 */}
+        <PageTransition />
+        {/* 糯米：全站常驻的学习伙伴。挂在 layout 而非首页，
+            这样跨页导航时对话与位置都不会丢（layout 在客户端导航中不重新挂载）。
+            层级 88 压在签到弹窗之下，模态打开时自动被盖住，无需额外联动。 */}
+        <PetAssistant />
         <noscript>
           <div
             style={{

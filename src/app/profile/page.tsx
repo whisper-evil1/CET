@@ -3,9 +3,17 @@ import Link from "next/link";
 import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { getAdminEmails } from "@/lib/admin";
+import { loadProfileInsights } from "@/lib/insights";
 import { SiteHeader } from "@/components/site-header";
 import { LogoutButton } from "@/components/logout-button";
 import { AccountSecurity } from "@/components/account-security";
+import {
+  ColumnChart,
+  DonutGauge,
+  RankedBars,
+  Sparkline,
+  StatTile,
+} from "@/components/charts/plot";
 
 export const dynamic = "force-dynamic";
 
@@ -16,54 +24,47 @@ export default async function ProfilePage() {
   const userId = session?.user?.id;
   if (!userId) redirect("/login?next=/profile");
 
-  const [user, vocabTotal, vocabMastered, favoriteCount, answers, recent] = await Promise.all([
+  const [user, insight] = await Promise.all([
     prisma.user.findUnique({
       where: { id: userId },
       select: { email: true, phone: true, passwordSet: true, name: true, createdAt: true },
     }),
-    prisma.vocabWord.count({ where: { userId } }),
-    prisma.vocabWord.count({ where: { userId, status: "mastered" } }),
-    prisma.favorite.count({ where: { userId } }),
-    prisma.answer.findMany({ where: { userId }, select: { isCorrect: true } }),
-    prisma.answer.findMany({
-      where: { userId },
-      orderBy: { createdAt: "desc" },
-      take: 8,
-      select: {
-        isCorrect: true,
-        createdAt: true,
-        question: {
-          select: {
-            number: true,
-            passage: { select: { paper: { select: { id: true, title: true } } } },
-          },
-        },
-      },
-    }),
+    loadProfileInsights(userId),
   ]);
 
-  const answeredCount = answers.length;
-  const correctCount = answers.filter((a) => a.isCorrect).length;
-  const accuracy = answeredCount ? Math.round((correctCount / answeredCount) * 100) : 0;
-
-  // 后台入口只对白名单邮箱出现；判定在服务端做，前端不持有名单
   const isAdmin = getAdminEmails().has((user?.email ?? "").toLowerCase());
 
-  const stats = [
-    { label: "已作答", value: answeredCount },
-    { label: "正确率", value: `${accuracy}%` },
-    { label: "生词", value: vocabTotal },
-    { label: "已掌握", value: vocabMastered },
-    { label: "收藏", value: favoriteCount },
-  ];
+  /**
+   * 管理员从 /profile 转去自己的页面。
+   *
+   * 这一页对管理员是空的：五张学习指标卡、题型正确率、连续学习、错题分布，
+   * 他一个学生账号都没有，全是 0 —— 看起来像「数据丢了」。
+   * 截图反馈的就是这个：标题写「管理员」、头像写「管」，内容却是一屏 0。
+   *
+   * 判断放在取数之后：还没确定是不是管理员就跳，会把学生也提前踢走。
+   */
+  if (isAdmin) redirect("/admin/account");
+
+  const wrong = insight.answered - insight.correct;
+  const typeRows = insight.byType.slice(0, 8).map((t) => ({
+    key: t.type,
+    label: t.type,
+    value: t.accuracy,
+    hint: `作答 ${t.answered} · 对 ${t.correct}`,
+    color:
+      t.accuracy >= 80
+        ? "var(--color-correct)"
+        : t.accuracy >= 60
+          ? "var(--color-amber-ink)"
+          : "var(--color-accent)",
+  }));
 
   return (
     <div className="min-h-screen">
       <SiteHeader active="profile" />
 
-      <main className="mx-auto max-w-[860px] px-5 pb-24">
-        {/* 邮箱是长串、又不换行，320px 窄屏（iPhone SE）下这行会把整页顶宽 30 多像素。
-            让容器可换行、邮箱可省略，必要时「退出登录」掉到第二行，比横向滚动条友好。 */}
+      <main className="glass-scope glass-scope--paper mx-auto max-w-[1080px] px-5 pb-24">
+        {/* 身份区：邮箱长串不换行，320px 下会让整页横向溢出，这里可换行 + 省略 */}
         <section className="flex flex-wrap items-end justify-between gap-y-4 border-b border-line py-8">
           <div className="flex min-w-0 items-center gap-4">
             <span className="grid h-12 w-12 shrink-0 place-items-center rounded-full bg-accent font-serif text-[19px] text-white">
@@ -87,13 +88,239 @@ export default async function ProfilePage() {
           </div>
         </section>
 
-        <section className="grid grid-cols-2 border-b border-line sm:grid-cols-5 sm:divide-x sm:divide-line">
-          {stats.map((stat) => (
-            <div key={stat.label} className="py-6 sm:px-5">
-              <p className="text-[11px] tracking-[0.14em] text-ink-mute">{stat.label}</p>
-              <p className="mt-1.5 font-serif text-[26px] leading-none text-ink">{stat.value}</p>
+        {/* KPI：五个指标，全部带 7 日迷你趋势或附注，不再是裸数字 */}
+        <section className="mt-7 grid grid-cols-2 gap-x-6 gap-y-6 glass-card px-5 py-6 sm:grid-cols-3 lg:grid-cols-5">
+          <StatTile
+            label="已作答"
+            value={insight.answered}
+            unit="题"
+            hint={`今日 ${insight.today} 题 · 近 7 日 ${insight.last7}`}
+            spark={insight.weekSpark}
+          />
+          <StatTile
+            label="正确率"
+            value={insight.accuracy}
+            unit="%"
+            tone={insight.accuracy >= 70 ? "correct" : "wrong"}
+            hint={`答对 ${insight.correct} · 答错 ${wrong}`}
+          />
+          <StatTile
+            label="连续学习"
+            value={insight.streakDays}
+            unit="天"
+            hint={`近 30 天活跃 ${insight.activeDays30} 天`}
+          />
+          <StatTile
+            label="生词"
+            value={insight.vocabTotal}
+            unit="词"
+            hint={`已掌握 ${insight.vocabMastered}`}
+          />
+          <StatTile label="收藏" value={insight.favCount} unit="题" hint="回看优先级最高的题" />
+        </section>
+
+        {/* 主图区：左「近 30 天作答」，右「答对/答错构成」 */}
+        <section className="mt-4 grid gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,300px)]">
+          <div className="glass-card p-5">
+            <div className="flex flex-wrap items-baseline justify-between gap-2">
+              <div>
+                <h2 className="font-serif text-[16px] text-ink">
+                  {insight.trendAnchored ? "最近活跃的 30 天" : "近 30 天作答量"}
+                </h2>
+                <p className="mt-1 text-[11px] text-ink-mute">
+                  每根柱子是一天的作答数，深色段是答对的部分
+                  {insight.trendAnchored && insight.trendFrom && insight.trendTo && (
+                    <span className="ml-1 text-ink-soft">
+                      （窗口 {insight.trendFrom} 至 {insight.trendTo}）
+                    </span>
+                  )}
+                </p>
+              </div>
+              <span className="font-mono text-[10.5px] text-ink-mute">
+                总计 {insight.answered} 题
+              </span>
             </div>
-          ))}
+            <div className="mt-4">
+              <ColumnChart
+                points={insight.trend30.map((p) => ({
+                  key: p.key,
+                  label: p.key,
+                  total: p.total,
+                  part: p.correct,
+                }))}
+                height={150}
+                partLabel="答对"
+                totalLabel="答错"
+                labelEvery={5}
+              />
+            </div>
+            {insight.answered === 0 && (
+              <p className="mt-3 text-[11.5px] leading-relaxed text-ink-mute">
+                还没有作答记录。做完一套卷子，这里的柱子就会长出来。
+              </p>
+            )}
+            {/* 有作答但全在窗口外：空图必须给原因，否则看起来像图坏了 */}
+            {insight.answered > 0 && insight.last30 === 0 && insight.lastAt && (
+              <p className="mt-3 text-[11.5px] leading-relaxed text-ink-mute">
+                最近 30 天没有新的作答，最近一次在 {insight.lastAt}。全站累计{" "}
+                {insight.answered} 题的记录仍然有效 —— 重新开始刷题，这根轴就会接上今天。
+              </p>
+            )}
+            {/* 窗口已回退：必须明说画的是哪段，否则会被误读成最近 30 天 */}
+            {insight.trendAnchored && insight.last30 > 0 && insight.trendFrom && (
+              <p className="mt-3 text-[11.5px] leading-relaxed text-ink-mute">
+                最近 30 天没有新作答，所以这张图画的是最后一次活跃的 30 天（
+                {insight.trendFrom} 至 {insight.trendTo}）。重新开始刷题，窗口会自动回到今天。
+              </p>
+            )}
+          </div>
+
+          <div className="glass-card p-5">
+            <h2 className="font-serif text-[16px] text-ink">答题构成</h2>
+            <p className="mt-1 text-[11px] text-ink-mute">按累计作答统计</p>
+            <div className="mt-4 flex justify-center">
+              <DonutGauge
+                size={148}
+                thickness={13}
+                segments={[
+                  { value: insight.correct, color: "var(--color-correct)" },
+                  { value: wrong, color: "var(--color-accent)" },
+                ]}
+                center={
+                  <>
+                    <span className="font-serif text-[24px] leading-none text-ink">
+                      {insight.accuracy}%
+                    </span>
+                    <span className="mt-1 text-[10px] text-ink-mute">正确率</span>
+                  </>
+                }
+              />
+            </div>
+            <ul className="mt-4 space-y-2 text-[11.5px]">
+              <li className="flex items-center justify-between">
+                <span className="flex items-center gap-2 text-ink-soft">
+                  <span
+                    style={{ width: 8, height: 8, borderRadius: 2, background: "var(--color-correct)" }}
+                  />
+                  答对
+                </span>
+                <span className="font-mono text-ink">{insight.correct}</span>
+              </li>
+              <li className="flex items-center justify-between">
+                <span className="flex items-center gap-2 text-ink-soft">
+                  <span
+                    style={{ width: 8, height: 8, borderRadius: 2, background: "var(--color-accent)" }}
+                  />
+                  答错
+                </span>
+                <span className="font-mono text-ink">{wrong}</span>
+              </li>
+            </ul>
+          </div>
+        </section>
+
+        {/* 题型强弱：正确率排行，直接指出该补哪一类 */}
+        <section className="mt-4 grid gap-4 lg:grid-cols-2">
+          <div className="glass-card p-5">
+            <h2 className="font-serif text-[16px] text-ink">题型正确率</h2>
+            <p className="mt-1 text-[11px] text-ink-mute">
+              绿 ≥80% · 黄 60–79% · 朱砂 &lt;60%，优先补最后几项
+            </p>
+            <div className="mt-4">
+              <RankedBars rows={typeRows} max={100} unit="%" />
+            </div>
+            {typeRows.length === 0 && (
+              <p className="mt-3 text-[11.5px] text-ink-mute">
+                题目未标注题型，或还没有作答记录。
+              </p>
+            )}
+          </div>
+
+          <div className="space-y-4">
+            {/* 级别对比 */}
+            <div className="glass-card p-5">
+              <h2 className="font-serif text-[16px] text-ink">四级 / 六级分别如何</h2>
+              <p className="mt-1 text-[11px] text-ink-mute">同一套统计口径，两个级别分开看</p>
+              <div className="mt-4 grid grid-cols-2 gap-4">
+                {(["CET4", "CET6"] as const).map((lv) => {
+                  const row = insight.byLevel.find((b) => b.level === lv);
+                  const name = lv === "CET4" ? "四级" : "六级";
+                  return (
+                    <div key={lv} className="rounded-[10px] border border-line-soft px-3.5 py-3">
+                      <p className="text-[10.5px] tracking-[0.14em] text-ink-mute uppercase">{name}</p>
+                      <p className="mt-1.5 font-serif text-[22px] leading-none text-ink">
+                        {row?.answered ?? 0}
+                        <span className="ml-1 font-sans text-[10px] text-ink-mute">题</span>
+                      </p>
+                      <div className="mt-2.5 flex items-center justify-between text-[10.5px]">
+                        <span className="text-ink-mute">正确率</span>
+                        <span
+                          className={`font-mono ${
+                            (row?.accuracy ?? 0) >= 70 ? "text-correct" : "text-wrong"
+                          }`}
+                        >
+                          {row ? `${row.accuracy}%` : "—"}
+                        </span>
+                      </div>
+                      <div
+                        style={{
+                          marginTop: 6,
+                          height: 5,
+                          borderRadius: 99,
+                          background: "var(--color-line-soft)",
+                          overflow: "hidden",
+                        }}
+                      >
+                        <div
+                          style={{
+                            height: "100%",
+                            width: `${row?.accuracy ?? 0}%`,
+                            borderRadius: 99,
+                            background:
+                              (row?.accuracy ?? 0) >= 70
+                                ? "var(--color-correct)"
+                                : "var(--color-accent)",
+                          }}
+                        />
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+
+            {/* 排名四格 */}
+            <div className="glass-card p-5">
+              <div className="flex items-baseline justify-between gap-2">
+                <h2 className="font-serif text-[16px] text-ink">当前排名</h2>
+                <Link href="/leaderboard" className="text-[11px] text-accent hover:underline">
+                  去排行榜 →
+                </Link>
+              </div>
+              <p className="mt-1 text-[11px] text-ink-mute">周榜 / 月榜分开计分，未上榜显示 —</p>
+              <div className="mt-4 grid grid-cols-2 gap-3">
+                {insight.rank.map((r) => {
+                  const name = `${r.level === "CET4" ? "四级" : "六级"}${
+                    r.period === "week" ? "周榜" : "月榜"
+                  }`;
+                  return (
+                    <div
+                      key={`${r.level}-${r.period}`}
+                      className="flex items-baseline justify-between rounded-[10px] border border-line-soft px-3 py-2.5"
+                    >
+                      <span className="text-[11px] text-ink-mute">{name}</span>
+                      <span className="font-mono text-[13px] text-ink">
+                        {r.rank != null ? `#${r.rank}` : "—"}
+                        {r.rank != null && (
+                          <span className="ml-1 text-[10px] text-ink-mute">/{r.total}</span>
+                        )}
+                      </span>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          </div>
         </section>
 
         <AccountSecurity
@@ -104,27 +331,33 @@ export default async function ProfilePage() {
         />
 
         <section className="mt-10">
-          <h2 className="font-serif text-[18px] text-ink">最近的作答</h2>
+          <div className="flex flex-wrap items-baseline justify-between gap-2">
+            <h2 className="font-serif text-[18px] text-ink">最近的作答</h2>
+            <span className="flex items-center gap-2 text-[10.5px] text-ink-mute">
+              近 7 日
+              <Sparkline values={insight.weekSpark} width={72} height={20} />
+            </span>
+          </div>
           <ul className="mt-3 border-t border-line">
-            {recent.length === 0 && (
+            {insight.latest.length === 0 && (
               <li className="py-14 text-center text-[13px] text-ink-mute">
                 还没有作答记录，去首页挑一套卷子开始吧
               </li>
             )}
-            {recent.map((item, index) => (
+            {insight.latest.map((item, index) => (
               <li
-                key={`${item.question.number}-${index}`}
+                key={`${item.number}-${index}`}
                 className="flex items-center gap-3 border-b border-line py-3.5 text-[12.5px]"
               >
                 <span
-                  className={`font-mono text-[11px] ${
-                    item.isCorrect ? "text-correct" : "text-wrong"
+                  className={`grid h-5 w-5 shrink-0 place-items-center rounded-[5px] font-mono text-[10px] ${
+                    item.isCorrect ? "bg-correct text-white" : "bg-wrong text-white"
                   }`}
                 >
                   {item.isCorrect ? "✓" : "✕"}
                 </span>
                 <span className="min-w-0 flex-1 truncate text-ink-soft">
-                  {item.question.passage.paper.title} · 第 {item.question.number} 题
+                  {item.paperTitle} · 第 {item.number} 题
                 </span>
                 <span className="font-mono text-[11px] text-ink-mute">
                   {new Date(item.createdAt).toLocaleDateString("zh-CN")}

@@ -52,12 +52,20 @@ export default async function VocabStatsPage() {
               记忆保持看「间隔拉长之后还记得多少」。
             </p>
           </div>
-          <Link
-            href="/vocab"
-            className="shrink-0 rounded-full border border-line px-3.5 py-1.5 text-[12.5px] text-ink-soft transition-colors hover:border-ink-mute hover:text-ink"
-          >
-            ← 回生词本
-          </Link>
+          <div className="flex shrink-0 items-center gap-2">
+            <Link
+              href="/vocab"
+              className="rounded-full border border-line px-3.5 py-1.5 text-[12.5px] text-ink-soft transition-colors hover:border-ink-mute hover:text-ink"
+            >
+              ← 回生词本
+            </Link>
+            <Link
+              href="/insights"
+              className="rounded-full border border-accent/30 bg-accent-soft/50 px-3.5 py-1.5 text-[12.5px] text-accent transition-colors hover:border-accent/60 hover:bg-accent-soft"
+            >
+              学习看板 →
+            </Link>
+          </div>
         </div>
 
         {empty ? (

@@ -44,7 +44,7 @@ export function AdminHeader({ email }: { email?: string | null }) {
               />
             </Link>
             <Link
-              href="/profile"
+              href="/admin/account"
               className="whitespace-nowrap text-[12.5px] text-ink-soft transition-colors hover:text-ink"
             >
               我的

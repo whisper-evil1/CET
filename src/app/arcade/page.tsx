@@ -3,6 +3,22 @@ import { SiteHeader } from "@/components/site-header";
 import { auth } from "@/lib/auth";
 import { loadVocabAnalytics, type VocabAnalytics } from "@/lib/vocab-analytics";
 import { BadgeIcon, BannerArt, MilestonePath, MilestoneRow } from "@/components/arcade/arcade-art";
+import {
+  IconGameVocab,
+  IconGameBlast,
+  IconGameMole,
+  IconGameSnake,
+  IconGameGuard,
+  IconGameMemory,
+  IconGameSpell,
+  IconGameFlappy,
+  IconGameDictation,
+  IconGameListen,
+  IconGameSprint,
+  IconGameReading,
+  IconGameSentence,
+  IconGameWriting,
+} from "@/components/icons";
 
 export const dynamic = "force-dynamic";
 
@@ -12,7 +28,8 @@ type Game = {
   href: string;
   title: string;
   desc: string;
-  emoji: string;
+  /** 自绘图标组件。原先存 emoji 字符，跨系统字形差异太大 */
+  icon: (p: { size?: number; className?: string }) => React.ReactElement;
   tint: Tint;
   /** 底部一行规则提示：说清时长/命数/判定方式，不用星级 */
   meta: string;
@@ -27,7 +44,7 @@ const VOCAB_GAMES: Game[] = [
     href: "/arcade/vocab",
     title: "趣味背单词",
     desc: "释义四选一，答对拉长间隔，答错 10 分钟后再来。",
-    emoji: "📖",
+    icon: IconGameVocab,
     tint: "rose",
     meta: "20 秒一题 · 3 条命",
   },
@@ -35,7 +52,7 @@ const VOCAB_GAMES: Game[] = [
     href: "/arcade/blast",
     title: "词义消除",
     desc: "点英文再点中文，配对消除；另有 12 关闯关模式，卡片里可切换。",
-    emoji: "🎤",
+    icon: IconGameBlast,
     tint: "rose",
     meta: "90 秒 / 12 关 · 连击加分",
   },
@@ -43,7 +60,7 @@ const VOCAB_GAMES: Game[] = [
     href: "/arcade/mole",
     title: "单词打地鼠",
     desc: "和消除同一批词，但要求眼疾手快：地鼠只冒头两秒。",
-    emoji: "🐭",
+    icon: IconGameMole,
     tint: "peach",
     meta: "60 秒 · 只看手速",
   },
@@ -51,7 +68,7 @@ const VOCAB_GAMES: Game[] = [
     href: "/arcade/snake",
     title: "单词贪吃蛇",
     desc: "照着释义吃掉正确的词，吃错立刻结束。",
-    emoji: "🐍",
+    icon: IconGameSnake,
     tint: "mint",
     meta: "吃对变长 · 越吃越快",
   },
@@ -59,7 +76,7 @@ const VOCAB_GAMES: Game[] = [
     href: "/arcade/guard",
     title: "单词保卫战",
     desc: "照释义打出单词击落陨石，守住下面的城市。",
-    emoji: "☄️",
+    icon: IconGameGuard,
     tint: "lilac",
     meta: "打字击落 · 守住 3 座城",
   },
@@ -67,7 +84,7 @@ const VOCAB_GAMES: Game[] = [
     href: "/arcade/memory",
     title: "翻牌配对",
     desc: "纯记忆：翻开英文卡与中文卡，找出所有配对。",
-    emoji: "🎴",
+    icon: IconGameMemory,
     tint: "sky",
     meta: "12 张牌 · 步数越少分越高",
   },
@@ -75,7 +92,7 @@ const VOCAB_GAMES: Game[] = [
     href: "/arcade/spell",
     title: "拼写达人",
     desc: "看中文释义，把单词一个字母一个字母拼回去。",
-    emoji: "⌨️",
+    icon: IconGameSpell,
     tint: "lilac",
     meta: "首尾字母提示 · 3 条命",
   },
@@ -83,7 +100,7 @@ const VOCAB_GAMES: Game[] = [
     href: "/arcade/flappy",
     title: "笨鸟先飞",
     desc: "拍翅膀穿过管道，中途弹单词关，答对才能继续飞。",
-    emoji: "🐦",
+    icon: IconGameFlappy,
     tint: "sky",
     meta: "每 3 道管 · 答对续飞",
   },
@@ -94,7 +111,7 @@ const LISTEN_GAMES: Game[] = [
     href: "/arcade/dictation",
     title: "听写填空",
     desc: "听一整句再写下来，逐词标出拼错与漏写，可 0.85× 慢放。",
-    emoji: "✍️",
+    icon: IconGameDictation,
     tint: "mint",
     meta: "8 句 · 逐词判分",
   },
@@ -102,7 +119,7 @@ const LISTEN_GAMES: Game[] = [
     href: "/arcade/listen",
     title: "听音辨词",
     desc: "听单词发音选释义，练耳朵对单词的敏感度。",
-    emoji: "🎧",
+    icon: IconGameListen,
     tint: "peach",
     meta: "10 轮 · 每轮一词",
   },
@@ -110,7 +127,7 @@ const LISTEN_GAMES: Game[] = [
     href: "/arcade/sprint",
     title: "60 秒快问快答",
     desc: "词义、听音、选词混着来，60 秒里极限连击。",
-    emoji: "⚡",
+    icon: IconGameSprint,
     tint: "sky",
     meta: "60 秒 · 三种题型混答",
   },
@@ -121,7 +138,7 @@ const OUTPUT_GAMES: Game[] = [
     href: "/arcade/reading",
     title: "趣味阅读闯关",
     desc: "从卷库随机抽 5 题，答完即判并给解析。",
-    emoji: "📰",
+    icon: IconGameReading,
     tint: "sky",
     meta: "随机 5 题 · 每题 45 秒",
   },
@@ -129,7 +146,7 @@ const OUTPUT_GAMES: Game[] = [
     href: "/arcade/sentence",
     title: "句子重组",
     desc: "看中文句意，把打乱的英文单词拼回正确语序。",
-    emoji: "🧩",
+    icon: IconGameSentence,
     tint: "mint",
     meta: "5 句 · 每句整句判分",
   },
@@ -137,7 +154,7 @@ const OUTPUT_GAMES: Game[] = [
     href: "/arcade/writing",
     title: "趣味写作 / 翻译",
     desc: "当场写、当场批改，逐项给分并指出该改的句子。",
-    emoji: "🖋️",
+    icon: IconGameWriting,
     tint: "lilac",
     meta: "限时 15 分钟 · 逐项给分",
   },
@@ -203,12 +220,15 @@ function MiniTrend({ trend }: { trend: VocabAnalytics["trend"] }) {
   );
 }
 
-/** 闯关卡片：emoji 图标块 + 居中标题/说明 + 底部一行规则提示 */
+/** 闯关卡片：自绘图标块 + 居中标题/说明 + 底部一行规则提示 */
 function GameCard({ game }: { game: Game }) {
+  const Icon = game.icon;
   return (
     <Link href={game.href} className="arcade-card">
+      {/* 图标颜色跟随 currentColor，由 .arcade-emoji 的页签色决定；
+          不在组件里写死颜色 —— 玻璃底上写死深色会脏 */}
       <span className={`arcade-emoji tint-${game.tint}`} aria-hidden="true">
-        {game.emoji}
+        <Icon size={26} />
       </span>
       <span className="arcade-card-title">{game.title}</span>
       <span className="arcade-card-desc">{game.desc}</span>
