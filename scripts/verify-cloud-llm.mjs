@@ -20,7 +20,12 @@ import { createWorkBuddyCloud } from "@tencent-ai/workbuddy-cloud-sdk";
 const here = dirname(fileURLToPath(import.meta.url));
 // 直接读源码里的 publicConfig，验证的就是实际会进 bundle 的那份值
 const configText = readFileSync(join(here, "..", "src", "lib", "cloud-config.ts"), "utf8");
-const pickValue = (key) => configText.match(new RegExp(`${key}:\\s*"([^"]+)"`))?.[1] ?? "";
+/** 常量名 → 源码里的 FALLBACK_xxx 标识 */
+const CONST_NAME = { endpoint: "FALLBACK_ENDPOINT", publishableKey: "FALLBACK_PUBLISHABLE_KEY" };
+const pickValue = (key) =>
+  configText.match(new RegExp(`${key}:\\s*"([^"]+)"`))?.[1] ??
+  configText.match(new RegExp(`${CONST_NAME[key]}\\s*=\\s*"([^"]+)"`))?.[1] ??
+  "";
 
 const endpoint = pickValue("endpoint");
 const publishableKey = pickValue("publishableKey");
