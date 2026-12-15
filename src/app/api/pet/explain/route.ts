@@ -1,7 +1,7 @@
 import { Errors, parseBody, withApi } from "@/lib/api-helpers";
 import { currentUserId } from "@/lib/auth";
 import { rateLimit } from "@/lib/rate-limit";
-import { aiConfig, streamFromProvider, type ChatMessage } from "@/lib/ai";
+import { aiConfig, describeAiError, streamFromProvider, type ChatMessage } from "@/lib/ai";
 import { buildExplainSystemPrompt, loadKnownWords } from "@/lib/pet/pet-context";
 import { z } from "zod";
 
@@ -34,7 +34,9 @@ export const POST = withApi(async (request: Request) => {
   const body = await parseBody(request, schema);
   const config = aiConfig();
   if (!config.enabled) {
-    return Errors.badRequest("我这边还没接上模型，请先在 .env 里配置 AI_API_KEY");
+    return Errors.badRequest(
+      "我这边还没接上模型：服务端缺少 AI_API_KEY。在 .env 里填上 AI_PROVIDER / AI_API_KEY 后重启即可",
+    );
   }
 
   const known = userId ? await loadKnownWords(userId) : [];
@@ -54,6 +56,6 @@ export const POST = withApi(async (request: Request) => {
     });
   } catch (error) {
     console.error("[pet] 讲句失败:", error);
-    return Errors.badRequest("这句我暂时想不明白，等会儿再拆一次好吗");
+    return Errors.badRequest(describeAiError(error));
   }
 });

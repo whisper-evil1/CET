@@ -1,9 +1,16 @@
 import type { PracticeQuestion } from "./types";
 
 /**
- * AI 答疑：OpenAI 兼容协议，默认 DeepSeek。
- * 换厂商只改 .env 三行：AI_BASE_URL / AI_MODEL / AI_API_KEY。
+ * AI 答疑：OpenAI 兼容协议。
+ * 换厂商只改 .env 四行：AI_PROVIDER / AI_API_KEY（必要时 AI_BASE_URL / AI_MODEL）。
  * 没有配置 Key 时走 mock 流式（保证交互和演示可用，绝不白屏）。
+ *
+ * 预置的免费通道（均支持 /chat/completions）：
+ *   zhipu       GLM-4.7-Flash      官方免费、国内直连、200K 上下文
+ *   siliconflow Qwen3.5-4B         官方免费、国内直连、支持视觉/工具（默认开启思考，需关）
+ *   gemini      Gemini 4 Hydrogen  Google AI Studio 免费层（需能访问 Google，免费层数据会用于改进产品）
+ *   groq        gpt-oss-120b       Groq Free Plan：10 RPM / 100 RPD / 20 万 tokens 每天
+ *   openrouter  :free 模型         20 RPM；未充值 50 次/天，充值 ≥10 美元后 1000 次/天
  */
 
 export type ChatMessage = { role: "system" | "user" | "assistant"; content: string };
@@ -14,7 +21,14 @@ const PROVIDER_DEFAULTS: Record<string, { baseUrl: string; model: string }> = {
     baseUrl: "https://dashscope.aliyuncs.com/compatible-mode/v1",
     model: "qwen-plus",
   },
-  zhipu: { baseUrl: "https://open.bigmodel.cn/api/paas/v4", model: "glm-4-flash-250414" },
+  zhipu: { baseUrl: "https://open.bigmodel.cn/api/paas/v4", model: "glm-4.7-flash" },
+  siliconflow: { baseUrl: "https://api.siliconflow.cn/v1", model: "Qwen/Qwen3.5-4B" },
+  gemini: {
+    baseUrl: "https://generativelanguage.googleapis.com/v1beta/openai",
+    model: "gemini-4-hydrogen",
+  },
+  groq: { baseUrl: "https://api.groq.com/openai/v1", model: "openai/gpt-oss-120b" },
+  openrouter: { baseUrl: "https://openrouter.ai/api/v1", model: "" },
   moonshot: { baseUrl: "https://api.moonshot.cn/v1", model: "moonshot-v1-8k" },
 };
 
@@ -107,69 +121,111 @@ async function fetchWithTimeout(
 /** 429/5xx 重试次数：免费模型并发只有 1，偶发限流很常见 */
 const RETRY_TIMES = 2;
 
+/** 智谱免费 Flash 的备用模型：GLM-4.7-Flash 高峰期常报 1305「访问量过大」，自动换它兜底 */
+const ZHIPU_FALLBACK_MODELS = ["glm-4-flash-250414"];
+
+/** 主模型刚报 1305 后冷却 1 分钟：冷却期内下次请求先走备用模型，不再白等一轮 429 */
+let zhipuPrimaryCooldownUntil = 0;
+const ZHIPU_COOLDOWN_MS = 60_000;
+
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
 export async function streamFromProvider(
   messages: ChatMessage[],
   config: AiConfig,
 ): Promise<ReadableStream<Uint8Array>> {
-  const payload: Record<string, unknown> = {
-    model: config.model,
+  const basePayload: Record<string, unknown> = {
     messages,
     stream: true,
     temperature: 0.3,
     max_tokens: 900,
   };
-  // 智谱 GLM-4.5 之后是推理模型，默认先吐一大段思维链：
-  // 答疑场景要的是直接答案，且思维链会把 max_tokens 吃光导致正文为空。
-  if (config.provider === "zhipu") payload.thinking = { type: "disabled" };
+  // 智谱 GLM-4.7 系列默认开启 Thinking，思维链会把 max_tokens 吃光导致正文为空；
+  // 官方支持 thinking.type=disabled，答疑场景直接关掉。GLM-5.3 之后才禁止关闭。
+  if (config.provider === "zhipu") basePayload.thinking = { type: "disabled" };
+  // 硅基流动 Qwen3 / Qwen3.5 默认开启思考（enable_thinking），同样先关掉，保住首字速度。
+  if (config.provider === "siliconflow" && /Qwen3/i.test(config.model)) {
+    basePayload.enable_thinking = false;
+  }
+  // Gemini 4 系列不能完全关闭思考，但 OpenAI 兼容层支持 reasoning_effort=low 降低思维开销。
+  if (config.provider === "gemini") basePayload.reasoning_effort = "low";
+
+  // 智谱：主模型限流/超时就自动换备用免费 Flash，学生端不至于一直看到「限流」
+  let models = [config.model];
+  if (config.provider === "zhipu") {
+    const fallbacks = ZHIPU_FALLBACK_MODELS.filter((m) => m !== config.model);
+    if (fallbacks.length > 0) {
+      models =
+        Date.now() < zhipuPrimaryCooldownUntil
+          ? [...fallbacks, config.model]
+          : [config.model, ...fallbacks];
+    }
+  }
 
   let response: Response | undefined;
-  let lastError: unknown;
-  for (let attempt = 0; attempt <= RETRY_TIMES; attempt++) {
-    try {
-      response = await fetchWithTimeout(
-        `${config.baseUrl}/chat/completions`,
-        {
-          method: "POST",
-          headers: {
-            "Content-Type": "application/json",
-            Authorization: `Bearer ${config.apiKey}`,
+  let lastError = "";
+
+  outer: for (let m = 0; m < models.length; m++) {
+    const payload = { ...basePayload, model: models[m] };
+    // 有备用模型时主模型只多试一次（早点换到能用的那个），没有才用满重试次数
+    const maxRetry = models.length > 1 ? 1 : RETRY_TIMES;
+    for (let attempt = 0; attempt <= maxRetry; attempt++) {
+      let res: Response;
+      try {
+        res = await fetchWithTimeout(
+          `${config.baseUrl}/chat/completions`,
+          {
+            method: "POST",
+            headers: {
+              "Content-Type": "application/json",
+              Authorization: `Bearer ${config.apiKey}`,
+            },
+            body: JSON.stringify(payload),
           },
-          body: JSON.stringify(payload),
-        },
-        CONNECTION_TIMEOUT_MS,
-      );
-    } catch (error) {
-      lastError = error;
-      if (attempt < RETRY_TIMES) {
-        await sleep(800 * (attempt + 1));
+          CONNECTION_TIMEOUT_MS,
+        );
+      } catch (error) {
+        lastError =
+          error instanceof Error && error.name === "AbortError"
+            ? "模型接口连接超时"
+            : `模型接口连接失败：${error instanceof Error ? error.message : "未知错误"}`;
+        // 连接超时不在原模型上干等两轮：有备用模型直接换，否则再退避重试一次
+        if (m < models.length - 1) continue outer;
+        if (attempt < maxRetry) {
+          await sleep(800 * (attempt + 1));
+          continue;
+        }
+        throw new Error(lastError);
+      }
+
+      if (res.ok && res.body) {
+        response = res;
+        break outer;
+      }
+
+      const detail = await res.text().catch(() => "");
+      lastError = `模型接口返回 ${res.status}: ${detail.slice(0, 200)}`;
+      // 智谱主模型报 1305「访问量过大」：记 1 分钟冷却，期间请求直接先走备用模型
+      if (
+        config.provider === "zhipu" &&
+        res.status === 429 &&
+        /1305|访问量过大/.test(detail) &&
+        models[m] === config.model
+      ) {
+        zhipuPrimaryCooldownUntil = Date.now() + ZHIPU_COOLDOWN_MS;
+      }
+      // 429（限流 / 该模型访问量过大）或 5xx：本模型退避重试，仍不行且有备用模型就换
+      if ((res.status === 429 || res.status >= 500) && attempt < maxRetry) {
+        await sleep(900 * (attempt + 1));
         continue;
       }
-      const msg =
-        error instanceof Error && error.name === "AbortError"
-          ? "模型接口连接超时"
-          : `模型接口连接失败：${error instanceof Error ? error.message : "未知错误"}`;
-      throw new Error(msg);
+      if (m < models.length - 1 && (res.status === 429 || res.status >= 500)) continue outer;
+      break outer;
     }
-
-    // 免费模型限流（429）或上游抖动（5xx）时退避重试，别急着降级成内置讲解
-    if ((response.status === 429 || response.status >= 500) && attempt < RETRY_TIMES) {
-      await sleep(1200 * (attempt + 1));
-      continue;
-    }
-    break;
   }
 
-  if (!response) {
-    throw new Error(
-      `模型接口连接失败：${lastError instanceof Error ? lastError.message : "未知错误"}`,
-    );
-  }
-
-  if (!response.ok || !response.body) {
-    const detail = await response.text().catch(() => "");
-    throw new Error(`模型接口返回 ${response.status}: ${detail.slice(0, 200)}`);
+  if (!response || !response.body) {
+    throw new Error(lastError || "模型调用失败");
   }
 
   const upstream = response.body;
@@ -218,6 +274,26 @@ export async function streamFromProvider(
       }
     },
   });
+}
+
+/* ---------------- 错误翻译 ---------------- */
+
+/** 把上游报错翻成学生/管理员能照着排查的一句人话；不包含 Key 等敏感信息 */
+export function describeAiError(error: unknown): string {
+  const msg = error instanceof Error ? error.message : String(error ?? "");
+  if (/返回 401|返回 403/.test(msg)) {
+    return "模型 Key 无效或没有调用权限，请检查 AI_API_KEY 与 AI_PROVIDER 是否属于同一家平台";
+  }
+  if (/返回 402/.test(msg)) return "模型账户余额不足或免费额度已用完，请到平台控制台查看额度";
+  if (/返回 429/.test(msg)) {
+    if (/1305|访问量过大/.test(msg)) return "免费模型此刻访问量过大，备用模型也在排队，稍等半分钟再问我一次";
+    return "模型免费额度到上限或正在限流，稍等一会儿再试";
+  }
+  if (/返回 404/.test(msg)) return "模型名不存在，请检查 AI_MODEL 是否填写正确";
+  if (/返回 400/.test(msg)) return "模型请求参数不合法，请检查 AI_MODEL 与平台是否匹配";
+  if (/超时|AbortError|timeout/i.test(msg)) return "连接模型接口超时了，稍后再试";
+  if (/返回 5\d\d/.test(msg)) return "模型平台暂时不可用（5xx），稍后再试";
+  return "模型调用失败，请稍后再试";
 }
 
 /* ---------------- 流式：无 Key 时的模拟回答 ---------------- */

@@ -1,7 +1,7 @@
 import { Errors, parseBody, withApi } from "@/lib/api-helpers";
 import { currentUserId } from "@/lib/auth";
 import { rateLimit } from "@/lib/rate-limit";
-import { aiConfig, streamFromProvider, type ChatMessage } from "@/lib/ai";
+import { aiConfig, describeAiError, streamFromProvider, type ChatMessage } from "@/lib/ai";
 import { buildPetSystemPrompt } from "@/lib/pet/pet-prompt";
 import { loadPetContext } from "@/lib/pet/pet-context";
 import { z } from "zod";
@@ -66,7 +66,9 @@ export const POST = withApi(async (request: Request) => {
 
   if (!config.enabled) {
     // 没配 Key 时不能白屏：给一句诚实的说明，让用户知道是配置问题而不是功能坏了
-    return Errors.badRequest("我这边还没接上模型，请先在 .env 里配置 AI_API_KEY");
+    return Errors.badRequest(
+      "我这边还没接上模型：服务端缺少 AI_API_KEY。在 .env 里填上 AI_PROVIDER / AI_API_KEY 后重启即可",
+    );
   }
 
   try {
@@ -80,7 +82,8 @@ export const POST = withApi(async (request: Request) => {
     });
   } catch (error) {
     console.error("[pet] 模型调用失败:", error);
-    // 上游抖动时给一句人话，比抛 500 让人对着空白气泡好
-    return Errors.badRequest("我这会儿连不上脑子了，等一下再问我一次好吗");
+    // 直接说明是哪类配置/额度问题（Key 无效、额度用完、模型名不对…），
+    // 比只回「连不上」更容易排查，也不会泄露 Key。
+    return Errors.badRequest(describeAiError(error));
   }
 });
