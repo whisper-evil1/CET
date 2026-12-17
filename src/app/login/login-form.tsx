@@ -413,8 +413,15 @@ export function LoginForm({
         : "手机或邮箱收码即可，新用户自动创建账号";
 
   return (
-    <div className="w-full max-w-[360px]">
-      <div className="mb-8 flex gap-1 rounded-full border border-line p-1">
+    <div className="w-full">
+      {/* 分段切换：玻璃胶囊外壳 + 弹簧滑块，底下 data-index 决定滑块停靠位置 */}
+      <div
+        className="auth-seg mb-5"
+        role="tablist"
+        aria-label="登录方式"
+        data-index={mode === "register" ? 1 : mode === "otp" ? 2 : 0}
+      >
+        <span className="auth-seg-thumb" aria-hidden="true" />
         {(
           [
             { key: "login", label: "登录" },
@@ -425,16 +432,17 @@ export function LoginForm({
           <button
             key={tab.key}
             type="button"
+            role="tab"
+            aria-selected={mode === tab.key}
             onClick={() => switchMode(tab.key)}
-            className={`flex-1 rounded-full py-1.5 text-[12.5px] transition-colors ${
-              mode === tab.key ? "bg-ink text-paper" : "text-ink-soft hover:text-ink"
-            }`}
+            className={`auth-seg-btn${mode === tab.key ? " is-on" : ""}`}
           >
             {tab.label}
           </button>
         ))}
       </div>
 
+      <div key={mode} className="auth-pane">
       {/*
         演示账号放在标题之前：打开登录页第一块内容就是它，
         评委不用滚动、不用先看一堆说明就知道怎么进去。
@@ -448,7 +456,7 @@ export function LoginForm({
             disabled={!mounted}
             error={demoError}
           />
-          <div className="mb-6 flex items-center gap-3">
+          <div className="mb-5 flex items-center gap-3">
             <span className="h-px flex-1 bg-line" />
             <span className="shrink-0 text-[10.5px] tracking-[0.16em] text-ink-mute">
               或用自己的账号
@@ -461,10 +469,10 @@ export function LoginForm({
       <h2 className="font-serif text-[24px] leading-tight text-ink">{headline}</h2>
       <p className="mt-1.5 text-[12.5px] text-ink-mute">{subline}</p>
 
-      <form onSubmit={handleSubmit} className="mt-7 space-y-4">
+      <form onSubmit={handleSubmit} className="mt-5 space-y-4">
         {mode === "otp" ? (
           <>
-            <div className="flex gap-1 rounded-[8px] border border-line p-1">
+            <div className="flex gap-1 rounded-full border border-white/70 bg-white/35 p-1 backdrop-blur-sm">
               {(
                 [
                   { key: "phone", label: "手机号" },
@@ -481,9 +489,9 @@ export function LoginForm({
                     setCode("");
                     setError(null);
                   }}
-                  className={`flex-1 rounded-[6px] py-1.5 text-[12px] transition-colors ${
+                  className={`flex-1 rounded-full py-1.5 text-[12px] transition-colors ${
                     channel === item.key
-                      ? "bg-paper-deep text-ink"
+                      ? "bg-white/80 text-ink shadow-[inset_0_1px_0_rgba(255,255,255,0.9),0_2px_6px_-4px_rgba(88,42,28,0.4)]"
                       : "text-ink-mute hover:text-ink"
                   }`}
                 >
@@ -521,7 +529,7 @@ export function LoginForm({
                   type="button"
                   onClick={sendCode}
                   disabled={sending || countdown > 0}
-                  className="shrink-0 rounded-[8px] border border-line px-3 text-[12px] text-ink-soft transition-colors hover:border-ink-mute hover:text-ink disabled:opacity-45"
+                  className="auth-chip-btn shrink-0 px-3 text-[12px] text-ink-soft transition-colors hover:text-ink disabled:opacity-45"
                 >
                   {countdown > 0 ? `${countdown}s` : sending ? "发送中…" : "获取验证码"}
                 </button>
@@ -618,7 +626,7 @@ export function LoginForm({
         <button
           type="submit"
           disabled={loading || !mounted}
-          className="w-full rounded-[8px] bg-ink py-2.5 text-[13.5px] text-paper transition-opacity hover:opacity-88 disabled:opacity-45"
+          className="auth-btn-dark w-full rounded-[14px] py-2.5 text-[13.5px] text-paper disabled:opacity-45"
         >
           {loading
             ? "处理中…"
@@ -629,6 +637,7 @@ export function LoginForm({
                 : "验证码登录"}
         </button>
       </form>
+      </div>
     </div>
   );
 }

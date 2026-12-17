@@ -72,7 +72,7 @@ export function DemoLogin({
   return (
     <section
       aria-label="演示账号"
-      className="mb-7 rounded-[10px] border border-line bg-paper-deep/60 p-4"
+      className="auth-demo mb-5 p-4"
     >
       <div className="flex items-baseline justify-between gap-2">
         <p className="text-[10.5px] tracking-[0.24em] text-accent uppercase">Demo</p>
@@ -90,7 +90,7 @@ export function DemoLogin({
           return (
             <div
               key={account.key}
-              className="rounded-[8px] border border-line bg-paper px-3 py-2.5 transition hover:border-ink-mute/60"
+              className="auth-demo-row px-3 py-2.5"
             >
               <div className="flex items-center justify-between gap-3">
                 <div className="min-w-0">
@@ -106,7 +106,7 @@ export function DemoLogin({
                   type="button"
                   onClick={() => onLogin(account)}
                   disabled={blocked}
-                  className="shrink-0 rounded-full bg-ink px-3.5 py-1.5 text-[11.5px] text-paper transition-opacity hover:opacity-88 disabled:opacity-45"
+                  className="auth-btn-dark shrink-0 rounded-full px-3.5 py-1.5 text-[11.5px] text-paper disabled:opacity-45"
                 >
                   {disabled ? "载入中…" : busy ? "进入中…" : "进入 →"}
                 </button>
