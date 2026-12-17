@@ -25,7 +25,7 @@ export type PetDef = {
 
 export const PET_ACTIONS: PetAction[] = ["idle", "greet", "interact", "drag", "sleep"];
 
-export const DEFAULT_PET_ID = "xinghu";
+export const DEFAULT_PET_ID = "tuantuan";
 
 export const PET_CATALOG: PetDef[] = [
   {

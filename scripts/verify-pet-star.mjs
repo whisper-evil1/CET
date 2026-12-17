@@ -245,7 +245,7 @@ const dismissed = await page2.evaluate(() => ({
 await page2.reload({ waitUntil: "networkidle2" });
 await sleep(700);
 const reAfter = await page2.evaluate(() => !!document.querySelector(".pet-shop-mask"));
-check("Esc 关掉小店 → 默认星狐且下次不再弹", !dismissed.shopOpen && dismissed.stored === "xinghu" && dismissed.hasPet && !reAfter, JSON.stringify(dismissed));
+check("Esc 关掉小店 → 默认团团且下次不再弹", !dismissed.shopOpen && dismissed.stored === "tuantuan" && dismissed.hasPet && !reAfter, JSON.stringify(dismissed));
 await page2.close();
 
 /* ================= 9. 移动端 390×844 ================= */
