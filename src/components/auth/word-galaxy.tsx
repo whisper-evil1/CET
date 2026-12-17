@@ -5,8 +5,8 @@ import { useEffect, useRef, useState } from "react";
 /**
  * 登录页 · 单词银河（CET 四六级词汇大环）。
  *
- * 形状：**超级大环**，从侧上方看过去的整条椭圆 —— 6 条同心但倾角 / 扁率各不
- * 相同的词带（半径 1.0 → 0.55 R，字数 45 / 43 / 41 / 39 / 35 / 33，共 236 个
+ * 形状：**超级大环**，从侧上方看过去的整条椭圆 —— 7 条同心但倾角 / 扁率各不
+ * 相同的词带（半径 1.0 → 0.52 R，字数 47 / 45 / 42 / 40 / 36 / 34 / 29，共 273 个
  * 四六级词汇）穿插、堆叠成一条厚实的单词环；没有轨道线、没有别的装饰，整条
  * 银河只由单词组成。近侧词更大更实，远侧更小更淡，按真实透视缩放。
  *
@@ -16,9 +16,9 @@ import { useEffect, useRef, useState } from "react";
  * 点击。所以环可以做得非常大，却始终不挡住重要内容。
  *
  * 交互：
- *   - 鼠标停在一个单词上满 1.5 秒 → 该词以红褐色加粗凸显，整条银河停止自转；
+ *   - 鼠标停在一个单词上满 0.6 秒 → 该词以红褐色加粗凸显，整条银河停止自转；
  *   - 鼠标移开 → 取消凸显、恢复自转；
- *   - 不到 1.5 秒就离开 → 什么都不发生。
+ *   - 不到 0.6 秒就离开 → 什么都不发生。
  *
  * 实现取舍：
  *   - 170 个词用 DOM + rAF 直接写 transform，不用 canvas：逐词 hover 命中、
@@ -63,11 +63,11 @@ const BANDS: Band[] = [
   {
     key: "a",
     radius: 1.0,
-    elevation: 31,
+    elevation: 28,
     tilt: -21,
     speed: 1.0,
     angleOffset: 0.0,
-    size: 12.2,
+    size: 11.8,
     words: [
       "abandon",
       "ability",
@@ -114,16 +114,18 @@ const BANDS: Band[] = [
       "arise",
       "arrange",
       "aspect",
+      "condition",
+      "defeat",
     ],
   },
   {
     key: "b",
-    radius: 0.91,
-    elevation: 26,
+    radius: 0.92,
+    elevation: 25,
     tilt: -26,
-    speed: 1.07,
-    angleOffset: 0.16,
-    size: 11.8,
+    speed: 1.06,
+    angleOffset: 0.13,
+    size: 11.4,
     words: [
       "deserve",
       "determine",
@@ -168,16 +170,18 @@ const BANDS: Band[] = [
       "locate",
       "manage",
       "mention",
+      "defend",
+      "deliver",
     ],
   },
   {
     key: "c",
-    radius: 0.82,
-    elevation: 29,
+    radius: 0.84,
+    elevation: 29.5,
     tilt: -17,
-    speed: 1.14,
-    angleOffset: 0.33,
-    size: 11.4,
+    speed: 1.12,
+    angleOffset: 0.27,
+    size: 11.0,
     words: [
       "impose",
       "indicate",
@@ -220,16 +224,17 @@ const BANDS: Band[] = [
       "purchase",
       "range",
       "reduce",
+      "demand",
     ],
   },
   {
     key: "d",
-    radius: 0.73,
-    elevation: 27.5,
+    radius: 0.76,
+    elevation: 26,
     tilt: -24,
-    speed: 1.22,
-    angleOffset: 0.49,
-    size: 11.0,
+    speed: 1.19,
+    angleOffset: 0.41,
+    size: 10.6,
     words: [
       "promote",
       "propose",
@@ -270,16 +275,17 @@ const BANDS: Band[] = [
       "undertake",
       "unless",
       "update",
+      "deny",
     ],
   },
   {
     key: "e",
-    radius: 0.64,
-    elevation: 30,
+    radius: 0.68,
+    elevation: 28.5,
     tilt: -19,
-    speed: 1.3,
-    angleOffset: 0.65,
-    size: 10.5,
+    speed: 1.25,
+    angleOffset: 0.55,
+    size: 10.2,
     words: [
       "unique",
       "urgent",
@@ -316,16 +322,17 @@ const BANDS: Band[] = [
       "budget",
       "burden",
       "calculate",
+      "depend",
     ],
   },
   {
     key: "f",
-    radius: 0.55,
-    elevation: 27,
+    radius: 0.6,
+    elevation: 25,
     tilt: -22.5,
-    speed: 1.38,
-    angleOffset: 0.8,
-    size: 10.0,
+    speed: 1.32,
+    angleOffset: 0.69,
+    size: 9.8,
     words: [
       "associate",
       "attribute",
@@ -360,6 +367,47 @@ const BANDS: Band[] = [
       "contract",
       "contrast",
       "convert",
+      "describe",
+    ],
+  },
+  {
+    key: "g",
+    radius: 0.52,
+    elevation: 27,
+    tilt: -15,
+    speed: 1.4,
+    angleOffset: 0.83,
+    size: 9.4,
+    words: [
+      "absolute",
+      "abstract",
+      "accompany",
+      "acknowledge",
+      "aggressive",
+      "anxious",
+      "applause",
+      "appoint",
+      "atmosphere",
+      "attitude",
+      "bargain",
+      "beyond",
+      "blame",
+      "brand",
+      "broadcast",
+      "candidate",
+      "career",
+      "cautious",
+      "ceremony",
+      "citizen",
+      "civil",
+      "claim",
+      "climate",
+      "colleague",
+      "comfort",
+      "command",
+      "comment",
+      "concept",
+      "concern",
     ],
   },
 ];
@@ -389,22 +437,22 @@ function buildWords(): RingWord[] {
 
 const WORDS = buildWords();
 
-/** 与 CSS 里 .wg-stage 的 left / top 保持一致（52.5% / 50%） */
-const STAGE_X_RATIO = 0.525;
+/** 与 CSS 里 .wg-stage 的 left / top 保持一致（53.5% / 50%） */
+const STAGE_X_RATIO = 0.535;
 const STAGE_Y_RATIO = 0.5;
 /** 外圈约 118 秒转一圈：大环慢转，够大气也不抢注意力 */
 const RAD_PER_SEC = (Math.PI * 2) / 118;
-/** 横向收窄系数：整条环横向压到 0.86，不铺满整屏但仍是大气的大环 */
-const X_STRETCH = 0.86;
-/** 相机距离（以整条银河半径 R 为单位）：近大远小，但不过分夸张 */
-const CAMERA_DISTANCE = 4;
-const HOVER_MS = 1500;
+/** 横向收窄系数：整条环横向压到 0.87，不铺满整屏但仍是大气的大环 */
+const X_STRETCH = 0.87;
+/** 相机距离（以整条银河半径 R 为单位）：近大远小；取 7 让近侧（底部）不被拉得太散，环更匀实 */
+const CAMERA_DISTANCE = 7;
+const HOVER_MS = 600;
 /** 词与受保护界面区域之间的安全留白（px） */
 const PROTECT_PAD = 8;
-/** 等待 1.5s 期间指针可偏离该词的余量（px） */
-const PENDING_PAD = 18;
-/** 已凸显后指针离开该词周围多远才取消（px）：大环上词 1.5s 最多漂移约 65px */
-const ACTIVE_LEAVE_PAD = 78;
+/** 等待 0.6s 期间指针可偏离该词的余量（px） */
+const PENDING_PAD = 16;
+/** 已凸显后指针离开该词周围多大圈才取消（px）：0.6s 内词最多漂移约 26px，留足余量 */
+const ACTIVE_LEAVE_PAD = 60;
 
 /** 不能被银河压住 / 透出来的界面区域 */
 const PROTECT_SELECTOR = [
@@ -417,9 +465,9 @@ const PROTECT_SELECTOR = [
 ].join(",");
 
 function computeRadius() {
-  // 超级大环：1440 宽约 665px，1366 高 768 时约 599px，1280 宽约 595px；
-  // 环心偏右（52.5%）且横向 ×0.86 收窄，既不用铺满整屏，也让登录框右侧露出一段弧
-  return Math.min(window.innerWidth * 0.465, window.innerHeight * 0.78, 665);
+  // 超级大环：1440 宽约 691px（再放大一档），1366×768 约 607px，1280×800 约 614px；
+  // 环心偏右（53.5%）且横向 ×0.87 收窄，既不用铺满整屏，也让登录框右侧露出一段弧
+  return Math.min(window.innerWidth * 0.48, window.innerHeight * 0.79, 710);
 }
 
 export function WordGalaxy() {
@@ -469,6 +517,13 @@ export function WordGalaxy() {
     };
 
     const refreshGeometry = () => {
+      // 小屏半径缩小，字号按比例跟着缩，词密度与桌面一致、不会糊成一团
+      const R = computeRadius();
+      const k = Math.min(1, Math.max(0.76, R / 680));
+      WORDS.forEach((w, i) => {
+        const el = wordRefs.current[i];
+        if (el) el.style.fontSize = `${(w.size * k).toFixed(2)}px`;
+      });
       measure();
       readProtected();
       lastProtectRead = performance.now();
@@ -554,8 +609,7 @@ export function WordGalaxy() {
       raf = window.requestAnimationFrame(tick);
     };
 
-    measure();
-    readProtected();
+    refreshGeometry();
     place();
     // 字体加载完后宽度会变，重新量一次词的盒子
     void document.fonts?.ready.then(() => {
@@ -589,9 +643,9 @@ export function WordGalaxy() {
   };
 
   // 全局指针跟踪：
-  //   - 等待 1.5s 期间：指针真正离开那个词（跟着它缓慢移动也算停住）→ 取消；
+  //   - 等待 0.6s 期间：指针真正离开那个词（跟着它缓慢移动也算停住）→ 取消；
   //     鼠标按住不动时词自己滑走不算离开，到点仍会凸显并冻结。
-  //   - 已凸显冻结后：指针离开该词周围一大圈（覆盖 1.5s 内的漂移距离）→
+  //   - 已凸显冻结后：指针离开该词周围一大圈（覆盖 0.6s 内的漂移距离）→
   //     取消凸显并恢复自转。
   useEffect(() => {
     const onMove = (event: PointerEvent) => {
@@ -650,7 +704,7 @@ export function WordGalaxy() {
       if (hoverIdRef.current !== word.id) return;
       const el = wordRefs.current[index];
       if (!el) return;
-      // 词在 1.5s 里可能正好转到标语 / 卡片后面：被遮住就不算停在它上面
+      // 词在 0.6s 里可能正好转到标语 / 卡片后面：被遮住就不算停在它上面
       if (parseFloat(window.getComputedStyle(el).opacity) < 0.1) {
         cancelPending();
         return;
@@ -673,7 +727,6 @@ export function WordGalaxy() {
               wordRefs.current[index] = el;
             }}
             className={`wg-word${activeId === word.id ? " is-on" : ""}`}
-            style={{ fontSize: `${word.size}px` }}
             onPointerEnter={handleEnter(word, index)}
           >
             <span className="wg-word-text">{word.text}</span>
