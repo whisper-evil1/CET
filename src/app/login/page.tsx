@@ -2,6 +2,7 @@ import { Suspense } from "react";
 import { redirect } from "next/navigation";
 import { auth } from "@/lib/auth";
 import { StarTrail } from "@/components/auth/star-trail";
+import { HeroTagline } from "@/components/auth/hero-tagline";
 import { LoginForm } from "./login-form";
 
 export const dynamic = "force-dynamic";
@@ -42,11 +43,8 @@ export default async function LoginPage({
           </div>
 
           <div>
-            <h1 className="font-serif text-[clamp(22px,3vw,37px)] leading-[1.3] text-ink">
-              <span className="block">读过的篇章不会消失，</span>
-              <span className="block">走过的路自有回响。</span>
-            </h1>
-            <p className="mt-5 max-w-[42ch] text-[13.5px] leading-[1.9] text-ink-soft">
+            <HeroTagline />
+            <p className="mt-4 max-w-[42ch] text-[13.5px] leading-[1.9] text-ink-soft">
               阅读让我们理解语言，也让我们理解世界。从一篇篇真题出发，在词句中积累，在思考中沉淀，让每一次练习都有迹可循。
             </p>
           </div>
