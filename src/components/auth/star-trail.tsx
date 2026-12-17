@@ -3,14 +3,16 @@
 import { useEffect, useRef, useState, type CSSProperties } from "react";
 
 /**
- * 登录页左栏的氛围层：红褐色小星星闪烁 + 鼠标划过时的流星拖尾。
+ * 登录页全屏氛围层：红褐色小星星闪烁 + 指针划过的流星拖尾 + 定时/双击划过流星。
  *
  * 取舍：
- *  - 星星用 DOM 小元素（34 颗上限），纯 CSS 动画，SSR/客户端共用同一个确定性
+ *  - 星星用 DOM 小元素（80 颗），纯 CSS 动画，SSR/客户端共用同一个确定性
  *    随机种子，避免水合不一致；不用 canvas 画整片星空，没必要。
- *  - 流星用一张透明 canvas：只有指针移动才产生轨迹点，空闲后 rAF 自动停止，
- *    不给登录页留常驻开销；拖尾是从指针过去的轨迹点按寿命渐隐画出来的，
- *    不依赖「用底色反复盖」那套会把星星盖掉的写法。
+ *  - 整层固定铺满视口：左栏露在纸底上，右栏压在液态玻璃卡下面，透过磨砂玻璃
+ *    变成柔化的星斑（被蒙住一点的效果）。
+ *  - 拖尾用一张透明 canvas：只有指针移动才产生轨迹点，空闲后 rAF 自动停止，
+ *    不给登录页留常驻开销。
+ *  - 双击任意位置划过 1–2 颗流星。
  *  - prefers-reduced-motion 下只留静态星点，不放流星。
  */
 
@@ -46,9 +48,9 @@ function makeStar(rnd: () => number, cross: boolean): Star {
   return {
     key: ++starSeq,
     // 百分比定位，窗口怎么变都跟着走
-    x: 3 + rnd() * 94,
-    y: 4 + rnd() * 92,
-    size: cross ? 8 + rnd() * 5 : 1.6 + rnd() * 2,
+    x: 1 + rnd() * 98,
+    y: 2 + rnd() * 96,
+    size: cross ? 7 + rnd() * 5 : 1.5 + rnd() * 2,
     color: STAR_COLORS[Math.floor(rnd() * STAR_COLORS.length)],
     delay: -rnd() * 6,
     duration: 2.6 + rnd() * 3.4,
@@ -59,9 +61,9 @@ function makeStar(rnd: () => number, cross: boolean): Star {
 function buildStars(): Star[] {
   const rnd = mulberry32(20261217);
   const stars: Star[] = [];
-  const COUNT = 46;
+  const COUNT = 80;
   for (let i = 0; i < COUNT; i++) {
-    stars.push(makeStar(rnd, i % 6 === 0)); // 约 8 颗四角星，其余为小圆点
+    stars.push(makeStar(rnd, i % 7 === 0)); // 约 12 颗四角星，其余为小圆点
   }
   return stars;
 }
@@ -77,13 +79,12 @@ type Shooting = {
   dx: number;
   dy: number;
   dur: number;
-  delay: number;
 };
 
 let shootSeq = 0;
 
-const TRAIL_LIFE = 760; // 拖尾寿命 ms
-const MAX_POINTS = 90;
+const TRAIL_LIFE = 380; // 拖尾寿命 ms：短尾轻拖一下即可
+const MAX_POINTS = 60;
 const MAX_SPARKS = 80;
 
 export function StarTrail() {
@@ -91,39 +92,53 @@ export function StarTrail() {
   const [shooting, setShooting] = useState<Shooting[]>([]);
   const canvasRef = useRef<HTMLCanvasElement>(null);
 
-  // 隔几秒划过一颗浅色流星，纯 CSS 位移 + 渐隐，播完即移除
+  // 隔几秒划过一颗浅色流星 + 双击任意位置划过流星，纯 CSS 位移 + 渐隐，播完即移除
   useEffect(() => {
     if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
     let spawnTimer = 0;
     let alive = true;
-    const spawn = () => {
+
+    const launch = (big = false) => {
       if (!alive) return;
       const key = ++shootSeq;
       const angle = (24 + Math.random() * 14) * (Math.PI / 180);
-      const dist = 200 + Math.random() * 90;
-      const life = 1400 + Math.random() * 500;
+      const dist = big ? Math.max(window.innerWidth * 0.42, 260) + Math.random() * 160 : 200 + Math.random() * 90;
+      const life = big ? 900 + Math.random() * 380 : 1400 + Math.random() * 500;
+      const startX = big ? -6 + Math.random() * 16 : 4 + Math.random() * 78;
+      const startY = big ? Math.random() * 42 : Math.random() * 52;
       setShooting((prev) => [
-        ...prev.slice(-2),
+        ...prev.slice(-3),
         {
           key,
-          x: 4 + Math.random() * 62,
-          y: Math.random() * 46,
-          len: 90 + Math.random() * 60,
+          x: startX,
+          y: startY,
+          len: big ? 150 + Math.random() * 80 : 90 + Math.random() * 60,
           dx: Math.cos(angle) * dist,
           dy: Math.sin(angle) * dist,
           dur: life,
-          delay: 0,
         },
       ]);
       window.setTimeout(() => {
         setShooting((prev) => prev.filter((m) => m.key !== key));
-      }, life + 60);
-      spawnTimer = window.setTimeout(spawn, 2100 + Math.random() * 2400);
+      }, life + 80);
     };
-    spawnTimer = window.setTimeout(spawn, 1200);
+
+    const ambient = () => {
+      launch(false);
+      spawnTimer = window.setTimeout(ambient, 2100 + Math.random() * 2400);
+    };
+    spawnTimer = window.setTimeout(ambient, 1200);
+
+    const onDblClick = () => {
+      launch(true);
+      if (Math.random() < 0.5) window.setTimeout(() => launch(true), 120);
+    };
+    window.addEventListener("dblclick", onDblClick);
+
     return () => {
       alive = false;
       window.clearTimeout(spawnTimer);
+      window.removeEventListener("dblclick", onDblClick);
     };
   }, []);
 
@@ -146,8 +161,7 @@ export function StarTrail() {
 
   useEffect(() => {
     const canvas = canvasRef.current;
-    const host = canvas?.parentElement; // 左栏 section：监听整块区域的指针移动
-    if (!canvas || !host) return;
+    if (!canvas) return;
     if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
 
     const ctx = canvas.getContext("2d");
@@ -162,9 +176,8 @@ export function StarTrail() {
     let raf = 0;
 
     const resize = () => {
-      const rect = host.getBoundingClientRect();
-      w = rect.width;
-      h = rect.height;
+      w = window.innerWidth;
+      h = window.innerHeight;
       dpr = Math.min(window.devicePixelRatio || 1, 2);
       if (w === 0 || h === 0) return;
       canvas.width = Math.round(w * dpr);
@@ -210,7 +223,7 @@ export function StarTrail() {
       // 流星头部：最新点上一个暖白到红褐的径向光点
       const head = points[points.length - 1];
       if (head) {
-        const hk = Math.max(0, 1 - (now - head.t) / 320);
+        const hk = Math.max(0, 1 - (now - head.t) / 180);
         if (hk > 0) {
           const g = ctx.createRadialGradient(head.x, head.y, 0, head.x, head.y, 13);
           g.addColorStop(0, `rgba(255, 246, 234, ${0.85 * hk})`);
@@ -250,9 +263,8 @@ export function StarTrail() {
     const onMove = (e: PointerEvent) => {
       if (w === 0 || h === 0) resize();
       if (w === 0 || h === 0) return;
-      const rect = host.getBoundingClientRect();
-      const x = e.clientX - rect.left;
-      const y = e.clientY - rect.top;
+      const x = e.clientX;
+      const y = e.clientY;
       if (x < 0 || y < 0 || x > w || y > h) return;
 
       const now = performance.now();
@@ -297,43 +309,49 @@ export function StarTrail() {
     };
 
     resize();
-    const ro = new ResizeObserver(resize);
-    ro.observe(host);
-    host.addEventListener("pointermove", onMove);
-    host.addEventListener("pointerleave", onLeave);
+    window.addEventListener("resize", resize);
+    window.addEventListener("pointermove", onMove, { passive: true });
+    document.addEventListener("pointerleave", onLeave);
 
     return () => {
-      ro.disconnect();
-      host.removeEventListener("pointermove", onMove);
-      host.removeEventListener("pointerleave", onLeave);
+      window.removeEventListener("resize", resize);
+      window.removeEventListener("pointermove", onMove);
+      document.removeEventListener("pointerleave", onLeave);
       if (raf) cancelAnimationFrame(raf);
     };
   }, []);
 
+  const renderStars = () =>
+    stars.map((s) => (
+      <span
+        key={s.key}
+        className="auth-star"
+        data-k={s.cross ? "cross" : "dot"}
+        style={
+          {
+            left: `${s.x}%`,
+            top: `${s.y}%`,
+            "--sz": `${s.size}px`,
+            "--c": s.color,
+            "--dur": `${s.duration}s`,
+            "--delay": `${s.delay}s`,
+          } as CSSProperties
+        }
+      >
+        <span className="auth-star-core" />
+      </span>
+    ));
+
   return (
     <>
       <div className="auth-stars" aria-hidden="true">
-        {stars.map((s) => (
-          <span
-            key={s.key}
-            className="auth-star"
-            data-k={s.cross ? "cross" : "dot"}
-            style={
-              {
-                left: `${s.x}%`,
-                top: `${s.y}%`,
-                "--sz": `${s.size}px`,
-                "--c": s.color,
-                "--dur": `${s.duration}s`,
-                "--delay": `${s.delay}s`,
-              } as CSSProperties
-            }
-          >
-            <span className="auth-star-core" />
-          </span>
-        ))}
+        {renderStars()}
       </div>
-      <div className="auth-stars" aria-hidden="true">
+      {/* 右栏液态玻璃卡上面的同一批星星：半透明压在玻璃上，呈现「被蒙住一点」的闪烁 */}
+      <div className="auth-stars auth-stars-glass" aria-hidden="true">
+        {renderStars()}
+      </div>
+      <div className="auth-shoots" aria-hidden="true">
         {shooting.map((m) => (
           <span
             key={m.key}

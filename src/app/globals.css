@@ -3102,13 +3102,41 @@ html.page-turning body {
 
 .auth-stage > .auth-content {
   position: relative;
-  z-index: 2;
+  z-index: 3;
 }
 
+/* 全屏星层：固定在视口，压在左右两栏底色之上、内容与玻璃卡之下；
+   右栏的星星会被液态玻璃卡 blur 成柔化的星斑（被蒙住一点的效果） */
 .auth-stars {
-  position: absolute;
+  position: fixed;
   inset: 0;
-  z-index: 0;
+  z-index: 1;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+/* 右栏玻璃上的一层星星：盖在玻璃卡上面（z 6），整体半透明 + 轻微柔化，
+   看起来像星星嵌在磨砂玻璃里被蒙住一点 */
+.auth-stars-glass {
+  z-index: 6;
+  opacity: 0.52;
+  filter: blur(0.3px);
+  clip-path: inset(0 0 0 50%);
+  -webkit-mask-image: linear-gradient(90deg, transparent 0%, #000 14%, #000 100%);
+  mask-image: linear-gradient(90deg, transparent 0%, #000 14%, #000 100%);
+}
+
+@media (max-width: 767px) {
+  .auth-stars-glass {
+    display: none;
+  }
+}
+
+/* 划过的流星单独一层，压在玻璃卡上面，双击从整屏划过时看得清 */
+.auth-shoots {
+  position: fixed;
+  inset: 0;
+  z-index: 4;
   overflow: hidden;
   pointer-events: none;
 }
@@ -3213,9 +3241,9 @@ html.page-turning body {
 }
 
 .auth-meteor {
-  position: absolute;
+  position: fixed;
   inset: 0;
-  z-index: 1;
+  z-index: 2;
   width: 100%;
   height: 100%;
   pointer-events: none;
@@ -3252,6 +3280,7 @@ html.page-turning body {
 
 .auth-card {
   position: relative;
+  z-index: 5;
   width: 100%;
   max-width: 420px;
   padding: 22px 24px;

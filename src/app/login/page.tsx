@@ -26,15 +26,17 @@ export default async function LoginPage({
 
   return (
     <main className="grid min-h-screen md:grid-cols-[1fr_minmax(420px,46%)]">
-      {/* 左侧：说清楚这个产品是什么，登录页也不浪费。
-          空白处留给氛围层：红褐小星闪烁 + 鼠标划过的流星拖尾。 */}
+      {/* 全屏氛围层：星点闪烁铺满整屏（右栏透过玻璃卡看是柔化星斑），
+          指针划过留流星拖尾，双击任意位置划过流星 */}
+      <StarTrail />
+
+      {/* 左侧：说清楚这个产品是什么，登录页也不浪费。 */}
       <section className="auth-stage hidden border-r border-line p-12 md:flex">
-        <StarTrail />
 
         <div className="auth-content flex w-full flex-col justify-between">
           <div>
-            <p className="font-serif text-[15px] tracking-tight text-ink">左文右题</p>
-            <p className="mt-1 text-[10.5px] tracking-[0.24em] text-ink-mute uppercase">
+            <p className="font-serif text-[21px] leading-none tracking-tight text-ink">左文右题</p>
+            <p className="mt-2 text-[12px] tracking-[0.26em] text-ink-mute uppercase">
               CET Reading Practice
             </p>
           </div>
