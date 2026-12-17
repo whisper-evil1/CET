@@ -3118,19 +3118,38 @@ html.page-turning body {
   width: var(--sz, 2px);
   height: var(--sz, 2px);
   color: var(--c, #a6392b);
-  border-radius: 50%;
-  background: currentColor;
   opacity: 0;
+  /* 外层只负责原地闪烁；刷新换位时的淡入交给内层，两套动画不抢同一个属性 */
   animation: authTwinkle var(--dur, 4s) ease-in-out var(--delay, 0s) infinite;
   will-change: opacity, transform;
 }
 
-.auth-star[data-k="dot"] {
-  box-shadow: 0 0 6px 0 rgba(166, 57, 43, 0.4);
+.auth-star-core {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border-radius: 50%;
+  background: currentColor;
+  animation: authStarIn 0.8s ease-out both;
+}
+
+@keyframes authStarIn {
+  from {
+    opacity: 0;
+    transform: scale(0.35);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+.auth-star[data-k="dot"] .auth-star-core {
+  box-shadow: 0 0 6px 0 rgba(180, 78, 58, 0.38);
 }
 
 /* 四角星：用 clip-path 裁一个十字星，免图片 */
-.auth-star[data-k="cross"] {
+.auth-star[data-k="cross"] .auth-star-core {
   border-radius: 0;
   clip-path: polygon(50% 0%, 61% 39%, 100% 50%, 61% 61%, 50% 100%, 39% 61%, 0% 50%, 39% 39%);
 }
@@ -3152,6 +3171,44 @@ html.page-turning body {
   74% {
     opacity: 0.8;
     transform: scale(1.06);
+  }
+}
+
+/* 自动划过的浅色流星：一道细长的暖白渐隐光线，朝右下斜落 */
+.auth-shoot {
+  position: absolute;
+  height: 1.5px;
+  border-radius: 999px;
+  background: linear-gradient(
+    90deg,
+    rgba(255, 250, 244, 0) 0%,
+    rgba(250, 232, 214, 0.28) 45%,
+    rgba(255, 246, 236, 0.72) 88%,
+    rgba(255, 252, 246, 0.9) 100%
+  );
+  filter: drop-shadow(0 0 5px rgba(236, 178, 146, 0.4));
+  opacity: 0;
+  transform-origin: 50% 50%;
+  transform: rotate(30deg);
+  animation: authShoot var(--sd, 1500ms) cubic-bezier(0.18, 0.6, 0.35, 1) both;
+  will-change: transform, opacity;
+  pointer-events: none;
+}
+
+@keyframes authShoot {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, 0, 0) rotate(30deg) scaleX(0.4);
+  }
+  12% {
+    opacity: 0.9;
+  }
+  70% {
+    opacity: 0.75;
+  }
+  100% {
+    opacity: 0;
+    transform: translate3d(var(--tx, 220px), var(--ty, 110px), 0) rotate(30deg) scaleX(1);
   }
 }
 
@@ -3443,6 +3500,12 @@ html.page-turning body {
   .auth-star {
     animation: none;
     opacity: 0.32;
+  }
+  .auth-star-core {
+    animation: none;
+  }
+  .auth-shoot {
+    display: none;
   }
   .auth-seg-thumb,
   .auth-btn-dark,

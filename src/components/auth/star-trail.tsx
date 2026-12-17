@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useRef, type CSSProperties } from "react";
+import { useEffect, useRef, useState, type CSSProperties } from "react";
 
 /**
  * 登录页左栏的氛围层：红褐色小星星闪烁 + 鼠标划过时的流星拖尾。
@@ -15,6 +15,8 @@ import { useEffect, useMemo, useRef, type CSSProperties } from "react";
  */
 
 type Star = {
+  /** 每次刷新换一个新 key，让节点重新挂载、播放淡入 */
+  key: number;
   x: number;
   y: number;
   size: number;
@@ -36,24 +38,30 @@ function mulberry32(seed: number) {
 }
 
 /** 红褐色系为主，偶尔一颗暖琥珀做亮点 */
-const STAR_COLORS = ["#a6392b", "#b4533c", "#8f3325", "#c96f52", "#a6392b", "#c98a4e"];
+const STAR_COLORS = ["#b54834", "#c0654b", "#a03c2c", "#cf7d5f", "#b54834", "#d0955c"];
+
+let starSeq = 0;
+
+function makeStar(rnd: () => number, cross: boolean): Star {
+  return {
+    key: ++starSeq,
+    // 百分比定位，窗口怎么变都跟着走
+    x: 3 + rnd() * 94,
+    y: 4 + rnd() * 92,
+    size: cross ? 8 + rnd() * 5 : 1.6 + rnd() * 2,
+    color: STAR_COLORS[Math.floor(rnd() * STAR_COLORS.length)],
+    delay: -rnd() * 6,
+    duration: 2.6 + rnd() * 3.4,
+    cross,
+  };
+}
 
 function buildStars(): Star[] {
   const rnd = mulberry32(20261217);
   const stars: Star[] = [];
   const COUNT = 46;
   for (let i = 0; i < COUNT; i++) {
-    const cross = i % 6 === 0; // 约 8 颗四角星，其余为小圆点
-    stars.push({
-      // 百分比定位，窗口怎么变都跟着走
-      x: 3 + rnd() * 94,
-      y: 4 + rnd() * 92,
-      size: cross ? 8 + rnd() * 5 : 1.6 + rnd() * 2,
-      color: STAR_COLORS[Math.floor(rnd() * STAR_COLORS.length)],
-      delay: -rnd() * 6,
-      duration: 2.6 + rnd() * 3.4,
-      cross,
-    });
+    stars.push(makeStar(rnd, i % 6 === 0)); // 约 8 颗四角星，其余为小圆点
   }
   return stars;
 }
@@ -61,13 +69,80 @@ function buildStars(): Star[] {
 type TrailPoint = { x: number; y: number; t: number; size: number };
 type Spark = { x: number; y: number; vx: number; vy: number; age: number; life: number; r: number; c: string };
 
+type Shooting = {
+  key: number;
+  x: number; // 起点百分比
+  y: number;
+  len: number;
+  dx: number;
+  dy: number;
+  dur: number;
+  delay: number;
+};
+
+let shootSeq = 0;
+
 const TRAIL_LIFE = 760; // 拖尾寿命 ms
 const MAX_POINTS = 90;
 const MAX_SPARKS = 80;
 
 export function StarTrail() {
-  const stars = useMemo(buildStars, []);
+  const [stars, setStars] = useState<Star[]>(buildStars);
+  const [shooting, setShooting] = useState<Shooting[]>([]);
   const canvasRef = useRef<HTMLCanvasElement>(null);
+
+  // 隔几秒划过一颗浅色流星，纯 CSS 位移 + 渐隐，播完即移除
+  useEffect(() => {
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    let spawnTimer = 0;
+    let alive = true;
+    const spawn = () => {
+      if (!alive) return;
+      const key = ++shootSeq;
+      const angle = (24 + Math.random() * 14) * (Math.PI / 180);
+      const dist = 200 + Math.random() * 90;
+      const life = 1400 + Math.random() * 500;
+      setShooting((prev) => [
+        ...prev.slice(-2),
+        {
+          key,
+          x: 4 + Math.random() * 62,
+          y: Math.random() * 46,
+          len: 90 + Math.random() * 60,
+          dx: Math.cos(angle) * dist,
+          dy: Math.sin(angle) * dist,
+          dur: life,
+          delay: 0,
+        },
+      ]);
+      window.setTimeout(() => {
+        setShooting((prev) => prev.filter((m) => m.key !== key));
+      }, life + 60);
+      spawnTimer = window.setTimeout(spawn, 2100 + Math.random() * 2400);
+    };
+    spawnTimer = window.setTimeout(spawn, 1200);
+    return () => {
+      alive = false;
+      window.clearTimeout(spawnTimer);
+    };
+  }, []);
+
+  // 闪烁的星星每隔一会儿随机挪几颗到新位置：换 key 重新挂载，配合 authStarIn 淡入
+  useEffect(() => {
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    const timer = window.setInterval(() => {
+      setStars((prev) => {
+        const next = prev.slice();
+        const n = 1 + Math.floor(Math.random() * 2);
+        for (let k = 0; k < n; k++) {
+          const idx = Math.floor(Math.random() * next.length);
+          next[idx] = makeStar(Math.random, next[idx].cross);
+        }
+        return next;
+      });
+    }, 1000);
+    return () => window.clearInterval(timer);
+  }, []);
 
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -117,7 +192,7 @@ export function StarTrail() {
         if (k <= 0) continue;
         // 极细分段也留一点线宽，避免长距离拖动时看起来断线
         const width = Math.max(0.6, b.size * (0.35 + k * 1.15));
-        ctx.strokeStyle = `rgba(178, 66, 44, ${k * k * 0.72})`;
+        ctx.strokeStyle = `rgba(206, 124, 98, ${k * k * 0.55})`;
         ctx.lineWidth = width;
         ctx.beginPath();
         ctx.moveTo(a.x, a.y);
@@ -126,7 +201,7 @@ export function StarTrail() {
 
         // 外圈柔光：同一条轨迹再铺一层便宜的暖色晕
         if (k > 0.35) {
-          ctx.strokeStyle = `rgba(214, 140, 96, ${k * 0.16})`;
+          ctx.strokeStyle = `rgba(233, 180, 146, ${k * 0.16})`;
           ctx.lineWidth = width * 3;
           ctx.stroke();
         }
@@ -138,9 +213,9 @@ export function StarTrail() {
         const hk = Math.max(0, 1 - (now - head.t) / 320);
         if (hk > 0) {
           const g = ctx.createRadialGradient(head.x, head.y, 0, head.x, head.y, 13);
-          g.addColorStop(0, `rgba(255, 240, 220, ${0.85 * hk})`);
-          g.addColorStop(0.35, `rgba(246, 190, 150, ${0.42 * hk})`);
-          g.addColorStop(1, "rgba(166, 57, 43, 0)");
+          g.addColorStop(0, `rgba(255, 246, 234, ${0.85 * hk})`);
+          g.addColorStop(0.35, `rgba(250, 206, 172, ${0.4 * hk})`);
+          g.addColorStop(1, "rgba(206, 124, 98, 0)");
           ctx.fillStyle = g;
           ctx.beginPath();
           ctx.arc(head.x, head.y, 13, 0, Math.PI * 2);
@@ -159,7 +234,7 @@ export function StarTrail() {
         const k = 1 - s.age / s.life;
         s.x += s.vx;
         s.y += s.vy;
-        ctx.fillStyle = `rgba(${s.c}, ${k * 0.65})`;
+        ctx.fillStyle = `rgba(${s.c}, ${k * 0.55})`;
         ctx.beginPath();
         ctx.arc(s.x, s.y, s.r * (0.5 + k * 0.5), 0, Math.PI * 2);
         ctx.fill();
@@ -209,7 +284,7 @@ export function StarTrail() {
           age: 0,
           life: 420 + Math.random() * 520,
           r: 0.8 + Math.random() * 1.5,
-          c: Math.random() < 0.3 ? "201, 138, 78" : "166, 57, 43",
+          c: Math.random() < 0.3 ? "220, 164, 110" : "202, 126, 100",
         });
       }
 
@@ -238,9 +313,9 @@ export function StarTrail() {
   return (
     <>
       <div className="auth-stars" aria-hidden="true">
-        {stars.map((s, i) => (
+        {stars.map((s) => (
           <span
-            key={i}
+            key={s.key}
             className="auth-star"
             data-k={s.cross ? "cross" : "dot"}
             style={
@@ -251,6 +326,26 @@ export function StarTrail() {
                 "--c": s.color,
                 "--dur": `${s.duration}s`,
                 "--delay": `${s.delay}s`,
+              } as CSSProperties
+            }
+          >
+            <span className="auth-star-core" />
+          </span>
+        ))}
+      </div>
+      <div className="auth-stars" aria-hidden="true">
+        {shooting.map((m) => (
+          <span
+            key={m.key}
+            className="auth-shoot"
+            style={
+              {
+                left: `${m.x}%`,
+                top: `${m.y}%`,
+                width: `${m.len}px`,
+                "--tx": `${m.dx}px`,
+                "--ty": `${m.dy}px`,
+                "--sd": `${m.dur}ms`,
               } as CSSProperties
             }
           />
