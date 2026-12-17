@@ -757,10 +757,15 @@ export function PetAssistant() {
       {
         label: "拆个句子",
         run: () => {
-          setInput("");
-          inputRef.current?.focus();
+          // 只换一句提示会像「点了没反应」：把示例句直接填进输入框并全选，
+          // 回车就能看拆解，想拆自己的句子直接打字覆盖即可
+          setInput("The book which I bought yesterday is very interesting.");
           patch("welcome", {
-            text: "把想拆的那句话发给我就行 —— 长难句、阅读里的某一句都可以。",
+            text: "示例句已经放进输入框了 —— 直接回车我就拆；换成你自己的句子也行。",
+          });
+          requestAnimationFrame(() => {
+            inputRef.current?.focus();
+            inputRef.current?.select();
           });
         },
       },
