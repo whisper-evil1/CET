@@ -341,9 +341,8 @@ export function LoginForm({
   /**
    * 演示账号一键登录。
    *
-   * 不先「填入再让用户点登录」：给评委看的时候，每多一次点击就多一次出错机会，
-   * 而且填进去的明文密码会让人以为要自己核对一遍。
-   *
+   * 点链接后先把邮箱和密码真实写进上面的输入框（受控 state），留一小段
+   * 停顿让人看清填了什么，再自动提交——既是「一键填入」，也是「一键登录」。
    * 失败时不重复「密码不对」这种没用的提示——演示号被重置是平台侧的事，
    * 用户能做的只有换一个入口，所以直接给换入口的办法。
    */
@@ -355,6 +354,9 @@ export function LoginForm({
     setMode("login");
     setEmail(account.email);
     setPassword(account.password);
+
+    // 让人看见账号密码被填进表单，再自动提交；过短会像没填，过长像卡住
+    await new Promise((resolve) => setTimeout(resolve, 420));
 
     try {
       /**
@@ -373,7 +375,7 @@ export function LoginForm({
       setDemoError(
         account.key === "admin"
           ? `管理员账号这次没进去（${detail}）。若线上刚改过口令，按 .env 里的 ADMIN_BOOTSTRAP_PASSWORD 为准，或先用学生视角体验。`
-          : `演示账号这次没进去（${detail}）。用下面的表单注册一个新账号，功能完全一样。`,
+          : `演示账号这次没进去（${detail}）。用上面的表单注册一个新账号，功能完全一样。`,
       );
       setDemoBusy(null);
     }
@@ -389,17 +391,21 @@ export function LoginForm({
    */
   if (mode === "reset") {
     return (
-      <ResetPassword
-        initialEmail={email}
-        onBack={() => switchMode("login")}
-        onLogin={(accountEmail, accountPassword) =>
-          loginWithPassword(
-            accountEmail,
-            accountPassword,
-            "新密码没通过登录校验（可能是网络或会话签发那一步出了问题），密码本身已经改好了",
-          )
-        }
-      />
+      <div className="auth-login-stack">
+        <div className="auth-card">
+          <ResetPassword
+            initialEmail={email}
+            onBack={() => switchMode("login")}
+            onLogin={(accountEmail, accountPassword) =>
+              loginWithPassword(
+                accountEmail,
+                accountPassword,
+                "新密码没通过登录校验（可能是网络或会话签发那一步出了问题），密码本身已经改好了",
+              )
+            }
+          />
+        </div>
+      </div>
     );
   }
 
@@ -413,7 +419,10 @@ export function LoginForm({
         : "手机或邮箱收码即可，新用户自动创建账号";
 
   return (
-    <div className="w-full">
+    <div className="auth-login-stack">
+      {/* 玻璃卡只装分段切换和表单；演示账号链接移到卡片下方，不撑高卡片 */}
+      <div className="auth-card">
+        <div className="w-full">
       {/* 分段切换：玻璃胶囊外壳 + 弹簧滑块，底下 data-index 决定滑块停靠位置 */}
       <div
         className="auth-seg mb-5"
@@ -443,29 +452,6 @@ export function LoginForm({
       </div>
 
       <div key={mode} className="auth-pane">
-      {/*
-        演示账号放在标题之前：打开登录页第一块内容就是它，
-        评委不用滚动、不用先看一堆说明就知道怎么进去。
-        注册/验证码两个页签下不显示——那时候用户已经决定用自己的号了。
-      */}
-      {mode === "login" && (
-        <>
-          <DemoLogin
-            onLogin={(account) => void handleDemoLogin(account)}
-            busyKey={demoBusy}
-            disabled={!mounted}
-            error={demoError}
-          />
-          <div className="mb-5 flex items-center gap-3">
-            <span className="h-px flex-1 bg-line" />
-            <span className="shrink-0 text-[10.5px] tracking-[0.16em] text-ink-mute">
-              或用自己的账号
-            </span>
-            <span className="h-px flex-1 bg-line" />
-          </div>
-        </>
-      )}
-
       <h2 className="font-serif text-[24px] leading-tight text-ink">{headline}</h2>
       <p className="mt-1.5 text-[12.5px] text-ink-mute">{subline}</p>
 
@@ -637,6 +623,25 @@ export function LoginForm({
                 : "验证码登录"}
         </button>
       </form>
+      </div>
+        </div>
+      </div>
+
+      {/*
+        演示账号链接压在玻璃卡下方：不占表单高度，登录卡片因此更紧凑。
+        注册/验证码页签下不显示，但保留同高占位 —— 否则卡片会在右栏上下跳，
+        「框固定」就不成立了。
+      */}
+      <div
+        className={`auth-demo-under${mode !== "login" ? " is-hidden" : ""}`}
+        aria-hidden={mode !== "login"}
+      >
+        <DemoLogin
+          onLogin={(account) => void handleDemoLogin(account)}
+          busyKey={demoBusy}
+          disabled={!mounted}
+          error={demoError}
+        />
       </div>
     </div>
   );

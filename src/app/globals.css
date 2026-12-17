@@ -3103,6 +3103,12 @@ html.page-turning body {
 .auth-stage > .auth-content {
   position: relative;
   z-index: 3;
+  /* 让透明区域把指针让给下方的单词银河：只有真正可点的标语按钮接管事件 */
+  pointer-events: none;
+}
+
+.auth-stage > .auth-content button {
+  pointer-events: auto;
 }
 
 /* 全屏星层：固定在视口，压在左右两栏底色之上、内容与玻璃卡之下；
@@ -3278,11 +3284,20 @@ html.page-turning body {
     linear-gradient(180deg, #fbf9f5 0%, #f7f2ea 100%);
 }
 
+/* 右栏容器：玻璃卡 + 卡片下方的演示链接，整体垂直居中 */
+.auth-login-stack {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  width: 100%;
+  max-width: 400px;
+}
+
 .auth-card {
   position: relative;
   z-index: 5;
   width: 100%;
-  max-width: 420px;
+  max-width: 400px;
   padding: 22px 24px;
   border-radius: 28px;
   background: linear-gradient(
@@ -3392,8 +3407,10 @@ html.page-turning body {
   outline-offset: 2px;
 }
 
-/* 表单区域切换：淡入 + 轻微上浮，不抢夺注意力 */
+/* 表单区域切换：淡入 + 轻微上浮，不抢夺注意力；固定最小高度，
+   登录 / 注册 / 验证码三个页签切换时玻璃卡尺寸不跳 */
 .auth-pane {
+  min-height: 362px;
   animation: authPaneIn 0.34s cubic-bezier(0.16, 1, 0.3, 1) both;
 }
 
@@ -3408,35 +3425,74 @@ html.page-turning body {
   }
 }
 
-/* ---------- 演示卡：玻璃子面板 ---------- */
-.auth-demo {
-  border-radius: 18px;
-  background: linear-gradient(160deg, rgba(255, 255, 255, 0.62), rgba(255, 249, 242, 0.36));
-  border: 1px solid rgba(255, 255, 255, 0.78);
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.9),
-    0 10px 26px -20px rgba(88, 42, 28, 0.4),
-    0 0 0 1px rgba(166, 57, 43, 0.08);
-  -webkit-backdrop-filter: blur(16px) saturate(160%);
-  backdrop-filter: blur(16px) saturate(160%);
+/* ---------- 演示账号：玻璃卡下方一条细线 + 两个文字链接 ---------- */
+.auth-demo-under {
+  width: 100%;
+  margin-top: 13px;
+  padding: 0 6px;
 }
 
-.auth-demo-row {
-  border-radius: 12px;
-  background: linear-gradient(165deg, rgba(255, 255, 255, 0.7), rgba(255, 250, 244, 0.42));
-  border: 1px solid rgba(166, 57, 43, 0.11);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.85);
+/* 注册 / 验证码页签：只隐藏内容，保留占位，让整叠高度不变、卡片不上下跳 */
+.auth-demo-under.is-hidden {
+  visibility: hidden;
+  pointer-events: none;
+}
+
+.auth-demo-link {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 5px;
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: pointer;
+  font-size: 11.5px;
+  line-height: 1.5;
+  color: var(--color-ink-soft);
   transition:
-    border-color 0.22s ease,
-    box-shadow 0.22s ease,
-    transform 0.22s ease;
+    color 0.2s ease,
+    opacity 0.2s ease;
 }
 
-.auth-demo-row:hover {
-  border-color: rgba(166, 57, 43, 0.3);
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.9),
-    0 8px 18px -14px rgba(166, 57, 43, 0.45);
+.auth-demo-link > span:first-child {
+  color: var(--color-accent);
+  text-decoration: underline;
+  text-decoration-color: rgba(166, 57, 43, 0.32);
+  text-decoration-thickness: 1px;
+  text-underline-offset: 4px;
+  transition: text-decoration-color 0.22s ease;
+}
+
+.auth-demo-link:hover:not(:disabled) > span:first-child,
+.auth-demo-link:focus-visible > span:first-child {
+  text-decoration-color: var(--color-accent);
+}
+
+.auth-demo-link-mail {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 9.5px;
+  color: var(--color-ink-mute);
+}
+
+.auth-demo-link-arrow {
+  display: inline-block;
+  color: var(--color-accent);
+  transition: transform 0.22s cubic-bezier(0.22, 0.8, 0.3, 1);
+}
+
+.auth-demo-link:hover:not(:disabled) .auth-demo-link-arrow {
+  transform: translateX(3px);
+}
+
+.auth-demo-link:disabled {
+  cursor: default;
+  opacity: 0.55;
+}
+
+.auth-demo-link:focus-visible {
+  outline: 2px solid var(--color-accent);
+  outline-offset: 3px;
+  border-radius: 3px;
 }
 
 /* ---------- 深色玻璃按钮（主提交 / 演示进入） ---------- */
@@ -3523,6 +3579,10 @@ html.page-turning body {
     padding: 20px 18px 20px;
     border-radius: 24px;
   }
+  /* 窄屏单列时登录页签换行最多，以它的高度为基准锁死三页签 */
+  .auth-pane {
+    min-height: 392px;
+  }
 }
 
 /* 左栏主标语开关（HeroTagline）：默认英文，点一下切中文。
@@ -3568,6 +3628,73 @@ html.page-turning body {
   }
 }
 
+/* ---------- 单词银河（WordGalaxy） ----------
+   固定在视口中央的一层（z2）：高于纸面与星层，低于左栏文案(z3)、流星(z4)、
+   玻璃卡(z5)。所以它只是从标语与表单之间的留白穿过，永远不会盖住它们。
+   两圈词由 JS 每帧写入 transform；这里只管字、轨道线、核心柔光与凸显态。 */
+.wg-root {
+  position: fixed;
+  inset: 0;
+  z-index: 2;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.wg-stage {
+  position: absolute;
+  left: 52.5%;
+  top: 50%;
+  width: 0;
+  height: 0;
+  --wg-r: 665px;
+}
+
+/* 只有单词：词带之间靠透视叠压、穿插，不画轨道线也不加核心光斑 */
+.wg-word {
+  position: absolute;
+  left: 0;
+  top: 0;
+  padding: 2px 5px;
+  white-space: nowrap;
+  font-size: 12px;
+  line-height: 1;
+  pointer-events: auto;
+  cursor: default;
+  user-select: none;
+  will-change: transform, opacity;
+}
+
+.wg-word-text {
+  display: inline-block;
+  font-family:
+    "Iowan Old Style", "Palatino Linotype", Palatino, "Book Antiqua", Georgia,
+    "Times New Roman", "Songti SC", serif;
+  font-weight: 400;
+  letter-spacing: 0.055em;
+  color: rgba(166, 57, 43, 0.64);
+  transform-origin: 50% 50%;
+  transition:
+    color 0.32s ease,
+    transform 0.34s cubic-bezier(0.22, 1.18, 0.36, 1),
+    text-shadow 0.32s ease,
+    letter-spacing 0.32s ease;
+}
+
+/* 停在词上满 1.5s：红褐色 + 加粗 + 轻微放大 + 暖光 */
+.wg-word.is-on .wg-word-text {
+  color: #8f2d1e;
+  font-weight: 700;
+  transform: scale(1.24);
+  letter-spacing: 0.075em;
+  text-shadow: 0 0 16px rgba(166, 57, 43, 0.22);
+}
+
+@media (max-width: 899px) {
+  .wg-root {
+    display: none;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .auth-star {
     animation: none;
@@ -3581,7 +3708,9 @@ html.page-turning body {
   }
   .auth-seg-thumb,
   .auth-btn-dark,
-  .auth-demo-row {
+  .auth-demo-link,
+  .auth-demo-link-arrow,
+  .wg-word-text {
     transition: none;
   }
   .auth-pane {

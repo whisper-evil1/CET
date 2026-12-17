@@ -1,0 +1,685 @@
+"use client";
+
+import { useEffect, useRef, useState } from "react";
+
+/**
+ * 登录页 · 单词银河（CET 四六级词汇大环）。
+ *
+ * 形状：**超级大环**，从侧上方看过去的整条椭圆 —— 6 条同心但倾角 / 扁率各不
+ * 相同的词带（半径 1.0 → 0.55 R，字数 45 / 43 / 41 / 39 / 35 / 33，共 236 个
+ * 四六级词汇）穿插、堆叠成一条厚实的单词环；没有轨道线、没有别的装饰，整条
+ * 银河只由单词组成。近侧词更大更实，远侧更小更淡，按真实透视缩放。
+ *
+ * 遮挡：大环横跨整页，右半边直接被玻璃卡盖住（卡片本身是半透明磨砂，环从背后
+ * 透出柔化影子）；左栏的标语 / 说明 / 品牌 / 底部标签与演示账号链接、宠物这些
+ * 纸面上的文字不做磨砂，落在它们身上的词直接隐藏并让出指针，保证不压字、不抢
+ * 点击。所以环可以做得非常大，却始终不挡住重要内容。
+ *
+ * 交互：
+ *   - 鼠标停在一个单词上满 1.5 秒 → 该词以红褐色加粗凸显，整条银河停止自转；
+ *   - 鼠标移开 → 取消凸显、恢复自转；
+ *   - 不到 1.5 秒就离开 → 什么都不发生。
+ *
+ * 实现取舍：
+ *   - 170 个词用 DOM + rAF 直接写 transform，不用 canvas：逐词 hover 命中、
+ *     字重与颜色变化最直接，文字也永远清晰。
+ *   - 遮挡用逐词 AABB 判定（每 180ms 重读一次受保护区域，尺寸变化即刷新），
+ *     不走 CSS mask：任意形状的文字行都能精确避让，且隐藏的词 pointer-events
+ *     一并关掉，不会隔着标语 / 链接抢点击。
+ *   - 固定层 z-index 2：在纸面星层之上，在左栏文案(z3)、流星(z4)、玻璃卡(z5)之下。
+ *   - 窄屏（< 900px）直接不显示：小屏没有让大环舒展的空间。
+ */
+
+type Rect = { l: number; t: number; r: number; b: number };
+
+type RingWord = {
+  id: string;
+  text: string;
+  size: number;
+  baseAngle: number;
+  /** 该词所在词带的半径比例（相对整条银河半径 R） */
+  radius: number;
+  speed: number;
+  elevationSin: number;
+  elevationCos: number;
+  cosTilt: number;
+  sinTilt: number;
+};
+
+type Band = {
+  key: string;
+  radius: number;
+  /** 侧面俯视角（度）：越小椭圆越扁、越像从侧面看 */
+  elevation: number;
+  /** 椭圆斜放角度（度）：负值右高左低 */
+  tilt: number;
+  speed: number;
+  angleOffset: number;
+  size: number;
+  words: string[];
+};
+
+const BANDS: Band[] = [
+  {
+    key: "a",
+    radius: 1.0,
+    elevation: 31,
+    tilt: -21,
+    speed: 1.0,
+    angleOffset: 0.0,
+    size: 12.2,
+    words: [
+      "abandon",
+      "ability",
+      "absorb",
+      "academic",
+      "accurate",
+      "achieve",
+      "acquire",
+      "adapt",
+      "advocate",
+      "analyze",
+      "anticipate",
+      "apparent",
+      "approach",
+      "assess",
+      "assume",
+      "available",
+      "benefit",
+      "capable",
+      "clarify",
+      "commit",
+      "complex",
+      "concentrate",
+      "conclude",
+      "confident",
+      "consequence",
+      "constant",
+      "contribute",
+      "convince",
+      "crucial",
+      "curious",
+      "declare",
+      "define",
+      "demonstrate",
+      "derive",
+      "access",
+      "account",
+      "admit",
+      "afford",
+      "alter",
+      "aim",
+      "appeal",
+      "apply",
+      "arise",
+      "arrange",
+      "aspect",
+    ],
+  },
+  {
+    key: "b",
+    radius: 0.91,
+    elevation: 26,
+    tilt: -26,
+    speed: 1.07,
+    angleOffset: 0.16,
+    size: 11.8,
+    words: [
+      "deserve",
+      "determine",
+      "distinguish",
+      "dominate",
+      "eliminate",
+      "emerge",
+      "emphasize",
+      "enhance",
+      "evaluate",
+      "eventually",
+      "evidence",
+      "exceed",
+      "expand",
+      "explore",
+      "expose",
+      "external",
+      "familiar",
+      "feature",
+      "flexible",
+      "fluctuate",
+      "fundamental",
+      "generate",
+      "genuine",
+      "gradually",
+      "guarantee",
+      "highlight",
+      "identify",
+      "ignore",
+      "illustrate",
+      "impact",
+      "implement",
+      "imply",
+      "impress",
+      "improve",
+      "include",
+      "increase",
+      "independent",
+      "judge",
+      "launch",
+      "limit",
+      "locate",
+      "manage",
+      "mention",
+    ],
+  },
+  {
+    key: "c",
+    radius: 0.82,
+    elevation: 29,
+    tilt: -17,
+    speed: 1.14,
+    angleOffset: 0.33,
+    size: 11.4,
+    words: [
+      "impose",
+      "indicate",
+      "inevitable",
+      "influence",
+      "initial",
+      "inspire",
+      "maintain",
+      "modify",
+      "motivate",
+      "negotiate",
+      "obtain",
+      "obvious",
+      "occupy",
+      "occur",
+      "opportunity",
+      "optimistic",
+      "participate",
+      "perceive",
+      "persist",
+      "perspective",
+      "phenomenon",
+      "potential",
+      "precise",
+      "predict",
+      "preserve",
+      "previous",
+      "primary",
+      "principle",
+      "priority",
+      "proceed",
+      "process",
+      "produce",
+      "profession",
+      "profit",
+      "progress",
+      "prove",
+      "provide",
+      "publish",
+      "purchase",
+      "range",
+      "reduce",
+    ],
+  },
+  {
+    key: "d",
+    radius: 0.73,
+    elevation: 27.5,
+    tilt: -24,
+    speed: 1.22,
+    angleOffset: 0.49,
+    size: 11.0,
+    words: [
+      "promote",
+      "propose",
+      "pursue",
+      "react",
+      "recognize",
+      "recommend",
+      "reflect",
+      "reject",
+      "relevant",
+      "reliable",
+      "remarkable",
+      "require",
+      "resemble",
+      "reveal",
+      "significant",
+      "similar",
+      "specific",
+      "stable",
+      "strategy",
+      "substantial",
+      "sufficient",
+      "suggest",
+      "sustain",
+      "temporary",
+      "tendency",
+      "transform",
+      "transmit",
+      "ultimate",
+      "transfer",
+      "transport",
+      "treasure",
+      "trend",
+      "typical",
+      "undergo",
+      "underline",
+      "understand",
+      "undertake",
+      "unless",
+      "update",
+    ],
+  },
+  {
+    key: "e",
+    radius: 0.64,
+    elevation: 30,
+    tilt: -19,
+    speed: 1.3,
+    angleOffset: 0.65,
+    size: 10.5,
+    words: [
+      "unique",
+      "urgent",
+      "vary",
+      "virtual",
+      "visible",
+      "vital",
+      "abundant",
+      "accelerate",
+      "accommodate",
+      "accomplish",
+      "accumulate",
+      "adequate",
+      "adjust",
+      "admire",
+      "alternative",
+      "ambitious",
+      "annual",
+      "appropriate",
+      "approve",
+      "approximate",
+      "arbitrary",
+      "artificial",
+      "assign",
+      "assist",
+      "attempt",
+      "attach",
+      "attention",
+      "attract",
+      "balance",
+      "barrier",
+      "behavior",
+      "belief",
+      "budget",
+      "burden",
+      "calculate",
+    ],
+  },
+  {
+    key: "f",
+    radius: 0.55,
+    elevation: 27,
+    tilt: -22.5,
+    speed: 1.38,
+    angleOffset: 0.8,
+    size: 10.0,
+    words: [
+      "associate",
+      "attribute",
+      "authority",
+      "automatic",
+      "aware",
+      "boundary",
+      "campaign",
+      "capacity",
+      "category",
+      "challenge",
+      "characteristic",
+      "circumstance",
+      "classify",
+      "collapse",
+      "combine",
+      "commercial",
+      "communicate",
+      "community",
+      "compensate",
+      "compete",
+      "complicated",
+      "component",
+      "compose",
+      "comprehensive",
+      "conduct",
+      "confirm",
+      "conflict",
+      "conscious",
+      "consume",
+      "contemporary",
+      "contract",
+      "contrast",
+      "convert",
+    ],
+  },
+];
+
+function buildWords(): RingWord[] {
+  const list: RingWord[] = [];
+  for (const band of BANDS) {
+    const elev = (band.elevation * Math.PI) / 180;
+    const tilt = (band.tilt * Math.PI) / 180;
+    band.words.forEach((text, i) => {
+      list.push({
+        id: `${band.key}-${i}`,
+        text,
+        size: band.size,
+        baseAngle: (Math.PI * 2 * i) / band.words.length + band.angleOffset,
+        radius: band.radius,
+        speed: band.speed,
+        elevationSin: Math.sin(elev),
+        elevationCos: Math.cos(elev),
+        cosTilt: Math.cos(tilt),
+        sinTilt: Math.sin(tilt),
+      });
+    });
+  }
+  return list;
+}
+
+const WORDS = buildWords();
+
+/** 与 CSS 里 .wg-stage 的 left / top 保持一致（52.5% / 50%） */
+const STAGE_X_RATIO = 0.525;
+const STAGE_Y_RATIO = 0.5;
+/** 外圈约 118 秒转一圈：大环慢转，够大气也不抢注意力 */
+const RAD_PER_SEC = (Math.PI * 2) / 118;
+/** 横向收窄系数：整条环横向压到 0.86，不铺满整屏但仍是大气的大环 */
+const X_STRETCH = 0.86;
+/** 相机距离（以整条银河半径 R 为单位）：近大远小，但不过分夸张 */
+const CAMERA_DISTANCE = 4;
+const HOVER_MS = 1500;
+/** 词与受保护界面区域之间的安全留白（px） */
+const PROTECT_PAD = 8;
+/** 等待 1.5s 期间指针可偏离该词的余量（px） */
+const PENDING_PAD = 18;
+/** 已凸显后指针离开该词周围多远才取消（px）：大环上词 1.5s 最多漂移约 65px */
+const ACTIVE_LEAVE_PAD = 78;
+
+/** 不能被银河压住 / 透出来的界面区域 */
+const PROTECT_SELECTOR = [
+  ".auth-tagline-line",
+  ".auth-tagline-hint",
+  ".auth-content p",
+  ".auth-tag",
+  ".auth-demo-under",
+  ".pet-root",
+].join(",");
+
+function computeRadius() {
+  // 超级大环：1440 宽约 665px，1366 高 768 时约 599px，1280 宽约 595px；
+  // 环心偏右（52.5%）且横向 ×0.86 收窄，既不用铺满整屏，也让登录框右侧露出一段弧
+  return Math.min(window.innerWidth * 0.465, window.innerHeight * 0.78, 665);
+}
+
+export function WordGalaxy() {
+  const stageRef = useRef<HTMLDivElement>(null);
+  const wordRefs = useRef<Array<HTMLSpanElement | null>>([]);
+  const angleRef = useRef(0);
+  const frozenRef = useRef(false);
+  const activeIdRef = useRef<string | null>(null);
+  const hoverIdRef = useRef<string | null>(null);
+  const hoverTimerRef = useRef<number | null>(null);
+  /** 进入单词时的指针位置与最新指针位置：用于判断「人是否还停在词上」 */
+  const entryRef = useRef<{ x: number; y: number } | null>(null);
+  const pointerRef = useRef<{ x: number; y: number } | null>(null);
+  const [activeId, setActiveId] = useState<string | null>(null);
+
+  // 自动旋转 + 每帧把三圈词沿各自侧视椭圆做透视投影，并做界面遮挡
+  useEffect(() => {
+    const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    let raf = 0;
+    let last = 0;
+    /** 每个词未缩放时的盒子尺寸（offsetWidth/Height），避免每帧强制回流 */
+    let sizes: Array<{ w: number; h: number }> = [];
+    let protectRects: Rect[] = [];
+    let lastProtectRead = -Infinity;
+
+    const measure = () => {
+      sizes = WORDS.map((_, i) => {
+        const el = wordRefs.current[i];
+        return el ? { w: el.offsetWidth, h: el.offsetHeight } : { w: 0, h: 0 };
+      });
+    };
+
+    const readProtected = () => {
+      const rects: Rect[] = [];
+      document.querySelectorAll(PROTECT_SELECTOR).forEach((node) => {
+        const el = node as HTMLElement;
+        const style = window.getComputedStyle(el);
+        if (style.display === "none" || style.visibility === "hidden" || parseFloat(style.opacity) === 0) {
+          return;
+        }
+        const r = el.getBoundingClientRect();
+        if (r.width > 1 && r.height > 1) {
+          rects.push({ l: r.left, t: r.top, r: r.right, b: r.bottom });
+        }
+      });
+      protectRects = rects;
+    };
+
+    const refreshGeometry = () => {
+      measure();
+      readProtected();
+      lastProtectRead = performance.now();
+    };
+
+    const place = () => {
+      const stage = stageRef.current;
+      if (!stage) return;
+      const R = computeRadius();
+      stage.style.setProperty("--wg-r", `${R}px`);
+      const cx = window.innerWidth * STAGE_X_RATIO;
+      const cy = window.innerHeight * STAGE_Y_RATIO;
+
+      for (let i = 0; i < WORDS.length; i++) {
+        const w = WORDS[i];
+        const el = wordRefs.current[i];
+        if (!el) continue;
+        const a = w.baseAngle + angleRef.current * w.speed;
+        const cosA = Math.cos(a);
+        const sinA = Math.sin(a);
+
+        // 环面坐标：x 水平，z 指向观察者（+ 为近侧）
+        // 侧视压低：屏幕纵向 = z * sin(俯视角)；深度 = z * cos(俯视角)
+        const depthFactor = sinA * w.elevationCos;
+        const persp = CAMERA_DISTANCE / (CAMERA_DISTANCE - depthFactor * w.radius);
+        const px = cosA * R * w.radius * persp * X_STRETCH;
+        const py = sinA * w.elevationSin * R * w.radius * persp;
+
+        // 每条词带按自己的斜放角度旋转
+        const x = px * w.cosTilt - py * w.sinTilt;
+        const y = px * w.sinTilt + py * w.cosTilt;
+
+        // 界面遮挡：词的四角落到玻璃卡 / 标语 / 说明等区域里就隐藏并让出指针
+        const halfW = ((sizes[i]?.w ?? 0) / 2) * persp;
+        const halfH = ((sizes[i]?.h ?? 0) / 2) * persp;
+        const wl = cx + x - halfW;
+        const wr = cx + x + halfW;
+        const wt = cy + y - halfH;
+        const wb = cy + y + halfH;
+        let masked = false;
+        for (let k = 0; k < protectRects.length; k++) {
+          const pr = protectRects[k];
+          if (
+            wr > pr.l - PROTECT_PAD &&
+            wl < pr.r + PROTECT_PAD &&
+            wb > pr.t - PROTECT_PAD &&
+            wt < pr.b + PROTECT_PAD
+          ) {
+            masked = true;
+            break;
+          }
+        }
+
+        let isOn = activeIdRef.current === w.id;
+        if (masked && isOn) {
+          // 页签 / 语言切换导致受保护区域变化，凸显中的词被挡时及时松手
+          activeIdRef.current = null;
+          frozenRef.current = false;
+          setActiveId(null);
+          isOn = false;
+        }
+
+        const front = (sinA + 1) / 2;
+        el.style.transform = `translate3d(calc(${x.toFixed(2)}px - 50%), calc(${y.toFixed(2)}px - 50%), 0) scale(${persp.toFixed(3)})`;
+        el.style.opacity = masked ? "0" : isOn ? "1" : (0.36 + 0.58 * front).toFixed(3);
+        el.style.pointerEvents = masked ? "none" : "auto";
+        el.style.zIndex = isOn ? "99" : String(Math.round(front * 30));
+      }
+    };
+
+    const tick = (now: number) => {
+      if (!last) last = now;
+      const dt = Math.min((now - last) / 1000, 0.05);
+      last = now;
+      if (!frozenRef.current && !reduce) {
+        angleRef.current += dt * RAD_PER_SEC;
+      }
+      if (now - lastProtectRead > 180) {
+        readProtected();
+        lastProtectRead = now;
+      }
+      place();
+      raf = window.requestAnimationFrame(tick);
+    };
+
+    measure();
+    readProtected();
+    place();
+    // 字体加载完后宽度会变，重新量一次词的盒子
+    void document.fonts?.ready.then(() => {
+      measure();
+      place();
+    });
+    window.addEventListener("resize", refreshGeometry);
+    raf = window.requestAnimationFrame(tick);
+
+    return () => {
+      window.cancelAnimationFrame(raf);
+      window.removeEventListener("resize", refreshGeometry);
+      if (hoverTimerRef.current) {
+        window.clearTimeout(hoverTimerRef.current);
+        hoverTimerRef.current = null;
+      }
+    };
+  }, []);
+
+  const clearHoverTimer = () => {
+    if (hoverTimerRef.current) {
+      window.clearTimeout(hoverTimerRef.current);
+      hoverTimerRef.current = null;
+    }
+  };
+
+  const cancelPending = () => {
+    clearHoverTimer();
+    hoverIdRef.current = null;
+    entryRef.current = null;
+  };
+
+  // 全局指针跟踪：
+  //   - 等待 1.5s 期间：指针真正离开那个词（跟着它缓慢移动也算停住）→ 取消；
+  //     鼠标按住不动时词自己滑走不算离开，到点仍会凸显并冻结。
+  //   - 已凸显冻结后：指针离开该词周围一大圈（覆盖 1.5s 内的漂移距离）→
+  //     取消凸显并恢复自转。
+  useEffect(() => {
+    const onMove = (event: PointerEvent) => {
+      pointerRef.current = { x: event.clientX, y: event.clientY };
+      const active = activeIdRef.current;
+      if (active) {
+        const index = WORDS.findIndex((w) => w.id === active);
+        const el = index >= 0 ? wordRefs.current[index] : null;
+        if (el) {
+          const r = el.getBoundingClientRect();
+          const outside =
+            event.clientX < r.left - ACTIVE_LEAVE_PAD ||
+            event.clientX > r.right + ACTIVE_LEAVE_PAD ||
+            event.clientY < r.top - ACTIVE_LEAVE_PAD ||
+            event.clientY > r.bottom + ACTIVE_LEAVE_PAD;
+          if (outside) {
+            activeIdRef.current = null;
+            frozenRef.current = false;
+            setActiveId(null);
+          }
+        }
+        return;
+      }
+      const pending = hoverIdRef.current;
+      if (pending) {
+        const index = WORDS.findIndex((w) => w.id === pending);
+        const el = index >= 0 ? wordRefs.current[index] : null;
+        if (!el) {
+          cancelPending();
+          return;
+        }
+        const r = el.getBoundingClientRect();
+        const outside =
+          event.clientX < r.left - PENDING_PAD ||
+          event.clientX > r.right + PENDING_PAD ||
+          event.clientY < r.top - PENDING_PAD ||
+          event.clientY > r.bottom + PENDING_PAD;
+        if (outside) cancelPending();
+      }
+    };
+    window.addEventListener("pointermove", onMove, { passive: true });
+    return () => window.removeEventListener("pointermove", onMove);
+  }, []);
+
+  const handleEnter = (word: RingWord, index: number) => (event: React.PointerEvent<HTMLSpanElement>) => {
+    if (event.pointerType === "touch") return;
+    if (activeIdRef.current) return;
+    if (hoverIdRef.current === word.id) return;
+    clearHoverTimer();
+    hoverIdRef.current = word.id;
+    entryRef.current = { x: event.clientX, y: event.clientY };
+    pointerRef.current = { x: event.clientX, y: event.clientY };
+
+    hoverTimerRef.current = window.setTimeout(() => {
+      hoverTimerRef.current = null;
+      if (hoverIdRef.current !== word.id) return;
+      const el = wordRefs.current[index];
+      if (!el) return;
+      // 词在 1.5s 里可能正好转到标语 / 卡片后面：被遮住就不算停在它上面
+      if (parseFloat(window.getComputedStyle(el).opacity) < 0.1) {
+        cancelPending();
+        return;
+      }
+      hoverIdRef.current = null;
+      entryRef.current = null;
+      frozenRef.current = true;
+      activeIdRef.current = word.id;
+      setActiveId(word.id);
+    }, HOVER_MS);
+  };
+
+  return (
+    <div className="wg-root" aria-hidden="true">
+      <div ref={stageRef} className="wg-stage">
+        {WORDS.map((word, index) => (
+          <span
+            key={word.id}
+            ref={(el) => {
+              wordRefs.current[index] = el;
+            }}
+            className={`wg-word${activeId === word.id ? " is-on" : ""}`}
+            style={{ fontSize: `${word.size}px` }}
+            onPointerEnter={handleEnter(word, index)}
+          >
+            <span className="wg-word-text">{word.text}</span>
+          </span>
+        ))}
+      </div>
+    </div>
+  );
+}

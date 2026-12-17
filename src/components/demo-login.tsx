@@ -1,18 +1,18 @@
 "use client";
 
 /**
- * 演示账号一键登录卡片（比赛演示期用，可整体移除）。
+ * 演示账号一键登录（比赛演示期用，可整体移除）。
  *
  * 为什么单独一个文件：这是临时功能，比赛结束后要能干净删掉。
  * 移除方式：删除本文件 + `login-form.tsx` 里两处引用
  * （`import { DemoLogin } ...` 和 `<DemoLogin ... />`）。别处没有依赖。
  *
  * 设计取舍：
- *   - 放在表单**上方**：打开登录页第一眼就看到，评委不用滚动、不用注册。
- *   - 账号密码明文显示：这是公开的演示号，藏着反而让人要去翻文档。
- *   - 单点直达：点按钮直接登录，不需要「先填入再点登录」两步。
- *   - 两个身份并列：学生视角看刷题体验，管理员视角直接进用户数据看板。
- *     评委要确认「这产品有后端」，让他多点两次才找到后台就没意义了。
+ *   - 压在登录表单**下方**：不抢主表单的视觉重心，卡片高度也更克制；
+ *     评委扫完一眼表单，往下就能看到演示入口。
+ *   - 只留两条文字链接（角色 + 邮箱）：比两张演示卡片省掉两百多像素高度，
+ *     点击后仍是一键：先填入邮箱密码让人看见，再自动提交登录。
+ *   - 账号密码明文展示改为 title 提示：演示号是公开的，但不必一直占版面。
  */
 
 export type DemoAccount = {
@@ -63,68 +63,52 @@ export function DemoLogin({
 }: {
   /** 由登录页提供，复用同一套登录流程，避免两处实现走岔 */
   onLogin: (account: DemoAccount) => void;
-  /** 正在进入哪个账号；null 表示空闲。两个按钮各自显示进度 */
+  /** 正在进入哪个账号；null 表示空闲。两个链接各自显示进度 */
   busyKey: DemoAccount["key"] | null;
   /** 页面还没挂载完成时禁用：此时点了不会有反应，禁掉比假死好 */
   disabled: boolean;
   error: string | null;
 }) {
   return (
-    <section
-      aria-label="演示账号"
-      className="auth-demo mb-5 p-4"
-    >
-      <div className="flex items-baseline justify-between gap-2">
-        <p className="text-[10.5px] tracking-[0.24em] text-accent uppercase">Demo</p>
-        <span className="text-[10.5px] text-ink-mute">免注册 · 直接进</span>
+    <section aria-label="演示账号" className="auth-demo">
+      <div className="flex flex-wrap items-baseline gap-x-2.5 gap-y-0.5">
+        <span className="text-[10px] font-medium tracking-[0.24em] text-accent uppercase">
+          Demo
+        </span>
+        <span className="text-[10.5px] text-ink-mute">点账号链接，自动填入并登录</span>
       </div>
 
-      <p className="mt-2 font-serif text-[15px] leading-snug text-ink">
-        先用演示账号看一眼，全程不用注册
-      </p>
-
-      <div className="mt-3 space-y-2">
+      <div className="mt-2 flex flex-wrap items-center gap-x-5 gap-y-1.5">
         {DEMO_ACCOUNTS.map((account) => {
           const busy = busyKey === account.key;
           const blocked = disabled || busyKey !== null;
           return (
-            <div
+            <button
               key={account.key}
-              className="auth-demo-row px-3 py-2.5"
+              type="button"
+              onClick={() => onLogin(account)}
+              disabled={blocked}
+              title={`${account.email} · ${account.password} · ${account.hint}`}
+              className="auth-demo-link"
             >
-              <div className="flex items-center justify-between gap-3">
-                <div className="min-w-0">
-                  <p className="text-[12.5px] text-ink">
-                    {account.role}
-                    <span className="ml-1.5 font-mono text-[10.5px] text-ink-mute">{account.email}</span>
-                  </p>
-                  <p className="mt-0.5 font-mono text-[10.5px] text-ink-mute">
-                    密码 {account.password}
-                  </p>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => onLogin(account)}
-                  disabled={blocked}
-                  className="auth-btn-dark shrink-0 rounded-full px-3.5 py-1.5 text-[11.5px] text-paper disabled:opacity-45"
-                >
-                  {disabled ? "载入中…" : busy ? "进入中…" : "进入 →"}
-                </button>
-              </div>
-              <p className="mt-1.5 text-[10.5px] text-ink-mute">{account.hint}</p>
-            </div>
+              <span>{account.role}</span>
+              <span className="auth-demo-link-mail">{account.email}</span>
+              <span className="auth-demo-link-arrow" aria-hidden="true">
+                {disabled ? "…" : busy ? "登录中…" : "→"}
+              </span>
+            </button>
           );
         })}
       </div>
 
       {error && (
-        <p className="mt-2.5 rounded-[6px] bg-wrong-soft px-2.5 py-2 text-[11.5px] leading-relaxed text-wrong">
+        <p className="mt-2 rounded-[6px] bg-wrong-soft px-2.5 py-1.5 text-[11px] leading-relaxed text-wrong">
           {error}
         </p>
       )}
 
-      <p className="mt-2.5 text-[10.5px] leading-relaxed text-ink-mute">
-        演示账号是公用的，请不要往里存私人内容。想留自己的数据，用下面的表单注册。
+      <p className="mt-1.5 text-[10.5px] leading-relaxed text-ink-mute">
+        演示账号是公用的，请勿存放私人内容；自己的数据请用上面的表单注册。
       </p>
     </section>
   );
