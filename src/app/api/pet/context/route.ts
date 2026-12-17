@@ -29,6 +29,8 @@ const schema = z.object({
   /** 用户当前所在页面，用于「这页是干什么的」类提问 */
   path: z.string().max(200).optional(),
   kind: z.enum(["dialog", "explain"]).default("dialog"),
+  /** 用户在星宠小店选的伙伴名字，用来对齐人设 */
+  petName: z.string().max(20).optional(),
 });
 
 export const POST = withApi(async (request: Request) => {
@@ -54,5 +56,5 @@ export const POST = withApi(async (request: Request) => {
   }
 
   const ctx = userId ? await loadPetContext(userId, body.path ?? "/") : null;
-  return ok({ systemPrompt: buildPetSystemPrompt(ctx) });
+  return ok({ systemPrompt: buildPetSystemPrompt(ctx, body.petName) });
 });

@@ -2191,68 +2191,16 @@ html.page-turning body {
 }
 
 /* ============================================================
-   糯米 · 常驻学习伙伴
+   星宠伙伴 · 常驻学习伙伴
    ------------------------------------------------------------
    动效全部挂在 `.pet-*` 命名下，只为宠物服务，不复用页面级动画：
-   宠物是 60px 的小东西，页面级动画的位移与时长放到这个尺寸上会显得抽搐。
+   宠物是 92px 的小东西，页面级动画的位移与时长放到这个尺寸上会显得抽搐。
    ============================================================ */
 
-/* 呼吸：原点压在底部，缩放时才是「从下往上鼓」，而不是整体放大缩小 */
-.pet-breathe {
-  transform-origin: 60px 103px;
-  animation: petBreath 3.8s ease-in-out infinite;
-}
-@keyframes petBreath {
-  0%, 100% { transform: scale(1); }
-  50% { transform: scale(1.022); }
-}
-
-/* 眨眼：只在每轮的末尾压扁一下，频率刻意调低到 ~4.4s，
-   太频繁会像抽搐，太慢又像死了 */
-.pet-blink {
-  transform-origin: 60px 62px;
-  animation: petBlink 4.4s ease-in-out infinite;
-}
-@keyframes petBlink {
-  0%, 92%, 100% { transform: scaleY(1); }
-  95% { transform: scaleY(0.1); }
-}
-
-/* 单只耳朵偶尔抖一下：不对称是关键，两只一起动就成了机械摆动 */
-.pet-ear-l {
-  transform-origin: 31px 32px;
-  animation: petEarFlick 5.6s ease-in-out infinite;
-}
-@keyframes petEarFlick {
-  0%, 86%, 100% { transform: rotate(0deg); }
-  90% { transform: rotate(-7deg); }
-  94% { transform: rotate(2.5deg); }
-}
-
-/* 说话时嘴的缩放：只压扁/拉高，不改宽度，避免变成「嘴巴在抖」 */
-.pet-mouth {
-  transform-origin: 60px 79px;
-  animation: petMouth 0.52s ease-in-out infinite alternate;
-}
-@keyframes petMouth {
-  from { transform: scaleY(0.5); }
-  to { transform: scaleY(1.28); }
-}
-
-/* 思考的三个点，依次亮起 */
-.pet-think-dots circle {
-  animation: petDot 1.5s ease-in-out infinite;
-}
-.pet-think-dots circle:nth-child(2) { animation-delay: 0.22s; }
-.pet-think-dots circle:nth-child(3) { animation-delay: 0.44s; }
-@keyframes petDot {
-  0%, 100% { opacity: 0.25; transform: translateY(0); }
-  50% { opacity: 1; transform: translateY(-2px); }
-}
-
-/* 悬浮球入场：从右下角稍微弹出来一点，不旋转、不漂移 */
+/* 宠物入场：从右下角稍微冒出来一点，不旋转、不漂移。
+   用 backwards 而不是 both：播完后要让元素自己的 :hover transform 重新生效。 */
 .pet-launcher-in {
-  animation: petLauncherIn 0.52s var(--ease-out-soft) both;
+  animation: petLauncherIn 0.52s var(--ease-out-soft) backwards;
 }
 @keyframes petLauncherIn {
   0% { opacity: 0; transform: translateY(14px) scale(0.9); }
@@ -2296,15 +2244,15 @@ html.page-turning body {
 
 /* 减少动态：动效全停，但表情照常切换 —— 状态是信息，不是装饰 */
 @media (prefers-reduced-motion: reduce) {
-  .pet-breathe,
-  .pet-blink,
-  .pet-ear-l,
-  .pet-mouth,
-  .pet-think-dots circle,
   .pet-launcher-in,
   .pet-panel-in,
   .pet-bubble-in,
-  .pet-typing span {
+  .pet-typing span,
+  .pet-figure-img,
+  .pet-say,
+  .pet-menu,
+  .pet-shop-mask,
+  .pet-shop {
     animation: none !important;
   }
 }
@@ -2321,52 +2269,400 @@ html.page-turning body {
    站内多个页面（生词本、闯关）有固定在底部的操作条，高度约 75px；
    悬浮球若贴着 bottom:78 落下，只与操作条隔 3px，视觉上像粘在栏上。
    抬到 96 才有呼吸感，同时仍在拇指可及的范围。 */
+/* 星宠伙伴：不画圆底托，宠物本身就是按钮。
+   盒子 92px 与 pet-assistant.tsx 里的 PET_SIZE 对齐 —— 拖拽夹边、面板贴边都按它算。
+   底部抬高到 86，与站内固定在底部的操作条（生词本、闯关约 75px 高）留出呼吸感。 */
 .pet-root {
   position: fixed;
-  right: 18px;
-  bottom: 96px;
+  right: 14px;
+  bottom: 86px;
   z-index: 88;
-  /* 只有球本身接收点击，周围空白不挡页面 */
-  width: 60px;
-  height: 60px;
+  width: 92px;
+  height: 92px;
 }
 
-.pet-launcher {
-  width: 60px;
-  height: 60px;
+.pet-figure {
+  position: relative;
+  display: block;
+  width: 92px;
+  height: 92px;
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: grab;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+  filter: drop-shadow(0 10px 12px rgba(40, 32, 20, 0.16));
+  transition:
+    transform 0.22s var(--ease-out-soft),
+    filter 0.22s var(--ease-out-soft);
+}
+
+.pet-figure-img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  object-position: center bottom;
+  pointer-events: none;
+  user-select: none;
+  -webkit-user-drag: none;
+  transform-origin: 50% 100%;
+  animation: petFloat 3.8s ease-in-out infinite;
+}
+@keyframes petFloat {
+  0%, 100% { transform: translateY(0) scale(1); }
+  50% { transform: translateY(-2px) scale(1.015); }
+}
+
+.pet-figure:hover {
+  transform: translateY(-3px) scale(1.04);
+  filter: drop-shadow(0 14px 16px rgba(40, 32, 20, 0.22));
+}
+
+.pet-figure:active {
+  cursor: grabbing;
+  transform: scale(0.98);
+}
+
+/* 拖起来 / 睡着时不再上下浮动：浮动会让「被拎着」和「趴着睡」看起来像在飘 */
+.pet-figure.is-drag .pet-figure-img,
+.pet-figure.is-sleep .pet-figure-img {
+  animation: none;
+}
+
+.pet-figure.is-drag {
+  cursor: grabbing;
+  transform: scale(1.06);
+}
+
+.pet-figure:focus-visible {
+  outline: 2px solid var(--color-accent);
+  outline-offset: 2px;
+  border-radius: 14px;
+}
+
+/* 宠物自己的小台词气泡（面板没开时冒在头顶，朝屏幕内侧展开） */
+.pet-say {
+  position: absolute;
+  bottom: calc(100% + 2px);
+  z-index: 2;
+  width: max-content;
+  max-width: 200px;
+  padding: 6px 10px;
+  border: 1px solid var(--color-line);
+  border-radius: 12px;
+  background: #fffdf8;
+  box-shadow: 0 10px 24px -14px rgba(40, 32, 20, 0.35);
+  font-size: 12px;
+  line-height: 1.55;
+  color: var(--color-ink-soft);
+  pointer-events: none;
+  animation: petBubbleIn 0.24s var(--ease-out-soft) both;
+}
+.pet-say-right {
+  right: 2px;
+  border-bottom-right-radius: 4px;
+}
+.pet-say-left {
+  left: 2px;
+  border-bottom-left-radius: 4px;
+}
+
+/* 右键菜单（触屏长按同款）：纸感磨砂，只有说话与选宠物两项 */
+.pet-menu-mask {
+  position: fixed;
+  inset: 0;
+  z-index: 89;
+}
+.pet-menu {
+  position: fixed;
+  z-index: 90;
+  min-width: 136px;
+  padding: 5px;
+  border: 1px solid var(--color-line);
+  border-radius: 12px;
+  background: rgba(255, 253, 248, 0.94);
+  -webkit-backdrop-filter: blur(16px) saturate(1.6);
+  backdrop-filter: blur(16px) saturate(1.6);
+  box-shadow: 0 14px 34px -14px rgba(40, 32, 20, 0.38);
+  animation: petBubbleIn 0.16s var(--ease-out-soft) both;
+}
+.pet-menu button {
+  display: block;
+  width: 100%;
+  padding: 8px 10px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--color-ink-soft);
+  font-size: 12.5px;
+  line-height: 1.4;
+  text-align: left;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background 0.15s, color 0.15s;
+}
+.pet-menu button:hover {
+  background: #f3ece0;
+  color: var(--color-ink);
+}
+
+/* 星宠小店：选宠物首界面。纸感底 + 衬线标题，和站内其余弹层同一套语言，
+   不搬展示厅那套多巴胺渐变玻璃 —— 网站是主舞台，小店是来串门的。 */
+.pet-shop-mask {
+  position: fixed;
+  inset: 0;
+  z-index: 92;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 18px;
+  background: rgba(28, 24, 16, 0.34);
+  -webkit-backdrop-filter: blur(3px);
+  backdrop-filter: blur(3px);
+  animation: petFadeIn 0.2s both;
+}
+@keyframes petFadeIn {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+.pet-shop {
+  width: min(860px, 100%);
+  max-height: min(88vh, 760px);
+  display: flex;
+  flex-direction: column;
+  border: 1px solid var(--color-line);
+  border-radius: 18px;
+  background: #fbf8f2;
+  box-shadow: 0 30px 80px -30px rgba(30, 22, 8, 0.5);
+  overflow: hidden;
+  animation: petPanelIn 0.28s var(--ease-out-soft) both;
+}
+.pet-shop-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 18px 20px 14px;
+  border-bottom: 1px solid var(--color-line-soft);
+  background: linear-gradient(180deg, #fffdf8 0%, #faf5ec 100%);
+}
+.pet-shop-eyebrow {
+  margin: 0;
+  font-size: 11px;
+  letter-spacing: 0.24em;
+  color: var(--color-accent);
+}
+.pet-shop-title {
+  margin: 4px 0 0;
+  font-family: var(--font-serif);
+  font-size: 21px;
+  font-weight: 600;
+  letter-spacing: 0.01em;
+  color: var(--color-ink);
+}
+.pet-shop-sub {
+  margin: 5px 0 0;
+  font-size: 12px;
+  line-height: 1.65;
+  color: var(--color-ink-mute);
+}
+.pet-shop-close {
+  flex: none;
+  width: 30px;
+  height: 30px;
   display: grid;
   place-items: center;
   border: 1px solid var(--color-line);
   border-radius: 50%;
-  background: radial-gradient(120% 100% at 30% 20%, #fffdf8 0%, #fbf3e8 55%, #f4e9d8 100%);
-  box-shadow:
-    0 1px 2px rgba(40, 32, 20, 0.05),
-    0 10px 26px -14px rgba(40, 32, 20, 0.32);
-  cursor: grab;
+  background: #fff;
+  color: var(--color-ink-mute);
+  font-size: 16px;
+  line-height: 1;
+  cursor: pointer;
+  transition: background 0.18s, color 0.18s;
+}
+.pet-shop-close:hover {
+  background: #f3ece0;
+  color: var(--color-ink);
+}
+.pet-shop-grid {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  list-style: none;
+  margin: 0;
+  padding: 14px 16px;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  align-content: start;
+  gap: 10px;
+  scrollbar-width: thin;
+}
+.pet-shop-grid li {
+  display: flex;
+  min-width: 0;
+}
+.pet-card {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  padding: 10px;
+  border: 1px solid var(--color-line);
+  border-radius: 14px;
+  background: #fff;
+  text-align: left;
+  cursor: pointer;
   transition:
-    transform 0.22s var(--ease-out-soft),
-    box-shadow 0.22s var(--ease-out-soft),
-    border-color 0.22s var(--ease-out-soft);
-  touch-action: manipulation;
-  -webkit-tap-highlight-color: transparent;
+    transform 0.18s var(--ease-out-soft),
+    border-color 0.18s,
+    box-shadow 0.18s;
 }
-
-.pet-launcher:hover {
+.pet-card:hover {
   transform: translateY(-2px);
-  border-color: #d9cdb8;
+  border-color: #d6c9b2;
+  box-shadow: 0 12px 26px -18px rgba(40, 32, 20, 0.4);
+}
+.pet-card.is-on {
+  border-color: var(--color-accent);
+  background: #fffdfa;
   box-shadow:
-    0 2px 4px rgba(40, 32, 20, 0.06),
-    0 16px 32px -14px rgba(40, 32, 20, 0.4);
+    0 0 0 1px var(--color-accent),
+    0 12px 26px -18px rgba(166, 57, 43, 0.4);
+}
+.pet-card-fig {
+  flex: none;
+  width: 76px;
+  height: 76px;
+  display: grid;
+  place-items: end center;
+  padding: 4px 4px 2px;
+  border-radius: 12px;
+  overflow: hidden;
+}
+.pet-card-fig img {
+  display: block;
+  max-width: 100%;
+  max-height: 100%;
+  width: auto;
+  height: 100%;
+  object-fit: contain;
+  object-position: center bottom;
+  pointer-events: none;
+  user-select: none;
+  -webkit-user-drag: none;
+}
+.pet-card-body {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+  flex: 1;
+}
+.pet-card-title {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  min-width: 0;
+}
+.pet-card-title b {
+  font-family: var(--font-serif);
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--color-ink);
+  white-space: nowrap;
+}
+.pet-card-title em {
+  font-style: normal;
+  font-size: 10.5px;
+  color: var(--color-ink-mute);
+  white-space: nowrap;
+}
+.pet-card-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 3px;
+}
+.pet-card-tags i {
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: #f5efe4;
+  font-style: normal;
+  font-size: 10px;
+  line-height: 1.5;
+  color: var(--color-ink-mute);
+  white-space: nowrap;
+}
+.pet-card-quote {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  font-size: 11.5px;
+  line-height: 1.5;
+  color: var(--color-ink-soft);
+}
+.pet-card-badge {
+  position: absolute;
+  top: 7px;
+  right: 7px;
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: var(--color-accent);
+  color: #fff;
+  font-size: 9.5px;
+  line-height: 1.5;
+  letter-spacing: 0.04em;
+  white-space: nowrap;
+}
+.pet-shop-foot {
+  margin: 0;
+  padding: 10px 20px 12px;
+  border-top: 1px solid var(--color-line-soft);
+  font-size: 11px;
+  color: var(--color-ink-mute);
 }
 
-.pet-launcher:active {
-  cursor: grabbing;
-  transform: translateY(0) scale(0.97);
+@media (max-width: 760px) {
+  .pet-shop-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    padding: 12px;
+    gap: 8px;
+  }
+  .pet-card {
+    padding: 8px;
+    gap: 8px;
+  }
+  .pet-card-fig {
+    width: 62px;
+    height: 62px;
+  }
+  .pet-shop-head {
+    padding: 14px 14px 10px;
+  }
+  .pet-shop-title {
+    font-size: 18px;
+  }
+  .pet-shop-foot {
+    padding: 9px 14px 10px;
+  }
 }
 
-.pet-launcher:focus-visible {
-  outline: 2px solid var(--color-accent);
-  outline-offset: 3px;
+@media (max-width: 430px) {
+  .pet-shop-mask {
+    padding: 10px;
+  }
+  .pet-card-fig {
+    width: 54px;
+    height: 54px;
+  }
+  .pet-card-quote {
+    display: none;
+  }
 }
 
 /* 面板：宽 344，是这个尺寸下中文一行约 18 字，读着不累。
@@ -2378,12 +2674,12 @@ html.page-turning body {
    所以给一个固定高度，再由内容区自己滚。 */
 .pet-panel {
   position: fixed;
-  right: 18px;
-  bottom: 148px;
+  right: 14px;
+  bottom: 186px;
   z-index: 88;
   width: 344px;
   height: 480px;
-  max-height: calc(100vh - 190px);
+  max-height: calc(100vh - 220px);
   display: flex;
   flex-direction: column;
   border: 1px solid var(--color-line);
@@ -2408,6 +2704,31 @@ html.page-turning body {
   display: flex;
   align-items: center;
   gap: 9px;
+}
+
+/* 面板头与气泡里的宠物小像：用当前宠物的待机帧，和右下角是同一只 */
+.pet-head-pet {
+  flex: none;
+  width: 34px;
+  height: 34px;
+  display: grid;
+  place-items: end center;
+  border-radius: 10px;
+  background: #f7f1e6;
+  overflow: hidden;
+}
+.pet-head-pet img {
+  display: block;
+  max-width: 100%;
+  max-height: 100%;
+  object-fit: contain;
+}
+.pet-row-avatar img {
+  display: block;
+  width: 22px;
+  height: 22px;
+  object-fit: contain;
+  object-position: center bottom;
 }
 
 .pet-name {
@@ -2723,18 +3044,18 @@ html.page-turning body {
    不用 100vw —— iOS 上 100vw 含滚动条宽度，会出现横向滚动。 */
 @media (max-width: 560px) {
   .pet-root {
-    right: 12px;
-    bottom: 88px;
+    right: 8px;
+    bottom: 84px;
   }
 
   .pet-panel {
     left: 10px;
     right: 10px;
-    bottom: 156px;
+    bottom: 186px;
     width: auto;
     /* 高度同样要确定：只给 max-height 会被内容撑回很矮，讲解类回答看不全 */
     height: min(58vh, 460px);
-    max-height: calc(100vh - 210px);
+    max-height: calc(100vh - 232px);
     border-radius: 16px;
   }
 
@@ -2750,10 +3071,11 @@ html.page-turning body {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .pet-launcher,
+  .pet-figure,
   .pet-go,
   .pet-send,
-  .pet-chip {
+  .pet-chip,
+  .pet-card {
     transition: none;
   }
 }

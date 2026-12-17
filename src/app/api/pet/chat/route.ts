@@ -38,6 +38,8 @@ const schema = z.object({
     .max(30, "聊得有点长了，刷新一下再继续"),
   /** 用户当前所在页面，用来回答「这页是干什么的」 */
   path: z.string().max(200).optional(),
+  /** 用户在星宠小店选的伙伴名字，用来对齐人设 */
+  petName: z.string().max(20).optional(),
 });
 
 export const POST = withApi(async (request: Request) => {
@@ -58,7 +60,7 @@ export const POST = withApi(async (request: Request) => {
   const ctx = userId ? await loadPetContext(userId, body.path ?? "/") : null;
 
   const messages: ChatMessage[] = [
-    { role: "system", content: buildPetSystemPrompt(ctx) },
+    { role: "system", content: buildPetSystemPrompt(ctx, body.petName) },
     ...body.messages.map<ChatMessage>((m) => ({ role: m.role, content: m.content })),
   ];
 

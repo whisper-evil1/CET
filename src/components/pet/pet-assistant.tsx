@@ -2,39 +2,39 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { usePathname, useRouter } from "next/navigation";
-import { PetAvatar, type PetMood } from "./pet-avatar";
+import {
+  DEFAULT_PET_ID,
+  PET_ACTIONS,
+  PET_CATALOG,
+  getPet,
+  petFrame,
+  type PetAction,
+  type PetDef,
+} from "@/lib/pet/catalog";
 import { guessFeature, isKnownPath, PET_FEATURES } from "@/lib/pet/pet-knowledge";
 import { cloud, cloudReady } from "@/lib/cloud";
 import { streamCloudText, rankModels, describeCloudError, type StreamFactory } from "@/lib/cloud-stream";
 
 /**
- * 糯米 —— 悬浮学习伙伴。
+ * 星宠学习伙伴 —— 悬浮在页面右下角的小宠物，也是站内的学习助手。
  *
- * 几个关键决定，都不是随手定的：
+ * 宠物素材与「选宠物」来自 star-pet-language 仓库，但这里只保留网站真正用得上的部分：
+ *   - 5 个姿态：idle / greet / interact / drag / sleep。3D 小屋、2D 小窝、飞行、跑动、
+ *     降落伞、小窝场景、情绪打卡一律不带 —— 网站是主舞台，宠物只负责陪学。
+ *   - 单击：开/关对话；面板开着时再点它就是「摸摸它」，换一句陪伴台词。
+ *     睡着时点一下会醒。
+ *   - 右键（触屏长按）：只有两项 —— 和它说说话、选宠物。没有 3D、没有小窝。
+ *   - 首次进站且没选过宠物：自动弹出「星宠小店」让你挑一只，之后记住选择，不再自动弹。
  *
- * 1. **不自动弹窗**。这个站上一次因为「每次进站都弹签到」被投诉过，
- *    同一个坑不踩第二遍。宠物只露一个 60px 的小脑袋，点开才说话。
+ * 沿用糯米时期定下的几条边界，不重复踩坑：
  *
- * 2. **层级 88**。签到弹窗是 90，页面过渡是 9500，光标是 9999。
- *    压在 90 之下：签到弹窗、任何模态打开时宠物自然被盖住，不用自己写「关闭」逻辑。
- *
- * 3. **拖拽只在桌面端**。手机上拖拽和页面滚动会打架，且屏幕本就小，
- *    固定右下角反而最省事。用 pointer 事件 + 位移阈值区分「点」和「拖」。
- *
- * 4. **跳转动作靠正文里的 [[go:/path]]**。流式已经开始写响应体了，塞不了响应头。
- *    所以模型把动作写在正文末尾，前端解析后从气泡里摘掉，白名单校验通过才给按钮。
- *    模型编路径时按钮不出现，也不会让用户点了 404。
- *
- * 5. **会话不上行到服务端**。消息只存在内存里，刷新即清空。
- *    这些聊天里有学生问的词、错的地方，没有保存的必要，也没有声明的存储。
- *
- * 6. **模型走浏览器直连云端，服务端只拼提示词**。
- *    云服务 LLM 的调用身份来自云服务 Auth 会话，那个会话只存在于浏览器
- *    （登录时建立，token 落在浏览器 storage）。服务端进程里没有这份身份，
- *    直接调会稳定返回 login_required —— 已实测。硬走服务端的结果是「线上宠物
- *    一个字都答不出来」，而本地因为配了 AI_API_KEY 看不出问题。
- *    所以照 ai-drawer 的既有模式：服务端 /api/pet/context 只回拼好的提示词，
- *    浏览器拿它直连云模型；云端不可用再退回服务端（那里要 AI_API_KEY）
+ * 1. **不每次进站都弹窗**。选过宠物之后只露一个小身影，点开才说话。
+ * 2. **层级 88**。签到弹窗 90、选宠小店 92、页面过渡 9500、光标 9999。
+ *    压在 90 之下：签到弹窗、任何模态打开时宠物自然被盖住。
+ * 3. **拖拽只在桌面端**。手机上拖拽和页面滚动打架；触屏用长按唤出菜单。
+ * 4. **跳转动作靠正文里的 [[go:/path]]**，白名单校验通过才给按钮。
+ * 5. **会话不上行到服务端**，消息只在内存里，刷新即清空。
+ * 6. **模型优先浏览器直连云端，服务端兜底**（原因见 /api/pet/context 注释）。
  */
 
 type Role = "user" | "assistant";
@@ -58,11 +58,24 @@ type WordCard = {
   example?: { en: string; zh?: string };
 };
 
-const WELCOME: Msg = {
-  id: "welcome",
-  role: "assistant",
-  text: "我是糯米。单词、句子、找不到的功能，或者不知道今天该练什么 —— 都可以问我。",
-};
+/** 宠物站位盒子的边长。图片本身按比例居中贴底，盒子只决定点击区与夹边范围。 */
+const PET_SIZE = 92;
+const PET_PAD = 8;
+/** 帧图播放帧率：星宠语 interact / drag 两帧动作用的是 6fps */
+const PET_FPS = 6;
+/** 闲置多久趴下打盹 */
+const SLEEP_AFTER_MS = 75_000;
+
+const KEY_PET_ID = "pet:id";
+const KEY_PET_POS = "pet:pos";
+
+function welcomeMsg(pet: PetDef): Msg {
+  return {
+    id: "welcome",
+    role: "assistant",
+    text: `我是${pet.name}，你的学习伙伴。单词、句子、找不到的功能，或者不知道今天该练什么 —— 都可以问我。`,
+  };
+}
 
 /** 纯英文单词：走查词接口，不走模型，释义才准 */
 const SINGLE_WORD = /^[a-zA-Z][a-zA-Z'-]{1,24}$/;
@@ -79,15 +92,53 @@ function isSentence(text: string): boolean {
 let seq = 0;
 const nextId = () => `m${++seq}`;
 
+/**
+ * 把宠物位置夹进当前视口（盒子 92px + 8px 边距）。
+ * 存过「上次拖到哪」之后，换小窗口或窄面板时若不夹回来，fixed 坐标直接落在
+ * 屏幕外 —— 表现就是「宠物不见了」。恢复记忆与窗口 resize 都走这里。
+ */
+function clampPetPos(x: number, y: number): { x: number; y: number } {
+  const maxX = Math.max(PET_PAD, window.innerWidth - PET_SIZE - PET_PAD);
+  const maxY = Math.max(PET_PAD, window.innerHeight - PET_SIZE - PET_PAD);
+  return {
+    x: Math.min(Math.max(PET_PAD, Number.isFinite(x) ? x : PET_PAD), maxX),
+    y: Math.min(Math.max(PET_PAD, Number.isFinite(y) ? y : PET_PAD), maxY),
+  };
+}
+
+function savePos(p: { x: number; y: number }) {
+  try {
+    localStorage.setItem(KEY_PET_POS, JSON.stringify(p));
+  } catch {
+    /* 隐私模式下写不了，无所谓 */
+  }
+}
+
 export function PetAssistant() {
   const router = useRouter();
   const pathname = usePathname();
 
+  /* ---------- 宠物与姿态 ---------- */
+  const [petId, setPetId] = useState(DEFAULT_PET_ID);
+  const pet = useMemo(() => getPet(petId), [petId]);
+  const [pose, setPose] = useState<PetAction>("idle");
+  const [frame, setFrame] = useState(0);
+  /** 宠物头顶的小台词气泡 */
+  const [line, setLine] = useState<{ text: string; k: number } | null>(null);
+  /** 右键菜单（触屏长按同款） */
+  const [menu, setMenu] = useState<{ x: number; y: number } | null>(null);
+  /** 星宠小店（选宠物首界面） */
+  const [pickerOpen, setPickerOpen] = useState(false);
+  const chosenRef = useRef(true);
+  const lineTimer = useRef<number | null>(null);
+  const poseTimer = useRef<number | null>(null);
+  const lastLineRef = useRef(-1);
+
+  /* ---------- 对话面板 ---------- */
   const [open, setOpen] = useState(false);
-  const [msgs, setMsgs] = useState<Msg[]>([WELCOME]);
+  const [msgs, setMsgs] = useState<Msg[]>(() => [welcomeMsg(PET_CATALOG[0])]);
   const [input, setInput] = useState("");
   const [busy, setBusy] = useState(false);
-  const [mood, setMood] = useState<PetMood>("idle");
   /** 首次点开前不渲染面板内容，省一次无关的挂载 */
   const [mounted, setMounted] = useState(false);
 
@@ -107,39 +158,131 @@ export function PetAssistant() {
   const dragRef = useRef<{ sx: number; sy: number; ox: number; oy: number; moved: boolean } | null>(null);
   /** pointerup 之后紧跟的那次 click 要忽略掉；用独立标志，别让它被清空 */
   const justDraggedRef = useRef(false);
+  /** 触屏长按唤出菜单：长按触发后紧跟的 click 要吞掉 */
+  const longPressRef = useRef<number | null>(null);
+  const longPressFiredRef = useRef(false);
   const [dragging, setDragging] = useState(false);
 
-  /** 拖拽后位置存本地：下次进来还在原处，符合「我把它放这儿了」的预期 */
+  /* ---------- 开场：恢复宠物与位置；没选过宠物就弹一次小店 ---------- */
   useEffect(() => {
     try {
-      const raw = localStorage.getItem("pet:pos");
+      const savedPet = localStorage.getItem(KEY_PET_ID);
+      if (savedPet && PET_CATALOG.some((p) => p.id === savedPet)) {
+        setPetId(savedPet);
+      } else {
+        chosenRef.current = false;
+        setPickerOpen(true);
+      }
+    } catch {
+      /* 读不了 localStorage 就当没选过，用默认宠物，不拦着用 */
+    }
+    try {
+      const raw = localStorage.getItem(KEY_PET_POS);
       if (raw) {
         const p = JSON.parse(raw) as { x: number; y: number };
-        if (typeof p.x === "number" && typeof p.y === "number") setPos(p);
+        if (typeof p.x === "number" && typeof p.y === "number") {
+          // 必须夹回当前视口：大屏拖到右下角存下的坐标，小窗口里会跑到屏幕外
+          setPos(clampPetPos(p.x, p.y));
+        }
       }
     } catch {
       /* 存坏了就当没存过，不打断任何东西 */
     }
   }, []);
 
-  const clamp = useCallback((x: number, y: number) => {
-    const pad = 8;
-    const maxX = window.innerWidth - 68;
-    const maxY = window.innerHeight - 68;
-    return {
-      x: Math.min(Math.max(pad, x), Math.max(pad, maxX)),
-      y: Math.min(Math.max(pad, y), Math.max(pad, maxY)),
+  /** 视口变小（改窗口大小、切到窄面板预览）时把宠物夹回可见范围，并同步记忆 */
+  useEffect(() => {
+    const onResize = () => {
+      setPos((p) => {
+        if (!p) return p;
+        const next = clampPetPos(p.x, p.y);
+        if (next.x === p.x && next.y === p.y) return p;
+        savePos(next);
+        return next;
+      });
     };
+    window.addEventListener("resize", onResize);
+    return () => window.removeEventListener("resize", onResize);
   }, []);
 
+  /** 换宠物后把它的 5 个姿态都预取一遍，切姿态不闪白 */
+  useEffect(() => {
+    for (const action of PET_ACTIONS) {
+      const n = pet.frames[action] || 1;
+      for (let i = 0; i < n; i++) {
+        const img = new Image();
+        img.src = petFrame(pet.id, action, i);
+      }
+    }
+  }, [pet]);
+
+  /** 多帧姿态（interact / drag）按帧率翻页；单帧姿态直接静止 */
+  useEffect(() => {
+    const n = pet.frames[pose] || 1;
+    setFrame(0);
+    if (n <= 1) return;
+    let i = 0;
+    const timer = window.setInterval(() => {
+      i = (i + 1) % n;
+      setFrame(i);
+    }, 1000 / PET_FPS);
+    return () => window.clearInterval(timer);
+  }, [pose, pet]);
+
+  const say = useCallback((text: string | null) => {
+    window.clearTimeout(lineTimer.current ?? undefined);
+    if (!text) {
+      setLine(null);
+      return;
+    }
+    setLine({ text, k: Date.now() });
+    lineTimer.current = window.setTimeout(() => setLine(null), 3200);
+  }, []);
+
+  /** 摸一下 / 打个招呼：换姿态，播完自动回到待机 */
+  const react = useCallback((action: "greet" | "interact") => {
+    window.clearTimeout(poseTimer.current ?? undefined);
+    setPose(action);
+    poseTimer.current = window.setTimeout(
+      () => setPose((p) => (p === action ? "idle" : p)),
+      action === "greet" ? 900 : 820,
+    );
+  }, []);
+
+  const pickLine = useCallback((): string => {
+    const lines = pet.lines.length ? pet.lines : [pet.quote];
+    let i = Math.floor(Math.random() * lines.length);
+    if (lines.length > 1 && i === lastLineRef.current) i = (i + 1) % lines.length;
+    lastLineRef.current = i;
+    return lines[i];
+  }, [pet]);
+
+  /* ---------- 拖拽 ---------- */
   const onPointerDown = (e: React.PointerEvent) => {
-    // 触屏不拖：手机上拖拽会跟页面滚动抢手势
-    if (e.pointerType === "touch") return;
+    if (e.pointerType === "touch") {
+      // 触屏：长按 0.5s 唤出菜单（手机上没法右键）
+      clearLongPress();
+      longPressFiredRef.current = false;
+      const cx = e.clientX;
+      const cy = e.clientY;
+      longPressRef.current = window.setTimeout(() => {
+        longPressFiredRef.current = true;
+        openMenuAt(cx, cy);
+      }, 520);
+      return;
+    }
+    if (e.button !== 0) return;
     const rect = (e.currentTarget as HTMLElement).getBoundingClientRect();
     dragRef.current = { sx: e.clientX, sy: e.clientY, ox: rect.left, oy: rect.top, moved: false };
     // 必须置位：pointermove / pointerup 的监听取决于 dragging 为 true。
-    // 少了这一句，拖拽起点记下了但永远没有 move 监听 —— 表现就是「拖不动」。
     setDragging(true);
+  };
+
+  const clearLongPress = () => {
+    if (longPressRef.current != null) {
+      window.clearTimeout(longPressRef.current);
+      longPressRef.current = null;
+    }
   };
 
   useEffect(() => {
@@ -151,40 +294,99 @@ export function PetAssistant() {
       const dy = e.clientY - d.sy;
       // 3px 阈值：鼠标手抖不算拖拽，否则点一下也会被当成拖动
       if (!d.moved && Math.abs(dx) + Math.abs(dy) < 3) return;
-      d.moved = true;
-      setPos(clamp(d.ox + dx, d.oy + dy));
+      if (!d.moved) {
+        d.moved = true;
+        say(null);
+        window.clearTimeout(poseTimer.current ?? undefined);
+        setPose("drag");
+      }
+      setPos(clampPetPos(d.ox + dx, d.oy + dy));
     };
     const up = () => {
       const d = dragRef.current;
       if (d?.moved) {
         // 记下「刚刚是拖动」，供随后那次 click 判断用。
-        // 不能只靠 dragRef —— 下面立刻把它清空了，click 事件比 pointerup 更晚到达，
-        // 到那时读 dragRef 一定是 null，于是拖完手一松就会把面板打开/关掉。
         justDraggedRef.current = true;
         window.setTimeout(() => {
           justDraggedRef.current = false;
         }, 300);
         setPos((p) => {
-          if (p) {
-            try {
-              localStorage.setItem("pet:pos", JSON.stringify(p));
-            } catch {
-              /* 隐私模式下写不了，无所谓 */
-            }
-          }
+          if (p) savePos(p);
           return p;
         });
+        setPose((p) => (p === "drag" ? "idle" : p));
       }
       dragRef.current = null;
       setDragging(false);
     };
     window.addEventListener("pointermove", move);
     window.addEventListener("pointerup", up);
+    window.addEventListener("pointercancel", up);
     return () => {
       window.removeEventListener("pointermove", move);
       window.removeEventListener("pointerup", up);
+      window.removeEventListener("pointercancel", up);
     };
-  }, [dragging, clamp]);
+  }, [dragging, say]);
+
+  /* ---------- 闲置打盹：面板关着、没在拖、待机够久就趴下 ---------- */
+  useEffect(() => {
+    if (open || pickerOpen || menu || dragging || pose !== "idle") return;
+    const t = window.setTimeout(() => setPose("sleep"), SLEEP_AFTER_MS);
+    return () => window.clearTimeout(t);
+  }, [open, pickerOpen, menu, dragging, pose, petId]);
+
+  /* ---------- 选宠物 / 菜单 / 面板显隐 ---------- */
+  const persistPet = (id: string) => {
+    try {
+      localStorage.setItem(KEY_PET_ID, id);
+    } catch {
+      /* 存不了就只在本次会话生效 */
+    }
+  };
+
+  const choosePet = (id: string) => {
+    const next = getPet(id);
+    chosenRef.current = true;
+    persistPet(next.id);
+    setPetId(next.id);
+    setPickerOpen(false);
+    setMenu(null);
+    setLine(null);
+    window.clearTimeout(poseTimer.current ?? undefined);
+    setPose("greet");
+    poseTimer.current = window.setTimeout(() => setPose((p) => (p === "greet" ? "idle" : p)), 900);
+    say(next.quote);
+  };
+
+  /** 没选直接关掉小店：默默用默认宠物，下次不再自动弹 */
+  const closePicker = useCallback(() => {
+    if (!chosenRef.current) {
+      chosenRef.current = true;
+      persistPet(DEFAULT_PET_ID);
+      setPetId(DEFAULT_PET_ID);
+      setPose("greet");
+      window.clearTimeout(poseTimer.current ?? undefined);
+      poseTimer.current = window.setTimeout(() => setPose((p) => (p === "greet" ? "idle" : p)), 900);
+    }
+    setPickerOpen(false);
+  }, []);
+
+  const openMenuAt = useCallback((x: number, y: number) => {
+    const mw = 150;
+    const mh = 96;
+    setMenu({
+      x: Math.min(Math.max(8, x), Math.max(8, window.innerWidth - mw - 8)),
+      y: Math.min(Math.max(8, y), Math.max(8, window.innerHeight - mh - 8)),
+    });
+  }, []);
+
+  const openChat = () => {
+    setMounted(true);
+    setOpen(true);
+    setMenu(null);
+    if (pose === "sleep") setPose("idle");
+  };
 
   /* ---------- 滚到底：新消息进来时把列表推到底部 ---------- */
   useEffect(() => {
@@ -193,35 +395,49 @@ export function PetAssistant() {
   }, [msgs, open]);
 
   /*
-   * 换页要让对话提示词失效：里面有一行「当前所在页面」，缓存住就会一直说上一页。
-   * 题目上下文变了模型也可能答错「这页是干什么的」。
-   * 讲句那份不含页面信息，不必跟着清。
+   * 换页、换宠物都要让对话提示词失效：里面有一行「当前所在页面」和宠物名字，
+   * 缓存住就会一直说上一页 / 上一个名字。讲句那份不含这些，不必跟着清。
    */
   useEffect(() => {
     promptRef.current.dialog = "";
-  }, [pathname]);
+  }, [pathname, petId]);
 
-  /* ---------- 打开时聚焦输入框；ESC 关闭 ---------- */
+  /* ---------- 换宠物后，开场白跟着换名字（历史消息不动） ---------- */
+  useEffect(() => {
+    setMsgs((prev) => {
+      if (!prev.some((m) => m.id === "welcome")) return prev;
+      const nextText = welcomeMsg(pet).text;
+      let changed = false;
+      const next = prev.map((m) => {
+        if (m.id === "welcome" && m.text !== nextText) {
+          changed = true;
+          return { ...m, text: nextText };
+        }
+        return m;
+      });
+      return changed ? next : prev;
+    });
+  }, [pet]);
+
+  /* ---------- 打开时聚焦输入框；ESC 逐层收起 ---------- */
   useEffect(() => {
     if (!open) return;
     const t = setTimeout(() => inputRef.current?.focus(), 120);
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") setOpen(false);
-    };
-    window.addEventListener("keydown", onKey);
-    return () => {
-      clearTimeout(t);
-      window.removeEventListener("keydown", onKey);
-    };
+    return () => clearTimeout(t);
   }, [open]);
 
-  /* ---------- 心情：等回答时思考，说话时张嘴，其余待机 ---------- */
   useEffect(() => {
-    if (!open) return setMood("idle");
-    if (busy) return setMood("think");
-    return setMood("idle");
-  }, [open, busy]);
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== "Escape") return;
+      if (menu) return setMenu(null);
+      if (pickerOpen) return closePicker();
+      if (open) setOpen(false);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [open, pickerOpen, menu, closePicker]);
 
+  /* ---------- 面板开着时，宠物看着更「在场」：等待时思考态不算姿态，靠状态文字表达 ---------- */
   const scrollBottom = () => {
     const el = listRef.current;
     if (el) el.scrollTop = el.scrollHeight;
@@ -234,8 +450,7 @@ export function PetAssistant() {
    * 都是查库查出来的。放到前端拼等于把查库能力下发给浏览器。服务端只回文本，
    * 前端拿不到任何别人的数据。
    *
-   * 缓存策略：dialog 按其内容不含「当前页面」以外的变量，但页面会变 ——
-   * 所以 dialog 每页首次问时重拉一次；explain 的结构与生词本有关，会话内复用。
+   * 缓存策略：dialog 含「当前页面」与宠物名字，页面或宠物变时重拉；explain 会话内复用。
    */
   const loadPrompt = async (kind: "dialog" | "explain"): Promise<string> => {
     if (kind === "explain" && promptRef.current.explain) return promptRef.current.explain;
@@ -243,7 +458,9 @@ export function PetAssistant() {
       const res = await fetch("/api/pet/context", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ kind, path: pathname }),
+        body: JSON.stringify(
+          kind === "dialog" ? { kind, path: pathname, petName: pet.name } : { kind, path: pathname },
+        ),
       });
       const json = (await res.json().catch(() => null)) as
         | { code?: number; data?: { systemPrompt?: string } }
@@ -259,10 +476,7 @@ export function PetAssistant() {
 
   /**
    * 直连云服务模型做流式输出。成功返回累计全文；失败抛错，由调用方决定回退。
-   *
-   * 云端身份来自浏览器里的云 Auth 会话，所以这条路只有在前端才走得通。
-   * 拿不到模型列表（未登录云账号等）就直接返回 null，让调用方走服务端，
-   * 不要在这里抛错 —— 那不是「出错」，是本环境本来就没有云端。
+   * 拿不到模型列表（未登录云账号等）就直接返回 null，让调用方走服务端。
    */
   const streamCloud = async (
     systemPrompt: string,
@@ -270,7 +484,6 @@ export function PetAssistant() {
     onChunk: (acc: string) => void,
   ): Promise<string | null> => {
     if (!cloudReady || !cloud || cloudFailedRef.current) return null;
-    // 收窄后存一份：下面的 factory 是闭包，TS 不会把 cloud 的非空判断带进去
     const client = cloud;
 
     if (modelsRef.current.length === 0) {
@@ -278,11 +491,6 @@ export function PetAssistant() {
         const models = await client.llm.models.list();
         modelsRef.current = rankModels(models);
       } catch {
-        /*
-         * 实测：本站用邮箱密码登录，云服务 Auth 不允许免验证密码注册，
-         * 所以云侧通常没有会话，这里会稳定拿到 login_required。
-         * 记下来别每次说话都再试一遍 —— 那等于每句话白等一个 401。
-         */
         cloudFailedRef.current = true;
         return null;
       }
@@ -455,14 +663,10 @@ export function PetAssistant() {
         }
 
         if (acc === null) {
-          acc = await streamText(
-            "/api/pet/explain",
-            { text },
-            (a) => {
-              patch(replyId, { text: a, pending: false });
-              scrollBottom();
-            },
-          );
+          acc = await streamText("/api/pet/explain", { text }, (a) => {
+            patch(replyId, { text: a, pending: false });
+            scrollBottom();
+          });
         }
 
         const { clean, go } = extractGo(acc ?? "");
@@ -500,7 +704,7 @@ export function PetAssistant() {
       if (acc === null) {
         acc = await streamText(
           "/api/pet/chat",
-          { messages: history, path: pathname },
+          { messages: history, path: pathname, petName: pet.name },
           (a) => {
             patch(replyId, { text: a, pending: false });
             scrollBottom();
@@ -539,7 +743,7 @@ export function PetAssistant() {
 
   const reset = () => {
     abortRef.current?.abort();
-    setMsgs([WELCOME]);
+    setMsgs([welcomeMsg(pet)]);
     setBusy(false);
   };
 
@@ -574,7 +778,7 @@ export function PetAssistant() {
     [],
   );
 
-  /* ---------- 视口尺寸：面板要贴着宠物球展开，得知道窗口多大 ---------- */
+  /* ---------- 视口尺寸：面板要贴着宠物展开，得知道窗口多大 ---------- */
   const [vp, setVp] = useState<{ w: number; h: number } | null>(null);
   useEffect(() => {
     const read = () => setVp({ w: window.innerWidth, h: window.innerHeight });
@@ -584,82 +788,150 @@ export function PetAssistant() {
   }, []);
 
   /**
-   * 面板位置：贴着宠物球，朝屏幕内侧展开。
-   *
-   * 不贴着走会出现「球被我拖到左上角，面板却从右下角冒出来」这种断掉的感觉。
-   * 四条边分开判：水平方向上球在左半屏就左对齐、否则右对齐；垂直同理。
-   * 移动端不参与 —— 那里面板本来就占满宽度。
+   * 面板位置：贴着宠物，朝屏幕内侧展开。
+   * 水平方向上宠物在左半屏就左对齐、否则右对齐；垂直同理。移动端不参与 —— 面板占满宽度。
    */
   const panelStyle = useMemo((): React.CSSProperties | undefined => {
     if (!pos || !vp || vp.w <= 560) return undefined;
     const PW = 344;
     const PH = 480;
-    const gap = 12;
+    const gap = 10;
 
-    const leftHalf = pos.x + 30 < vp.w / 2;
-    // 左对齐时机身右边缘可能越界，夹一下
+    const leftHalf = pos.x + PET_SIZE / 2 < vp.w / 2;
     const left = leftHalf ? Math.min(pos.x, vp.w - PW - 8) : undefined;
-    const right = leftHalf ? undefined : Math.max(8, vp.w - (pos.x + 60));
+    const right = leftHalf ? undefined : Math.max(8, vp.w - (pos.x + PET_SIZE));
 
-    // 球在下半屏 → 面板向上长；否则向下长
-    const up = pos.y + 30 > vp.h / 2;
+    const up = pos.y + PET_SIZE / 2 > vp.h / 2;
     const style: React.CSSProperties = { left, right };
     if (up) {
       style.bottom = Math.max(8, vp.h - pos.y + gap);
       style.top = "auto";
     } else {
-      style.top = pos.y + 60 + gap;
+      style.top = pos.y + PET_SIZE + gap;
       style.bottom = "auto";
     }
-    // 高度也要夹住，别顶出屏幕
     style.maxHeight = Math.min(PH, vp.h - 16);
     return style;
   }, [pos, vp]);
 
+  /** 台词气泡朝屏幕内侧展开，避免贴着边时被裁掉 */
+  const saySide = pos && vp && pos.x + PET_SIZE / 2 < vp.w / 2 ? "left" : "right";
+  const isSleeping = pose === "sleep";
+
   return (
     <>
-      {/* ---------- 悬浮球 ---------- */}
-      <div
-        className="pet-root"
-        style={
-          pos
-            ? { left: pos.x, top: pos.y, right: "auto", bottom: "auto" }
-            : undefined
-        }
-      >
-        <button
-          type="button"
-          aria-label={open ? "收起糯米" : "打开糯米"}
-          aria-expanded={open}
-          className={`pet-launcher pet-launcher-in${dragging ? " pet-dragging" : ""}`}
-          onPointerDown={onPointerDown}
-          onClick={() => {
-            // 拖拽结束后浏览器仍会补一次 click，这里要挡掉，否则拖完就弹面板
-            if (justDraggedRef.current || dragRef.current?.moved) return;
-            setMounted(true);
-            setOpen((v) => !v);
-          }}
+      {!pickerOpen && (
+        <div
+          className="pet-root"
+          style={pos ? { left: pos.x, top: pos.y, right: "auto", bottom: "auto" } : undefined}
         >
-          <PetAvatar mood={mood} size={50} />
-        </button>
-      </div>
+          {line && !open && (
+            <div key={line.k} className={`pet-say pet-say-${saySide}`} role="status">
+              {line.text}
+            </div>
+          )}
+          <button
+            type="button"
+            aria-label={`${pet.name}，${open ? "收起对话" : "打开学习助手"}`}
+            aria-expanded={open}
+            aria-haspopup="menu"
+            title={`${pet.name} · 右键可以选宠物`}
+            className={`pet-figure pet-launcher-in${dragging ? " is-drag pet-dragging" : ""}${isSleeping ? " is-sleep" : ""}`}
+            onPointerDown={onPointerDown}
+            onPointerUp={clearLongPress}
+            onPointerLeave={clearLongPress}
+            onPointerCancel={clearLongPress}
+            onContextMenu={(e) => {
+              e.preventDefault();
+              clearLongPress();
+              openMenuAt(e.clientX, e.clientY);
+            }}
+            onClick={() => {
+              if (longPressFiredRef.current) {
+                longPressFiredRef.current = false;
+                return;
+              }
+              // 拖拽结束后浏览器仍会补一次 click，这里要挡掉，否则拖完就弹面板
+              if (justDraggedRef.current || dragRef.current?.moved) return;
+              if (isSleeping) {
+                setPose("idle");
+                say(pickLine());
+                return;
+              }
+              if (!open) {
+                openChat();
+                say(null);
+                react("greet");
+                return;
+              }
+              // 面板已经开着：再点宠物就是摸摸它，它会在对话里回你一句
+              react("interact");
+              setMsgs((prev) => [...prev, { id: nextId(), role: "assistant", text: pickLine() }]);
+            }}
+          >
+            <img
+              className="pet-figure-img"
+              src={petFrame(pet.id, pose, frame)}
+              alt=""
+              draggable={false}
+            />
+          </button>
+        </div>
+      )}
 
-      {/* ---------- 面板 ---------- */}
+      {/* ---------- 右键菜单（触屏长按同款）：只有说话与选宠物 ---------- */}
+      {menu && (
+        <>
+          <div
+            className="pet-menu-mask"
+            onPointerDown={() => setMenu(null)}
+            onContextMenu={(e) => {
+              e.preventDefault();
+              setMenu(null);
+            }}
+          />
+          <div className="pet-menu" role="menu" style={{ left: menu.x, top: menu.y }}>
+            <button
+              type="button"
+              role="menuitem"
+              onClick={() => {
+                openChat();
+              }}
+            >
+              和{pet.name}说说话
+            </button>
+            <button
+              type="button"
+              role="menuitem"
+              onClick={() => {
+                setMenu(null);
+                setOpen(false);
+                say(null);
+                setPickerOpen(true);
+              }}
+            >
+              选宠物
+            </button>
+          </div>
+        </>
+      )}
+
+      {/* ---------- 对话面板 ---------- */}
       {mounted && open && (
         <div
           className="pet-panel pet-panel-in"
           style={panelStyle}
           role="dialog"
-          aria-label="糯米的学习助手"
+          aria-label={`${pet.name}的学习助手`}
         >
           <header className="pet-head">
             <div className="pet-head-id">
-              <PetAvatar mood={mood} size={34} />
+              <span className="pet-head-pet">
+                <img src={petFrame(pet.id, "idle", 0)} alt="" draggable={false} />
+              </span>
               <div>
-                <p className="pet-name">糯米</p>
-                <p className="pet-status">
-                  {busy ? "正在想…" : "在这儿，随时问"}
-                </p>
+                <p className="pet-name">{pet.name}</p>
+                <p className="pet-status">{busy ? "正在想…" : isSleeping ? "打了个小盹" : "在这儿，随时问"}</p>
               </div>
             </div>
             <div className="pet-head-actions">
@@ -677,7 +949,7 @@ export function PetAssistant() {
               <div key={m.id} className={`pet-bubble-in pet-row pet-row-${m.role}`}>
                 {m.role === "assistant" && (
                   <div className="pet-row-avatar">
-                    <PetAvatar mood={m.pending ? "think" : "idle"} size={22} />
+                    <img src={petFrame(pet.id, m.pending ? "greet" : "idle", 0)} alt="" draggable={false} />
                   </div>
                 )}
                 <div className={`pet-bubble pet-bubble-${m.role}${m.failed ? " pet-bubble-failed" : ""}`}>
@@ -703,8 +975,7 @@ export function PetAssistant() {
               </div>
             ))}
 
-            {/* 快捷入口放在消息流内部：它属于「开场白的一部分」，
-                钉在输入框上方会让首屏中间空出一大片。
+            {/* 快捷入口放在消息流内部：它属于「开场白的一部分」。
                 首轮之后收起，避免长期占掉气泡空间。 */}
             {msgs.length <= 1 && (
               <div className="pet-quick">
@@ -737,6 +1008,72 @@ export function PetAssistant() {
               ↑
             </button>
           </form>
+        </div>
+      )}
+
+      {/* ---------- 星宠小店：选宠物首界面 ---------- */}
+      {pickerOpen && (
+        <div
+          className="pet-shop-mask"
+          onPointerDown={(e) => {
+            if (e.target === e.currentTarget) closePicker();
+          }}
+        >
+          <section className="pet-shop" role="dialog" aria-modal="true" aria-label="星宠小店 · 选宠物">
+            <header className="pet-shop-head">
+              <div>
+                <p className="pet-shop-eyebrow">星宠小店</p>
+                <h2 className="pet-shop-title">挑一只陪你学英语的伙伴</h2>
+                <p className="pet-shop-sub">
+                  它和糯米一样会查词、拆句子、带你找功能；选中就住到页面右下角，右键它随时能再换。
+                </p>
+              </div>
+              <button type="button" className="pet-shop-close" onClick={closePicker} aria-label="关闭">
+                ×
+              </button>
+            </header>
+
+            <ul className="pet-shop-grid">
+              {PET_CATALOG.map((p) => {
+                const on = p.id === pet.id;
+                return (
+                  <li key={p.id}>
+                    <button
+                      type="button"
+                      className={`pet-card${on ? " is-on" : ""}`}
+                      aria-pressed={on}
+                      title={p.desc}
+                      onClick={() => choosePet(p.id)}
+                    >
+                      <span
+                        className="pet-card-fig"
+                        style={{ background: `linear-gradient(160deg, ${p.accent}40 0%, #fbf7ef 78%)` }}
+                      >
+                        <img src={petFrame(p.id, "idle", 0)} alt="" draggable={false} loading="lazy" />
+                      </span>
+                      <span className="pet-card-body">
+                        <span className="pet-card-title">
+                          <b>{p.name}</b>
+                          <em>{p.element}</em>
+                        </span>
+                        <span className="pet-card-tags">
+                          {p.tags.map((t) => (
+                            <i key={t}>{t}</i>
+                          ))}
+                        </span>
+                        <span className="pet-card-quote">“{p.quote}”</span>
+                      </span>
+                      {on && <span className="pet-card-badge">正在陪伴</span>}
+                    </button>
+                  </li>
+                );
+              })}
+            </ul>
+
+            <p className="pet-shop-foot">
+              选中后立即生效，下次打开还是它；选择只记在这台设备上。
+            </p>
+          </section>
         </div>
       )}
     </>
