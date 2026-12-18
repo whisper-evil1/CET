@@ -23,7 +23,7 @@ const STORAGE_KEY = SITE_LANG_KEY;
 const LoginLangContext = createContext<Ctx | null>(null);
 
 export function LoginLangProvider({ children }: { children: React.ReactNode }) {
-  const [lang, setLangState] = useState<LoginLang>("zh");
+  const [lang, setLangState] = useState<LoginLang>("en");
   const [tagLang, setTagLang] = useState<"en" | "zh">("en");
   const [ready, setReady] = useState(false);
 
@@ -35,7 +35,7 @@ export function LoginLangProvider({ children }: { children: React.ReactNode }) {
         setTagLang(saved === "zh" ? "zh" : "en");
       }
     } catch {
-      /* 隐私模式读不了 localStorage，就用默认中文 */
+      /* 隐私模式读不了 localStorage，就用默认英文 */
     }
     setReady(true);
   }, []);
@@ -68,8 +68,8 @@ export function LoginLangProvider({ children }: { children: React.ReactNode }) {
 }
 
 const FALLBACK: Ctx = {
-  lang: "zh",
-  copy: LOGIN_COPY.zh,
+  lang: "en",
+  copy: LOGIN_COPY.en,
   setLang: () => {},
   tagLang: "en",
   toggleTagLang: () => {},

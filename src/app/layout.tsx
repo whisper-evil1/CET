@@ -38,7 +38,7 @@ export default function RootLayout({
     // 给 <html> 补 data-css-fallback 属性，React 19 生产模式把根元素属性差异
     // 当成 hydration mismatch 抛 #418，登录态首屏白白多一次客户端重渲染。
     // 只抑制根元素自身的属性差异，子树照常严格校验。
-    <html lang="zh-CN" suppressHydrationWarning>
+    <html lang="en" suppressHydrationWarning>
       <head>
         {/* 必须排在所有应用脚本之前：老内核缺 Array.prototype.at / Object.hasOwn 等内置方法，
             Next 自己的运行时就会抛 TypeError，页面直接失去交互（见 lib/compat-scripts.ts）。 */}

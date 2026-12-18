@@ -8,7 +8,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useState } 
  * - 存在 localStorage 的同一个 key 里，登录页切到 English (UK) 后进首页仍是英文，反之亦然。
  * - 只负责「当前语言」状态与右上角的胶囊下拉；具体文案由各页自己的字典提供
  *   （登录页 login-copy.ts，首页 home-copy.ts）。
- * - 未包 Provider 的页面读到 fallback 中文，切换也不报错。
+ * - 未包 Provider 的页面读到 fallback 英文；首次访问（无本地偏好）默认英文。
  */
 export type SiteLang = "zh" | "en";
 
@@ -23,7 +23,7 @@ type Ctx = {
 const SiteLangContext = createContext<Ctx | null>(null);
 
 export function SiteLangProvider({ children }: { children: React.ReactNode }) {
-  const [lang, setLangState] = useState<SiteLang>("zh");
+  const [lang, setLangState] = useState<SiteLang>("en");
   const [ready, setReady] = useState(false);
 
   useEffect(() => {
@@ -31,7 +31,7 @@ export function SiteLangProvider({ children }: { children: React.ReactNode }) {
       const saved = window.localStorage.getItem(SITE_LANG_KEY);
       if (saved === "en" || saved === "zh") setLangState(saved);
     } catch {
-      /* 隐私模式读不了 localStorage，就用默认中文 */
+      /* 隐私模式读不了 localStorage，就用默认英文 */
     }
     setReady(true);
   }, []);
@@ -55,7 +55,7 @@ export function SiteLangProvider({ children }: { children: React.ReactNode }) {
   return <SiteLangContext.Provider value={value}>{children}</SiteLangContext.Provider>;
 }
 
-const FALLBACK: Ctx = { lang: "zh", setLang: () => {} };
+const FALLBACK: Ctx = { lang: "en", setLang: () => {} };
 
 export function useSiteLang(): Ctx {
   return useContext(SiteLangContext) ?? FALLBACK;
