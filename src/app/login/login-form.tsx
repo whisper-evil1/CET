@@ -24,8 +24,8 @@ type OtpChallenge = { verificationId: string; isExistingUser: boolean };
 
 type RegSent = {
   email: string;
-  delivered: boolean;
-  devCode?: string;
+  /** 云端发码回执，提交注册时一起带回去验码 */
+  verificationId: string;
   ttlSec: number;
 };
 
@@ -205,16 +205,14 @@ export function LoginForm({
     try {
       const data = await postJson<{
         email: string;
-        delivered: boolean;
-        devCode?: string;
+        verificationId: string;
         ttlSec: number;
         resendAfterSec: number;
       }>("/api/auth/email-code", { email: checked.email, purpose: "register" });
       setEmail(data.email);
       setRegSent({
         email: data.email,
-        delivered: data.delivered,
-        devCode: data.devCode,
+        verificationId: data.verificationId,
         ttlSec: data.ttlSec,
       });
       startRegCountdown(data.resendAfterSec);
@@ -417,6 +415,10 @@ export function LoginForm({
           return;
         }
         const digits = code.replace(/\D/g, "");
+        if (!regSent || regSent.email !== checked.email) {
+          setError(c.reg.needCode);
+          return;
+        }
         if (!digits) {
           setError(c.reg.needCode);
           return;
@@ -434,6 +436,7 @@ export function LoginForm({
           password,
           name: name.trim() || undefined,
           code: digits,
+          verificationId: regSent.verificationId,
         });
         await loginWithPassword(checked.email, password, c.errors.registerAutoLoginFail);
         return;
@@ -703,20 +706,7 @@ export function LoginForm({
                     </div>
                   </Field>
 
-                  {regSent && !regSent.delivered && regSent.devCode && (
-                    <button
-                      type="button"
-                      onClick={() => setCode(regSent.devCode ?? "")}
-                      className="auth-devcode"
-                    >
-                      <span className="auth-devcode-title">{c.reg.devCodeTitle}</span>
-                      <span className="auth-devcode-row">
-                        <b>{regSent.devCode}</b>
-                        <i>{c.reg.devCodeFill}</i>
-                      </span>
-                    </button>
-                  )}
-                  {regSent && regSent.delivered && (
+                  {regSent && (
                     <p className="auth-note">{c.reg.sentTo(regSent.email, regMinutes)}</p>
                   )}
 

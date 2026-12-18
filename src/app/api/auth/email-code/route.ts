@@ -3,7 +3,7 @@ import { prisma } from "@/lib/prisma";
 import { fail, ok, parseBody, withApi } from "@/lib/api-helpers";
 import { rateLimit } from "@/lib/rate-limit";
 import { checkEmail } from "@/lib/email-rules";
-import { sendCodeTo } from "@/lib/email-code";
+import { sendCloudEmailCode } from "@/lib/cloud-email-otp";
 
 /**
  * POST /api/auth/email-code
@@ -58,14 +58,20 @@ export const POST = withApi(async (request: Request) => {
     );
   }
 
-  const sent = await sendCodeTo(checked.email, body.purpose);
+  // 真发信：走云认证的邮箱验证码接口（发信方 cloudbase_noreply@tencent.com）。
+  // 不再把验证码回显到页面上 —— 收不到信就直接报错，让人重试或换邮箱。
+  const sent = await sendCloudEmailCode(checked.email);
   if (!sent.ok) {
-    return fail(4029, sent.message, sent.retryAfterSec ? 429 : 400);
+    return fail(4029, sent.message, sent.message.startsWith("发送太频繁了") ? 429 : 400);
   }
 
   return ok({
     email: checked.email,
     purpose: body.purpose,
-    ...sent.data,
+    delivered: true,
+    channel: "email",
+    verificationId: sent.verificationId,
+    ttlSec: 300,
+    resendAfterSec: 60,
   });
 });

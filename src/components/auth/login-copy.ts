@@ -86,8 +86,6 @@ const zh = {
     sentNew: "验证码已发送，验证通过后将自动创建账号。",
   },
   reg: {
-    devCodeTitle: "当前环境没接邮件服务，验证码直接显示：",
-    devCodeFill: "点此填入",
     sentTo: (email: string, min: number) => `验证码已发到 ${email}，${min} 分钟内有效。`,
     needEmailFirst: "先填邮箱，再点「发送验证码」",
     needCode: "先点「发送验证码」，把邮箱收到的 6 位验证码填进来",
@@ -112,14 +110,11 @@ const zh = {
     probeFail: (detail: string) => `验证通过，但云端身份校验未通过（诊断：${detail}）。`,
   },
   demo: {
-    title: "Demo",
-    autoFill: "点账号链接，自动填入并登录",
     student: "学生视角",
     admin: "管理员视角",
     studentHint: "已有一份作答、生词和签到记录",
     adminHint: "登录后直接进入用户数据看板",
     entering: "登录中…",
-    note: "演示账号是公用的，请勿存放私人内容；自己的数据请用上面的表单注册。",
     aria: "演示账号",
     failStudent: (detail: string) =>
       `演示账号这次没进去（${detail}）。用上面的表单注册一个新账号，功能完全一样。`,
@@ -141,8 +136,6 @@ const zh = {
     signingIn: "正在登录…",
     enterNew: "用新密码进入 →",
     sentTo: (email: string, min: number) => `验证码已发到 ${email}，${min} 分钟内有效。`,
-    devTitle: "当前环境没接邮件服务，验证码直接显示：",
-    devFill: "点此填入",
     noteAfter:
       "重置后，别的设备上已经登录的浏览器要等 30 天会话自然过期才会退出。如果账号像是被别人用过，改完密码顺手在「我的」看一眼昵称和邮箱。",
     autoLoginFail: (detail: string) =>
@@ -281,8 +274,6 @@ const en: LoginCopy = {
     sentNew: "Code sent. Your account will be created after verification.",
   },
   reg: {
-    devCodeTitle: "Email service is not configured here — your code is shown directly:",
-    devCodeFill: "Click to fill",
     sentTo: (email: string, min: number) => `Code sent to ${email}; valid for ${min} minutes.`,
     needEmailFirst: "Enter your email, then tap “Send code”",
     needCode: "Tap “Send code” first, then enter the 6-digit code from your inbox",
@@ -308,14 +299,11 @@ const en: LoginCopy = {
     probeFail: (detail: string) => `Code verified, but cloud identity check failed (debug: ${detail}).`,
   },
   demo: {
-    title: "Demo",
-    autoFill: "Click an account link to autofill and sign in",
     student: "Student view",
     admin: "Admin view",
     studentHint: "Comes with sample answers, vocabulary and check-ins",
     adminHint: "Opens the user analytics dashboard right after sign-in",
     entering: "Signing in…",
-    note: "Demo accounts are shared — do not store private content here. Use the form above to register your own account.",
     aria: "Demo accounts",
     failStudent: (detail: string) =>
       `The demo account could not sign in (${detail}). Register a new account with the form above — all features work the same.`,
@@ -337,8 +325,6 @@ const en: LoginCopy = {
     signingIn: "Signing in…",
     enterNew: "Continue with new password →",
     sentTo: (email: string, min: number) => `Code sent to ${email}; valid for ${min} minutes.`,
-    devTitle: "Email service is not configured here — your code is shown directly:",
-    devFill: "Click to fill",
     noteAfter:
       "Sessions on other devices stay active until they expire naturally (up to 30 days). If you think someone else has accessed your account, check your nickname and email under “Me” after resetting.",
     autoLoginFail: (detail: string) =>
@@ -446,7 +432,10 @@ export function localizeServerMessage(message: string, lang: LoginLang): string 
     [/^操作太频繁了/, () => "Too many attempts — please try again in a minute."],
     [/^还没获取验证码/, () => "Request a verification code first."],
     [/^验证码已过期/, () => "The code has expired (valid for 5 minutes). Request a new one."],
+    [/^验证码不对或已过期/, () => "The code is incorrect or has expired — request a new one."],
     [/^验证码不对，还能再试 (\d+) 次/, (n) => `Incorrect code — ${n} attempts left.`],
+    [/^验证码发送失败/, () => "Failed to send the code. Please try again."],
+    [/^验证码校验失败/, () => "Could not verify the code. Please try again."],
     [/^错误次数过多/, () => "Too many failed attempts. Request a new code."],
     [/^请填写邮箱收到的 6 位验证码/, () => "Enter the 6-digit code sent to your email."],
     [/^验证码是 6 位数字/, () => "The verification code must be 6 digits."],

@@ -5,6 +5,7 @@ import { fail, ok, parseBody, withApi } from "@/lib/api-helpers";
 import { rateLimit } from "@/lib/rate-limit";
 import { parseEmail } from "@/lib/email-rules";
 import { normalizeEmail, verifyCode } from "@/lib/email-code";
+import { verifyCloudEmailCode } from "@/lib/cloud-email-otp";
 import { passwordIssue } from "@/lib/password-policy";
 import { syncAccountToCloud } from "@/lib/cloud-account-sync";
 import { saveAccountToVault } from "@/lib/account-vault";
@@ -38,6 +39,8 @@ const schema = z.object({
   /** 值里可能带空格或短横线（从邮件复制粘贴），下面统一去非数字 */
   code: z.string().trim().max(12),
   newPassword: z.string().max(64),
+  /** 云端发码回执：带它时用云端验码（真实发到邮箱）；不带时退回本机验证码存储 */
+  verificationId: z.string().trim().max(4096).optional(),
 });
 
 export const POST = withApi(async (request: Request) => {
@@ -66,7 +69,10 @@ export const POST = withApi(async (request: Request) => {
 
   if (!code) return fail(4000, "请填写邮箱收到的 6 位验证码");
 
-  const verified = verifyCode(email, "reset", code);
+  const verificationId = body.verificationId?.trim();
+  const verified = verificationId
+    ? await verifyCloudEmailCode(verificationId, code)
+    : verifyCode(email, "reset", code);
   if (!verified.ok) {
     // 过期 / 错太多次这两种情况本身就是「需要重新发码」，用 400 而不是 401：
     // 401 会被前端统一改写成「请先登录」，把真实原因盖掉。

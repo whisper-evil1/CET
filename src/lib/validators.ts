@@ -45,6 +45,8 @@ export const registerSchema = z.object({
    * EMAIL_CODE_REQUIRED=1 时才拒绝「没带码」的请求；一旦带了码就必须验对。
    */
   code: codeField.optional(),
+  /** 云端发码回执：带它时用云端验码（真实发到邮箱）；不带时退回本机验证码存储 */
+  verificationId: z.string().trim().max(4096).optional(),
 });
 
 /** 验证码登录：不传密码，只传邮箱 + 码 */

@@ -7,6 +7,7 @@ import { rateLimit } from "@/lib/rate-limit";
 import { syncAccountToCloud } from "@/lib/cloud-account-sync";
 import { saveAccountToVault } from "@/lib/account-vault";
 import { verifyCode } from "@/lib/email-code";
+import { verifyCloudEmailCode } from "@/lib/cloud-email-otp";
 
 /**
  * 注册：邮箱唯一 + 邮箱验证码 + 密码 bcrypt 哈希，绝不明文落库。
@@ -29,7 +30,14 @@ export const POST = withApi(async (request: Request) => {
 
   const codeRequired =
     process.env.EMAIL_CODE_REQUIRED === "1" || Boolean(process.env.RESEND_API_KEY?.trim());
-  if (body.code) {
+  const verificationId = body.verificationId?.trim();
+  if (verificationId) {
+    // 页面注册：验证码由云端真实发到邮箱，这里拿 verificationId + 6 位码去云端验
+    if (!body.code) return fail(4010, "请填写邮箱收到的 6 位验证码", 400);
+    const verified = await verifyCloudEmailCode(verificationId, body.code);
+    if (!verified.ok) return fail(4010, verified.message, 400);
+  } else if (body.code) {
+    // 兼容旧调用方：本机验证码存储
     const verified = verifyCode(body.email, "register", body.code);
     if (!verified.ok) return fail(4010, verified.message, 400);
   } else if (codeRequired) {

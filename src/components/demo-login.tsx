@@ -76,12 +76,7 @@ export function DemoLogin({
 
   return (
     <section aria-label={d.aria} className="auth-demo">
-      <div className="flex flex-wrap items-baseline gap-x-2.5 gap-y-0.5">
-        <span className="text-[10px] font-medium tracking-[0.24em] text-accent uppercase">{d.title}</span>
-        <span className="text-[10.5px] text-ink-mute">{d.autoFill}</span>
-      </div>
-
-      <div className="mt-2 flex flex-wrap items-center gap-x-5 gap-y-1.5">
+      <div className="flex flex-wrap items-center gap-x-5 gap-y-1.5">
         {DEMO_ACCOUNTS.map((account) => {
           const busy = busyKey === account.key;
           const blocked = disabled || busyKey !== null;
@@ -112,7 +107,6 @@ export function DemoLogin({
         </p>
       )}
 
-      <p className="mt-1.5 text-[10.5px] leading-relaxed text-ink-mute">{d.note}</p>
     </section>
   );
 }

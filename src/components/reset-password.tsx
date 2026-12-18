@@ -26,9 +26,8 @@ import { emailIssueText, localizeServerMessage, passwordIssueText } from "@/comp
 
 type SentState = {
   email: string;
-  /** 码是否真的发到邮箱了。false = 服务端没配邮件服务，码直接显示在页面上 */
-  delivered: boolean;
-  devCode?: string;
+  /** 云端发码回执，提交重置时一起带回去验码 */
+  verificationId: string;
   ttlSec: number;
 };
 
@@ -115,8 +114,7 @@ export function ResetPassword({
     try {
       const data = await postJson<{
         email: string;
-        delivered: boolean;
-        devCode?: string;
+        verificationId: string;
         ttlSec: number;
         resendAfterSec: number;
       }>("/api/auth/email-code", { email: checked.email, purpose: "reset" });
@@ -124,8 +122,7 @@ export function ResetPassword({
       setEmail(data.email);
       setSent({
         email: data.email,
-        delivered: data.delivered,
-        devCode: data.devCode,
+        verificationId: data.verificationId,
         ttlSec: data.ttlSec,
       });
       startCountdown(data.resendAfterSec);
@@ -145,6 +142,10 @@ export function ResetPassword({
     const checked = parseEmail(email);
     if (!checked.ok) {
       setError(emailIssueText(checked, lang));
+      return;
+    }
+    if (!sent || sent.email !== checked.email) {
+      setError(c.needCode);
       return;
     }
     if (!code.trim()) {
@@ -168,6 +169,7 @@ export function ResetPassword({
         email: checked.email,
         code: code.trim(),
         newPassword: password,
+        verificationId: sent.verificationId,
       });
 
       // 改密码已经成功。从这里开始，任何失败都不能再说「重置失败」——
@@ -260,7 +262,16 @@ export function ResetPassword({
             name="email"
             required
             value={email}
-            onChange={(event) => setEmail(event.target.value)}
+            onChange={(event) => {
+              const next = event.target.value;
+              setEmail(next);
+              // 邮箱改了，发到旧地址的回执与冷却都作废，必须给新地址重发
+              if (sent && next.trim().toLowerCase() !== sent.email) {
+                setSent(null);
+                if (timerRef.current) clearInterval(timerRef.current);
+                setCountdown(0);
+              }
+            }}
             placeholder={ph.resetEmail}
             autoComplete="email"
             className="w-full"
@@ -291,27 +302,7 @@ export function ResetPassword({
           </div>
         </Field>
 
-        {/*
-          没配邮件服务时，码没法真发到邮箱（服务端会在日志里打，并回传到这里）。
-          不给出去等于整条重置流程在比赛现场走不通，所以直接显示；
-          配了 RESEND_API_KEY 之后这个分支不会再出现。
-          做成按钮：点一下填进输入框，评委不用手抄 6 位数字。
-        */}
-        {sent && !sent.delivered && sent.devCode && (
-          <button
-            type="button"
-            onClick={() => setCode(sent.devCode ?? "")}
-            className="auth-devcode"
-          >
-            <span className="auth-devcode-title">{c.devTitle}</span>
-            <span className="auth-devcode-row">
-              <b>{sent.devCode}</b>
-              <i>{c.devFill}</i>
-            </span>
-          </button>
-        )}
-
-        {sent && sent.delivered && <p className="auth-note">{c.sentTo(sent.email, minutes)}</p>}
+        {sent && <p className="auth-note">{c.sentTo(sent.email, minutes)}</p>}
 
         <Field label={c.newPwd}>
           <PasswordInput
