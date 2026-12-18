@@ -6,7 +6,7 @@ import { useEffect, useRef, useState } from "react";
  * 登录页 · 单词银河（CET 四六级词汇大环）。
  *
  * 形状：**超级大环**，从侧上方看过去的整条椭圆 —— 7 条同心但倾角 / 扁率各不
- * 相同的词带（半径 1.0 → 0.52 R，字数 47 / 45 / 42 / 40 / 36 / 34 / 29，共 273 个
+ * 相同的词带（半径 1.0 → 0.65 R，中间留出内圈空位，字数 52 / 50 / 47 / 44 / 42 / 40 / 36，共 311 个
  * 四六级词汇）穿插、堆叠成一条厚实的单词环；没有轨道线、没有别的装饰，整条
  * 银河只由单词组成。近侧词更大更实，远侧更小更淡，按真实透视缩放。
  *
@@ -67,7 +67,7 @@ const BANDS: Band[] = [
     tilt: -21,
     speed: 1.0,
     angleOffset: 0.0,
-    size: 11.8,
+    size: 11.4,
     words: [
       "abandon",
       "ability",
@@ -116,16 +116,21 @@ const BANDS: Band[] = [
       "aspect",
       "condition",
       "defeat",
+      "abolish",
+      "absence",
+      "abrupt",
+      "accent",
+      "accord",
     ],
   },
   {
     key: "b",
-    radius: 0.92,
+    radius: 0.942,
     elevation: 25,
     tilt: -26,
     speed: 1.06,
     angleOffset: 0.13,
-    size: 11.4,
+    size: 11.0,
     words: [
       "deserve",
       "determine",
@@ -172,16 +177,21 @@ const BANDS: Band[] = [
       "mention",
       "defend",
       "deliver",
+      "bachelor",
+      "ban",
+      "bare",
+      "basis",
+      "battle",
     ],
   },
   {
     key: "c",
-    radius: 0.84,
+    radius: 0.883,
     elevation: 29.5,
     tilt: -17,
     speed: 1.12,
     angleOffset: 0.27,
-    size: 11.0,
+    size: 10.6,
     words: [
       "impose",
       "indicate",
@@ -225,16 +235,21 @@ const BANDS: Band[] = [
       "range",
       "reduce",
       "demand",
+      "cancel",
+      "carbon",
+      "casual",
+      "ceiling",
+      "channel",
     ],
   },
   {
     key: "d",
-    radius: 0.76,
+    radius: 0.825,
     elevation: 26,
     tilt: -24,
     speed: 1.19,
     angleOffset: 0.41,
-    size: 10.6,
+    size: 10.2,
     words: [
       "promote",
       "propose",
@@ -276,16 +291,20 @@ const BANDS: Band[] = [
       "unless",
       "update",
       "deny",
+      "debate",
+      "decade",
+      "decline",
+      "decorate",
     ],
   },
   {
     key: "e",
-    radius: 0.68,
+    radius: 0.767,
     elevation: 28.5,
     tilt: -19,
     speed: 1.25,
     angleOffset: 0.55,
-    size: 10.2,
+    size: 9.8,
     words: [
       "unique",
       "urgent",
@@ -323,16 +342,22 @@ const BANDS: Band[] = [
       "burden",
       "calculate",
       "depend",
+      "eager",
+      "economy",
+      "efficient",
+      "elect",
+      "element",
+      "emotion",
     ],
   },
   {
     key: "f",
-    radius: 0.6,
+    radius: 0.708,
     elevation: 25,
     tilt: -22.5,
     speed: 1.32,
     angleOffset: 0.69,
-    size: 9.8,
+    size: 9.4,
     words: [
       "associate",
       "attribute",
@@ -368,16 +393,22 @@ const BANDS: Band[] = [
       "contrast",
       "convert",
       "describe",
+      "employ",
+      "enable",
+      "encounter",
+      "endure",
+      "distinct",
+      "district",
     ],
   },
   {
     key: "g",
-    radius: 0.52,
+    radius: 0.65,
     elevation: 27,
     tilt: -15,
     speed: 1.4,
     angleOffset: 0.83,
-    size: 9.4,
+    size: 9.0,
     words: [
       "absolute",
       "abstract",
@@ -408,6 +439,13 @@ const BANDS: Band[] = [
       "comment",
       "concept",
       "concern",
+      "disturb",
+      "diverse",
+      "domestic",
+      "donate",
+      "draft",
+      "dramatic",
+      "duration",
     ],
   },
 ];
@@ -437,8 +475,8 @@ function buildWords(): RingWord[] {
 
 const WORDS = buildWords();
 
-/** 与 CSS 里 .wg-stage 的 left / top 保持一致（53.5% / 50%） */
-const STAGE_X_RATIO = 0.535;
+/** 与 CSS 里 .wg-stage 的 left / top 保持一致（53% / 50%） */
+const STAGE_X_RATIO = 0.53;
 const STAGE_Y_RATIO = 0.5;
 /** 外圈约 118 秒转一圈：大环慢转，够大气也不抢注意力 */
 const RAD_PER_SEC = (Math.PI * 2) / 118;
@@ -465,9 +503,9 @@ const PROTECT_SELECTOR = [
 ].join(",");
 
 function computeRadius() {
-  // 超级大环：1440 宽约 691px（再放大一档），1366×768 约 607px，1280×800 约 614px；
-  // 环心偏右（53.5%）且横向 ×0.87 收窄，既不用铺满整屏，也让登录框右侧露出一段弧
-  return Math.min(window.innerWidth * 0.48, window.innerHeight * 0.79, 710);
+  // 超级大环：1440×900 约 720px，1366×768 约 614px，1280×800 约 640px；
+  // 环心偏右（53%）且横向 ×0.87 收窄；词带从 0.65R 起排，中间按手绘内圈留空
+  return Math.min(window.innerWidth * 0.5, window.innerHeight * 0.8, 750);
 }
 
 export function WordGalaxy() {
