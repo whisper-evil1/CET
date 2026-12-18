@@ -26,21 +26,33 @@ export default async function HomePage({
   const userId = session?.user?.id ?? null;
 
   /**
-   * 只有管理员账号被收敛到「用户数据 / 我的」两页；学生与游客照常看学习台。
+   * 把当前查询参数原样拼回来。
+   * 平台网关按查询参数校验分享码（sharecode），任何服务端跳转丢了它就是 403。
+   */
+  const sp = (await searchParams) ?? {};
+  const qs = new URLSearchParams();
+  for (const [key, value] of Object.entries(sp)) {
+    if (typeof value === "string") qs.set(key, value);
+    else if (Array.isArray(value)) value.forEach((v) => qs.append(key, v));
+  }
+  const queryTail = qs.toString();
+
+  /**
+   * 网站打开默认进登录页：未登录访客访问首页先落到 /login，
+   * 登录成功后由登录页再带回首页（管理员带回 /admin）。
+   */
+  if (!session?.user) {
+    redirect(queryTail ? `/login?${queryTail}` : "/login");
+  }
+
+  /**
+   * 只有管理员账号被收敛到「用户数据 / 我的」两页；学生照常看学习台。
    *
    * 判定用服务端白名单（ADMIN_EMAILS），前端拿不到名单。
-   * 跳转必须带上 sharecode：平台网关按查询参数校验分享码，丢了就是 403。
    */
   const isAdmin = getAdminEmails().has((session?.user?.email ?? "").trim().toLowerCase());
   if (isAdmin) {
-    const sp = (await searchParams) ?? {};
-    const qs = new URLSearchParams();
-    for (const [key, value] of Object.entries(sp)) {
-      if (typeof value === "string") qs.set(key, value);
-      else if (Array.isArray(value)) value.forEach((v) => qs.append(key, v));
-    }
-    const tail = qs.toString();
-    redirect(tail ? `/admin?${tail}` : "/admin");
+    redirect(queryTail ? `/admin?${queryTail}` : "/admin");
   }
 
   const startOfToday = new Date();
