@@ -45,9 +45,11 @@ export async function apiFetch<T>(input: string, init?: RequestInit): Promise<T>
     },
   });
 
-  // 2. 先识别平台层 403 HTML 拦截：应用层绝不会返回 HTML，一定是 JSON
+  // 2. 先识别平台层拦截：应用层接口只会返回 JSON，HTML 一定是网关页
+  //    （403「链接不完整」，或个别软 200 同样返回拦截页）。
+  //    识别后广播事件，让 ShareCodeSync 带着分享码重新打开入口把 cookie 种回来。
   const contentType = response.headers.get("content-type");
-  if (isPlatformBlock(response, contentType)) {
+  if (isPlatformBlock(response, contentType) || (response.ok && /text\/html/i.test(contentType ?? ""))) {
     notifyPlatformBlock();
     throw new ApiError(
       "访问分享链接的凭证已失效，正在为你重新打开…",

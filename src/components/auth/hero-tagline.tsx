@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useLoginLang } from "./login-lang";
 
 type Lang = "en" | "zh";
 
@@ -12,6 +12,9 @@ type Lang = "en" | "zh";
  *       the roads you’ve walked still echo.
  *   ZH  读过的篇章不会消失，
  *       走过的路自有回响。
+ *
+ * 语言状态放进 LoginLangProvider：右上角语言下拉主动切换时，标语跟着切到对应语言；
+ * 单独点标语仍然可以即时切换，互不冲突。
  */
 const TAGLINE: Record<Lang, { lines: [string, string]; hint: string; label: string }> = {
   en: {
@@ -27,7 +30,7 @@ const TAGLINE: Record<Lang, { lines: [string, string]; hint: string; label: stri
 };
 
 export function HeroTagline() {
-  const [lang, setLang] = useState<Lang>("en");
+  const { lang, toggleTagLang } = useLoginLang();
   const { lines, hint, label } = TAGLINE[lang];
 
   return (
@@ -36,7 +39,7 @@ export function HeroTagline() {
         <button
           type="button"
           className="auth-tagline block w-full text-left"
-          onClick={() => setLang((prev) => (prev === "en" ? "zh" : "en"))}
+          onClick={toggleTagLang}
           aria-label={label}
           title={label}
         >

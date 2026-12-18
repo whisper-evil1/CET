@@ -1,5 +1,7 @@
 "use client";
 
+import { useLoginLang } from "@/components/auth/login-lang";
+
 /**
  * 演示账号一键登录（比赛演示期用，可整体移除）。
  *
@@ -69,32 +71,35 @@ export function DemoLogin({
   disabled: boolean;
   error: string | null;
 }) {
+  const { copy } = useLoginLang();
+  const d = copy.demo;
+
   return (
-    <section aria-label="演示账号" className="auth-demo">
+    <section aria-label={d.aria} className="auth-demo">
       <div className="flex flex-wrap items-baseline gap-x-2.5 gap-y-0.5">
-        <span className="text-[10px] font-medium tracking-[0.24em] text-accent uppercase">
-          Demo
-        </span>
-        <span className="text-[10.5px] text-ink-mute">点账号链接，自动填入并登录</span>
+        <span className="text-[10px] font-medium tracking-[0.24em] text-accent uppercase">{d.title}</span>
+        <span className="text-[10.5px] text-ink-mute">{d.autoFill}</span>
       </div>
 
       <div className="mt-2 flex flex-wrap items-center gap-x-5 gap-y-1.5">
         {DEMO_ACCOUNTS.map((account) => {
           const busy = busyKey === account.key;
           const blocked = disabled || busyKey !== null;
+          const role = account.key === "admin" ? d.admin : d.student;
+          const hint = account.key === "admin" ? d.adminHint : d.studentHint;
           return (
             <button
               key={account.key}
               type="button"
               onClick={() => onLogin(account)}
               disabled={blocked}
-              title={`${account.email} · ${account.password} · ${account.hint}`}
+              title={`${account.email} · ${account.password} · ${hint}`}
               className="auth-demo-link"
             >
-              <span>{account.role}</span>
+              <span>{role}</span>
               <span className="auth-demo-link-mail">{account.email}</span>
               <span className="auth-demo-link-arrow" aria-hidden="true">
-                {disabled ? "…" : busy ? "登录中…" : "→"}
+                {disabled ? "…" : busy ? d.entering : "→"}
               </span>
             </button>
           );
@@ -107,9 +112,7 @@ export function DemoLogin({
         </p>
       )}
 
-      <p className="mt-1.5 text-[10.5px] leading-relaxed text-ink-mute">
-        演示账号是公用的，请勿存放私人内容；自己的数据请用上面的表单注册。
-      </p>
+      <p className="mt-1.5 text-[10.5px] leading-relaxed text-ink-mute">{d.note}</p>
     </section>
   );
 }

@@ -7,6 +7,10 @@ import { withSharecode } from "@/lib/share-code";
 import { ResetPassword } from "@/components/reset-password";
 import { postJson } from "@/lib/api-client";
 import { cloud, cloudReady } from "@/lib/cloud";
+import { checkEmail } from "@/lib/email-rules";
+import { PasswordInput } from "@/components/auth/password-input";
+import { useLoginLang } from "@/components/auth/login-lang";
+import { emailIssueText, localizeServerMessage } from "@/components/auth/login-copy";
 
 /**
  * 四个视图：登录 / 注册 / 验证码登录 / 重置密码。
@@ -17,6 +21,13 @@ import { cloud, cloudReady } from "@/lib/cloud";
 type Mode = "login" | "register" | "otp" | "reset";
 
 type OtpChallenge = { verificationId: string; isExistingUser: boolean };
+
+type RegSent = {
+  email: string;
+  delivered: boolean;
+  devCode?: string;
+  ttlSec: number;
+};
 
 /** 上次登录用过的邮箱，存在本机，下次打开直接填好 */
 const REMEMBER_KEY = "cet.login.email";
@@ -50,6 +61,9 @@ export function LoginForm({
   /** ?mode=otp 进来时直接停在验证码页：已登录用户要靠它补建云会话 */
   initialMode?: Mode;
 }) {
+  const { lang, copy } = useLoginLang();
+  const c = copy;
+
   /**
    * 登录成功后用浏览器原生导航，而不是 router.replace。
    *
@@ -65,6 +79,8 @@ export function LoginForm({
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [name, setName] = useState("");
+  /** 「记住我」：勾选时把邮箱密码/邮箱记到本机，取消则不写（会话本身仍按服务端 30 天） */
+  const [remember, setRemember] = useState(true);
   const [loading, setLoading] = useState(false);
   /**
    * 是否已经在浏览器里挂载完成。
@@ -76,6 +92,8 @@ export function LoginForm({
    */
   const [mounted, setMounted] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  /** 邮箱输入框下方的即时校验提示（注册 / 邮箱验证码时用） */
+  const [emailIssue, setEmailIssue] = useState<string | null>(null);
   /** 演示账号登录单独一套状态：它失败时提示的是「换个方式进」，和表单密码错要分开说。
    *  记的是「哪个演示号正在进」，两个按钮各自显示进度，避免一起变灰看不出点了哪个。 */
   const [demoBusy, setDemoBusy] = useState<DemoAccount["key"] | null>(null);
@@ -90,6 +108,12 @@ export function LoginForm({
   const [countdown, setCountdown] = useState(0);
   const timerRef = useRef<ReturnType<typeof setInterval> | null>(null);
 
+  // 注册邮箱验证码状态
+  const [regSent, setRegSent] = useState<RegSent | null>(null);
+  const [regSending, setRegSending] = useState(false);
+  const [regCountdown, setRegCountdown] = useState(0);
+  const regTimerRef = useRef<ReturnType<typeof setInterval> | null>(null);
+
   const safeNext = nextPath.startsWith("/") ? nextPath : "/";
 
   useEffect(() => {
@@ -99,6 +123,7 @@ export function LoginForm({
   useEffect(() => {
     return () => {
       if (timerRef.current) clearInterval(timerRef.current);
+      if (regTimerRef.current) clearInterval(regTimerRef.current);
     };
   }, []);
 
@@ -126,31 +151,104 @@ export function LoginForm({
     }, 1000);
   };
 
+  const startRegCountdown = (seconds: number) => {
+    if (regTimerRef.current) clearInterval(regTimerRef.current);
+    setRegCountdown(seconds > 0 ? seconds : 60);
+    regTimerRef.current = setInterval(() => {
+      setRegCountdown((n) => {
+        if (n <= 1) {
+          if (regTimerRef.current) clearInterval(regTimerRef.current);
+          return 0;
+        }
+        return n - 1;
+      });
+    }, 1000);
+  };
+
+  const stopRegCountdown = () => {
+    if (regTimerRef.current) clearInterval(regTimerRef.current);
+    setRegCountdown(0);
+  };
+
   const switchMode = (next: Mode) => {
     setMode(next);
     setError(null);
+    setEmailIssue(null);
     setDemoError(null);
     setChallenge(null);
     setCode("");
   };
 
+  /** 注册邮箱改动：验证提示作废；地址变了，之前发到旧地址的码也不能再当数 */
+  const handleRegEmailChange = (value: string) => {
+    setEmail(value);
+    setEmailIssue(null);
+    const normalized = value.trim().toLowerCase();
+    if (regSent && normalized !== regSent.email) {
+      setRegSent(null);
+      stopRegCountdown();
+    }
+  };
+
+  const sendRegisterCode = async () => {
+    if (regSending || regCountdown > 0) return;
+    setError(null);
+    const checked = checkEmail(email);
+    if (!checked.ok) {
+      const msg = emailIssueText(checked, lang);
+      setEmailIssue(msg);
+      setError(email.trim() ? msg : c.reg.needEmailFirst);
+      return;
+    }
+    setEmailIssue(null);
+    setRegSending(true);
+    try {
+      const data = await postJson<{
+        email: string;
+        delivered: boolean;
+        devCode?: string;
+        ttlSec: number;
+        resendAfterSec: number;
+      }>("/api/auth/email-code", { email: checked.email, purpose: "register" });
+      setEmail(data.email);
+      setRegSent({
+        email: data.email,
+        delivered: data.delivered,
+        devCode: data.devCode,
+        ttlSec: data.ttlSec,
+      });
+      startRegCountdown(data.resendAfterSec);
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : c.errors.codeSendFail;
+      setError(localizeServerMessage(msg, lang));
+    } finally {
+      setRegSending(false);
+    }
+  };
+
   const sendCode = async () => {
     if (sending || countdown > 0) return;
     setError(null);
+    setEmailIssue(null);
 
     if (!cloudReady || !cloud) {
-      setError("当前环境未启用云服务，验证码登录暂不可用，请使用邮箱密码登录。");
+      setError(c.errors.cloudUnavailable);
       return;
     }
 
     const value = target.trim();
     if (channel === "phone" && !/^1\d{10}$/.test(value)) {
-      setError("请输入正确的 11 位手机号");
+      setError(c.errors.invalidPhone);
       return;
     }
-    if (channel === "email" && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value)) {
-      setError("请输入正确的邮箱地址");
-      return;
+    if (channel === "email") {
+      const checked = checkEmail(value);
+      if (!checked.ok) {
+        const msg = emailIssueText(checked, lang);
+        setEmailIssue(msg);
+        setError(msg);
+        return;
+      }
     }
 
     setSending(true);
@@ -159,7 +257,7 @@ export function LoginForm({
         channel === "phone" ? { phone: value } : { email: value },
       );
       if (sent.error || !sent.data) {
-        setError(sent.error?.message ?? "验证码发送失败，请稍后重试");
+        setError(localizeServerMessage(sent.error?.message ?? c.errors.codeSendFail, lang));
         return;
       }
       setChallenge({
@@ -168,21 +266,13 @@ export function LoginForm({
       });
       startCountdown();
     } catch (err) {
-      setError(err instanceof Error ? err.message : "验证码发送失败，请稍后重试");
+      const msg = err instanceof Error ? err.message : c.errors.codeSendFail;
+      setError(localizeServerMessage(msg, lang));
     } finally {
       setSending(false);
     }
   };
 
-  /**
-   * 用邮箱密码登录，成功后就跳走。
-   *
-   * 抽成函数是因为现在有两个入口会用到它：表单提交和演示账号一键登录。
-   * 两处各写一遍的话，改一次跳转方式就得记得改两处——上次「登录成功却停在
-   * 登录页」那个问题就是这么来的，所以这里只留一份实现。
-   *
-   * 失败直接 throw，由调用方决定怎么说这句话（注册场景和普通登录的措辞不同）。
-   */
   /**
    * 尽力建立云会话。
    *
@@ -229,20 +319,18 @@ export function LoginForm({
     });
 
     if (result?.error) {
-      throw new Error(
-        failHint ??
-          "邮箱或密码不对。改过密码就用新密码；忘了密码点下面的「忘记密码？」，用注册邮箱收个验证码就能重设。",
-      );
+      throw new Error(failHint ?? c.errors.loginFail);
     }
 
-    // 本地记住邮箱 + 请浏览器记住密码（下次打开直接登录）
+    // 记住我：勾选才写邮箱 / 请浏览器记密码；取消时顺手清掉旧邮箱
     const normalized = accountEmail.trim().toLowerCase();
     try {
-      window.localStorage.setItem(REMEMBER_KEY, normalized);
+      if (remember) window.localStorage.setItem(REMEMBER_KEY, normalized);
+      else window.localStorage.removeItem(REMEMBER_KEY);
     } catch {
       /* 隐私模式下 localStorage 会抛错，忽略 */
     }
-    void rememberPassword(normalized, accountPassword);
+    if (remember) void rememberPassword(normalized, accountPassword);
 
     // 顺带把云会话建起来，成功与否都不影响这次登录
     await ensureCloudSession(normalized, accountPassword);
@@ -259,16 +347,16 @@ export function LoginForm({
     try {
       if (mode === "otp") {
         if (!cloudReady || !cloud) {
-          setError("当前环境未启用云服务，验证码登录暂不可用，请使用邮箱密码登录。");
+          setError(c.errors.cloudUnavailable);
           return;
         }
         if (!challenge) {
-          setError("请先获取验证码");
+          setError(c.errors.needChallenge);
           return;
         }
         const value = target.trim();
         if (!/^\d{4,8}$/.test(code.trim())) {
-          setError("请输入收到的验证码");
+          setError(c.errors.needCode);
           return;
         }
 
@@ -280,19 +368,19 @@ export function LoginForm({
         });
 
         if (verified.error) {
-          setError(verified.error.message ?? "验证码不正确或已过期");
+          setError(localizeServerMessage(verified.error.message ?? c.errors.otpVerifyFail, lang));
           return;
         }
 
         const accessToken = await cloud.auth.getAccessToken();
         if (!accessToken) {
-          setError("云会话获取失败，请重新获取验证码");
+          setError(c.errors.cloudSessionFail);
           return;
         }
 
         // 先用服务端探针确认这个 token 能换到云端身份，并把失败原因显示出来，
         // 避免只看到「会话建立失败」这种无法定位的提示。
-        const probe = (await fetch("/api/auth/otp-probe", {
+        const probe = (await fetch(withSharecode("/api/auth/otp-probe"), {
           method: "POST",
           headers: { "content-type": "application/json" },
           body: JSON.stringify({ accessToken, originHint: window.location.origin }),
@@ -302,7 +390,7 @@ export function LoginForm({
 
         if (!probe?.ok) {
           const detail = [probe?.status ?? "", probe?.reason ?? "network"].filter(Boolean).join(" ");
-          setError(`验证通过，但云端身份校验未通过（诊断：${detail}）。`);
+          setError(c.errors.probeFail(detail));
           return;
         }
 
@@ -312,7 +400,7 @@ export function LoginForm({
           redirect: false,
         });
         if (result?.error) {
-          setError("云端身份已确认，但本站会话签发失败（本地账号写入或会话签发异常）。");
+          setError(c.errors.otpSignInFail);
           return;
         }
 
@@ -321,18 +409,40 @@ export function LoginForm({
       }
 
       if (mode === "register") {
+        const checked = checkEmail(email);
+        if (!checked.ok) {
+          const msg = emailIssueText(checked, lang);
+          setEmailIssue(msg);
+          setError(msg);
+          return;
+        }
+        const digits = code.replace(/\D/g, "");
+        if (!digits) {
+          setError(c.reg.needCode);
+          return;
+        }
+        if (digits.length !== 6) {
+          setError(c.reg.codeDigits(6 - digits.length));
+          return;
+        }
+        if (password.length < 6) {
+          setError(c.reg.pwdShort);
+          return;
+        }
         await postJson("/api/auth/register", {
-          email,
+          email: checked.email,
           password,
           name: name.trim() || undefined,
+          code: digits,
         });
-        await loginWithPassword(email, password, "注册成功但自动登录失败，请手动登录一次");
+        await loginWithPassword(checked.email, password, c.errors.registerAutoLoginFail);
         return;
       }
 
       await loginWithPassword(email, password);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "操作失败，请稍后重试");
+      const msg = err instanceof Error ? err.message : c.errors.generic;
+      setError(localizeServerMessage(msg, lang));
     } finally {
       setLoading(false);
     }
@@ -373,9 +483,7 @@ export function LoginForm({
     } catch (err) {
       const detail = err instanceof Error ? err.message : "未知原因";
       setDemoError(
-        account.key === "admin"
-          ? `管理员账号这次没进去（${detail}）。若线上刚改过口令，按 .env 里的 ADMIN_BOOTSTRAP_PASSWORD 为准，或先用学生视角体验。`
-          : `演示账号这次没进去（${detail}）。用上面的表单注册一个新账号，功能完全一样。`,
+        account.key === "admin" ? c.demo.failAdmin(detail) : c.demo.failStudent(detail),
       );
       setDemoBusy(null);
     }
@@ -397,11 +505,7 @@ export function LoginForm({
             initialEmail={email}
             onBack={() => switchMode("login")}
             onLogin={(accountEmail, accountPassword) =>
-              loginWithPassword(
-                accountEmail,
-                accountPassword,
-                "新密码没通过登录校验（可能是网络或会话签发那一步出了问题），密码本身已经改好了",
-              )
+              loginWithPassword(accountEmail, accountPassword, c.errors.resetAutoLoginFail)
             }
           />
         </div>
@@ -409,239 +513,363 @@ export function LoginForm({
     );
   }
 
-  const headline =
-    mode === "login" ? "继续你的刷题进度" : mode === "register" ? "创建一个账号" : "用验证码登录";
-  const subline =
-    mode === "login"
-      ? "登录后会同步作答、生词与笔记"
-      : mode === "register"
-        ? "只要邮箱和密码，30 秒搞定"
-        : "手机或邮箱收码即可，新用户自动创建账号";
+  const headline = c.headline[mode];
+  const subline = c.subline[mode];
+  const regMinutes = regSent ? Math.max(1, Math.round(regSent.ttlSec / 60)) : 5;
 
   return (
     <div className="auth-login-stack">
-      {/* 玻璃卡只装分段切换和表单；演示账号链接移到卡片下方，不撑高卡片 */}
+      {/* 玻璃登录卡：分段切换、表单、底部注册链接与演示账号都在卡里 */}
       <div className="auth-card">
         <div className="w-full">
-      {/* 分段切换：玻璃胶囊外壳 + 弹簧滑块，底下 data-index 决定滑块停靠位置 */}
-      <div
-        className="auth-seg mb-5"
-        role="tablist"
-        aria-label="登录方式"
-        data-index={mode === "register" ? 1 : mode === "otp" ? 2 : 0}
-      >
-        <span className="auth-seg-thumb" aria-hidden="true" />
-        {(
-          [
-            { key: "login", label: "登录" },
-            { key: "register", label: "注册" },
-            { key: "otp", label: "验证码" },
-          ] as const
-        ).map((tab) => (
-          <button
-            key={tab.key}
-            type="button"
-            role="tab"
-            aria-selected={mode === tab.key}
-            onClick={() => switchMode(tab.key)}
-            className={`auth-seg-btn${mode === tab.key ? " is-on" : ""}`}
+          {/*
+            分段切换：只保留「登录 / 验证码」两种进门方式；
+            注册入口按参考图移到表单下方做文字链接（点一下切到注册视图）。
+            注册视图下高亮停在「登录」（它是登录的子路径），保持卡片高度稳定。
+          */}
+          <div
+            className="auth-seg mb-5"
+            role="tablist"
+            aria-label={c.switch.tabAria}
+            data-index={mode === "otp" ? 1 : 0}
           >
-            {tab.label}
-          </button>
-        ))}
-      </div>
+            <span className="auth-seg-thumb" aria-hidden="true" />
+            {(
+              [
+                { key: "login", label: c.tabs.login },
+                { key: "otp", label: c.tabs.otp },
+              ] as const
+            ).map((tab) => (
+              <button
+                key={tab.key}
+                type="button"
+                role="tab"
+                aria-selected={mode === tab.key || (tab.key === "login" && mode === "register")}
+                onClick={() => switchMode(tab.key)}
+                className={`auth-seg-btn${
+                  mode === tab.key || (tab.key === "login" && mode === "register") ? " is-on" : ""
+                }`}
+              >
+                {tab.label}
+              </button>
+            ))}
+          </div>
 
-      <div key={mode} className="auth-pane">
-      <h2 className="font-serif text-[24px] leading-tight text-ink">{headline}</h2>
-      <p className="mt-1.5 text-[12.5px] text-ink-mute">{subline}</p>
+          <div key={mode} className="auth-pane">
+            <h2 className="auth-title">{headline}</h2>
+            <p className="auth-subtitle">{subline}</p>
 
-      <form onSubmit={handleSubmit} className="mt-5 space-y-4">
-        {mode === "otp" ? (
-          <>
-            <div className="flex gap-1 rounded-full border border-white/70 bg-white/35 p-1 backdrop-blur-sm">
-              {(
-                [
-                  { key: "phone", label: "手机号" },
-                  { key: "email", label: "邮箱" },
-                ] as const
-              ).map((item) => (
-                <button
-                  key={item.key}
-                  type="button"
-                  onClick={() => {
-                    setChannel(item.key);
-                    setTarget("");
-                    setChallenge(null);
-                    setCode("");
-                    setError(null);
-                  }}
-                  className={`flex-1 rounded-full py-1.5 text-[12px] transition-colors ${
-                    channel === item.key
-                      ? "bg-white/80 text-ink shadow-[inset_0_1px_0_rgba(255,255,255,0.9),0_2px_6px_-4px_rgba(88,42,28,0.4)]"
-                      : "text-ink-mute hover:text-ink"
-                  }`}
-                >
-                  {item.label}
-                </button>
-              ))}
-            </div>
+            <form onSubmit={handleSubmit} className={`mt-5 ${mode === "register" ? "space-y-3" : "space-y-4"}`}>
+              {mode === "otp" ? (
+                <>
+                  <div className="auth-channel" role="tablist" aria-label="验证码渠道">
+                    {(
+                      [
+                        { key: "phone", label: c.otp.channelPhone },
+                        { key: "email", label: c.otp.channelEmail },
+                      ] as const
+                    ).map((item) => (
+                      <button
+                        key={item.key}
+                        type="button"
+                        role="tab"
+                        data-channel={item.key}
+                        aria-selected={channel === item.key}
+                        onClick={() => {
+                          setChannel(item.key);
+                          setTarget("");
+                          setChallenge(null);
+                          setCode("");
+                          setError(null);
+                          setEmailIssue(null);
+                        }}
+                        className={`auth-channel-btn${channel === item.key ? " is-on" : ""}`}
+                      >
+                        {item.label}
+                      </button>
+                    ))}
+                  </div>
 
-            <Field label={channel === "phone" ? "手机号" : "邮箱"}>
-              <input
-                type={channel === "phone" ? "tel" : "email"}
-                required
-                value={target}
-                onChange={(event) => setTarget(event.target.value)}
-                maxLength={channel === "phone" ? 11 : 64}
-                placeholder={channel === "phone" ? "11 位手机号" : "you@example.com"}
-                autoComplete={channel === "phone" ? "tel" : "email"}
-                className="w-full rounded-[8px] border border-line bg-surface px-3 py-2.5 text-[13.5px] outline-none transition-colors focus:border-accent"
-              />
-            </Field>
+                  <Field label={channel === "phone" ? c.field.phone : c.field.email}>
+                    <input
+                      type={channel === "phone" ? "tel" : "email"}
+                      required
+                      value={target}
+                      onChange={(event) => {
+                        setTarget(event.target.value);
+                        if (emailIssue) setEmailIssue(null);
+                      }}
+                      onBlur={() => {
+                        if (channel !== "email" || !target.trim()) return;
+                        const checked = checkEmail(target);
+                        setEmailIssue(checked.ok ? null : emailIssueText(checked, lang));
+                      }}
+                      maxLength={channel === "phone" ? 11 : 64}
+                      placeholder={channel === "phone" ? c.ph.phone : c.ph.email}
+                      autoComplete={channel === "phone" ? "tel" : "email"}
+                      aria-invalid={channel === "email" && !!emailIssue}
+                      aria-describedby={channel === "email" && emailIssue ? "email-issue" : undefined}
+                      className="w-full"
+                    />
+                    {channel === "email" && emailIssue && (
+                      <span id="email-issue" className="auth-field-issue">
+                        {emailIssue}
+                      </span>
+                    )}
+                  </Field>
 
-            <Field label="验证码">
-              <div className="flex gap-2">
-                <input
-                  inputMode="numeric"
-                  required
-                  value={code}
-                  onChange={(event) => setCode(event.target.value.replace(/\D/g, ""))}
-                  maxLength={8}
-                  placeholder="6 位验证码"
-                  autoComplete="one-time-code"
-                  className="w-full min-w-0 rounded-[8px] border border-line bg-surface px-3 py-2.5 text-[13.5px] outline-none transition-colors focus:border-accent"
-                />
-                <button
-                  type="button"
-                  onClick={sendCode}
-                  disabled={sending || countdown > 0}
-                  className="auth-chip-btn shrink-0 px-3 text-[12px] text-ink-soft transition-colors hover:text-ink disabled:opacity-45"
-                >
-                  {countdown > 0 ? `${countdown}s` : sending ? "发送中…" : "获取验证码"}
-                </button>
-              </div>
-            </Field>
+                  <Field label={c.field.code}>
+                    <div className="flex gap-2">
+                      <input
+                        inputMode="numeric"
+                        required
+                        value={code}
+                        onChange={(event) => setCode(event.target.value.replace(/\D/g, ""))}
+                        maxLength={8}
+                        placeholder={c.ph.code}
+                        autoComplete="one-time-code"
+                        className="min-w-0 flex-1"
+                      />
+                      <button
+                        type="button"
+                        onClick={sendCode}
+                        disabled={sending || countdown > 0}
+                        className="auth-chip-btn shrink-0 whitespace-nowrap px-3.5 text-[12.5px] text-ink-soft transition-colors hover:text-ink disabled:opacity-45"
+                      >
+                        {countdown > 0 ? c.action.countdown(countdown) : sending ? c.action.sending : c.action.getCode}
+                      </button>
+                    </div>
+                  </Field>
 
-            {challenge && (
-              <p className="text-[11.5px] leading-relaxed text-ink-mute">
-                {challenge.isExistingUser
-                  ? "验证码已发送，输入后直接登录。"
-                  : "验证码已发送，验证通过后将自动创建账号。"}
-              </p>
-            )}
-          </>
-        ) : (
-          <>
-            {mode === "register" && (
-              <Field label="昵称">
-                <input
-                  value={name}
-                  onChange={(event) => setName(event.target.value)}
-                  maxLength={20}
-                  placeholder="小明"
-                  className="w-full rounded-[8px] border border-line bg-surface px-3 py-2.5 text-[13.5px] outline-none transition-colors focus:border-accent"
-                />
-              </Field>
-            )}
+                  {challenge && (
+                    <p className="auth-note">
+                      {challenge.isExistingUser ? c.otp.sentExisting : c.otp.sentNew}
+                    </p>
+                  )}
+                </>
+              ) : mode === "register" ? (
+                <>
+                  <Field label={c.field.email}>
+                    <input
+                      id="login-email"
+                      name="email"
+                      type="email"
+                      required
+                      value={email}
+                      onChange={(event) => handleRegEmailChange(event.target.value)}
+                      onBlur={() => {
+                        if (!email.trim()) return;
+                        const checked = checkEmail(email);
+                        setEmailIssue(checked.ok ? null : emailIssueText(checked, lang));
+                      }}
+                      placeholder={c.ph.email}
+                      autoComplete="email"
+                      aria-invalid={!!emailIssue}
+                      aria-describedby={emailIssue ? "email-issue" : undefined}
+                      className="w-full"
+                    />
+                    {emailIssue && (
+                      <span id="email-issue" className="auth-field-issue">
+                        {emailIssue}
+                      </span>
+                    )}
+                  </Field>
 
-            {/*
-              登录时可填邮箱，也可填绑过的手机号。
-              类型用 text 而不是 email：type="email" 在手机上只弹英文键盘，
-              数字键要翻两页，用手机号登录的人第一步就被卡住。
-            */}
-            <Field label={mode === "register" ? "邮箱" : "邮箱 / 手机号"}>
-              <input
-                id="login-email"
-                name="email"
-                type="text"
-                required
-                value={email}
-                onChange={(event) => setEmail(event.target.value)}
-                placeholder={mode === "register" ? "you@example.com" : "you@example.com 或 11 位手机号"}
-                autoComplete="username"
-                className="w-full rounded-[8px] border border-line bg-surface px-3 py-2.5 text-[13.5px] outline-none transition-colors focus:border-accent"
-              />
-            </Field>
+                  <Field label={c.field.code}>
+                    <div className="flex gap-2">
+                      <input
+                        id="register-code"
+                        name="code"
+                        inputMode="numeric"
+                        autoComplete="one-time-code"
+                        value={code}
+                        onChange={(event) => setCode(event.target.value.replace(/\D/g, "").slice(0, 6))}
+                        maxLength={6}
+                        placeholder={c.ph.code}
+                        className="min-w-0 flex-1"
+                      />
+                      <button
+                        type="button"
+                        onClick={sendRegisterCode}
+                        disabled={regSending || regCountdown > 0 || !mounted}
+                        className="auth-chip-btn shrink-0 whitespace-nowrap px-3.5 text-[12.5px] text-ink-soft transition-colors hover:text-ink disabled:opacity-45"
+                      >
+                        {regCountdown > 0
+                          ? c.action.resendIn(regCountdown)
+                          : regSending
+                            ? c.action.sending
+                            : c.action.sendCode}
+                      </button>
+                    </div>
+                  </Field>
 
-            <Field label="密码">
-              <input
-                id="login-password"
-                name="password"
-                type="password"
-                required
-                minLength={6}
-                value={password}
-                onChange={(event) => setPassword(event.target.value)}
-                placeholder="至少 6 位"
-                autoComplete={mode === "login" ? "current-password" : "new-password"}
-                className="w-full rounded-[8px] border border-line bg-surface px-3 py-2.5 text-[13.5px] outline-none transition-colors focus:border-accent"
-              />
-            </Field>
+                  {regSent && !regSent.delivered && regSent.devCode && (
+                    <button
+                      type="button"
+                      onClick={() => setCode(regSent.devCode ?? "")}
+                      className="auth-devcode"
+                    >
+                      <span className="auth-devcode-title">{c.reg.devCodeTitle}</span>
+                      <span className="auth-devcode-row">
+                        <b>{regSent.devCode}</b>
+                        <i>{c.reg.devCodeFill}</i>
+                      </span>
+                    </button>
+                  )}
+                  {regSent && regSent.delivered && (
+                    <p className="auth-note">{c.reg.sentTo(regSent.email, regMinutes)}</p>
+                  )}
 
-            {/*
-              忘记密码的入口只放在「登录」页签下：
-              注册页还用不上（还没账号），验证码页签本来就不需要密码。
-              右对齐、弱色、不抢主按钮的注意力，但位置紧跟密码框 ——
-              人是输完密码才想起自己忘了的，眼睛正好在这个高度。
-            */}
-            {mode === "login" && (
-              <div className="-mt-1 flex justify-end">
-                <button
-                  type="button"
-                  onClick={() => switchMode("reset")}
-                  className="text-[11.5px] text-ink-mute transition-colors hover:text-ink"
-                >
-                  忘记密码？
-                </button>
-              </div>
-            )}
+                  <div className="grid grid-cols-2 gap-2.5">
+                    <Field label={c.field.nickname}>
+                      <input
+                        value={name}
+                        onChange={(event) => setName(event.target.value)}
+                        maxLength={20}
+                        placeholder={c.ph.nickname}
+                        className="w-full"
+                      />
+                    </Field>
+                    <Field label={c.field.password}>
+                      <PasswordInput
+                        id="login-password"
+                        name="password"
+                        required
+                        minLength={6}
+                        value={password}
+                        onChange={(event) => setPassword(event.target.value)}
+                        placeholder={c.ph.password}
+                        autoComplete="new-password"
+                        showLabel={c.meta.showPwd}
+                        hideLabel={c.meta.hidePwd}
+                      />
+                    </Field>
+                  </div>
+                </>
+              ) : (
+                <>
+                  {/*
+                    登录时可填邮箱，也可填绑过的手机号。
+                    类型用 text 而不是 email：type="email" 在手机上只弹英文键盘，
+                    数字键要翻两页，用手机号登录的人第一步就被卡住。
+                  */}
+                  <Field label={c.field.emailOrPhone}>
+                    <input
+                      id="login-email"
+                      name="email"
+                      type="text"
+                      required
+                      value={email}
+                      onChange={(event) => setEmail(event.target.value)}
+                      placeholder={c.ph.emailOrPhone}
+                      autoComplete="username"
+                      className="w-full"
+                    />
+                  </Field>
 
-            {mode === "login" && (
-              <p className="-mt-1 text-[11px] leading-relaxed text-ink-mute">
-                登录状态保持 30 天，期间不用重复登录；账号凭据同时存了一份加密备份，
-                换设备或站点重新发布后，用原来的邮箱密码照样能登回来。
-              </p>
-            )}
-          </>
-        )}
+                  <Field label={c.field.password}>
+                    <PasswordInput
+                      id="login-password"
+                      name="password"
+                      required
+                      minLength={6}
+                      value={password}
+                      onChange={(event) => setPassword(event.target.value)}
+                      placeholder={c.ph.password}
+                      autoComplete="current-password"
+                      showLabel={c.meta.showPwd}
+                      hideLabel={c.meta.hidePwd}
+                    />
+                  </Field>
 
-        {error && (
-          <p className="rounded-[6px] bg-wrong-soft px-3 py-2 text-[12px] text-wrong">{error}</p>
-        )}
+                  {/*
+                    参考图的「记住我 + 忘记密码」同一行：
+                    左边控制本机是否记住邮箱/密码，右边忘记密码进入找回视图。
+                  */}
+                  <div className="auth-meta-row">
+                    <label className="auth-remember">
+                      <input
+                        type="checkbox"
+                        checked={remember}
+                        onChange={(event) => setRemember(event.target.checked)}
+                      />
+                      <span>{c.meta.rememberMe}</span>
+                    </label>
+                    <button
+                      type="button"
+                      onClick={() => switchMode("reset")}
+                      className="auth-link-btn"
+                    >
+                      {c.meta.forgot}
+                    </button>
+                  </div>
+                </>
+              )}
 
-        <button
-          type="submit"
-          disabled={loading || !mounted}
-          className="auth-btn-dark w-full rounded-[14px] py-2.5 text-[13.5px] text-paper disabled:opacity-45"
-        >
-          {loading
-            ? "处理中…"
-            : mode === "login"
-              ? "登录"
-              : mode === "register"
-                ? "注册并登录"
-                : "验证码登录"}
-        </button>
-      </form>
-      </div>
+              {error && (
+                <p className="rounded-[6px] bg-wrong-soft px-3 py-2 text-[12px] text-wrong">{error}</p>
+              )}
+
+              <button
+                type="submit"
+                disabled={loading || !mounted}
+                className="auth-btn-dark w-full rounded-[14px] py-3 text-[14px] font-semibold text-white disabled:opacity-45"
+              >
+                {loading
+                  ? c.action.working
+                  : mode === "login"
+                    ? c.action.login
+                    : mode === "register"
+                      ? c.action.register
+                      : c.action.otpLogin}
+              </button>
+            </form>
+
+            {/* 卡片底部的注册 / 登录切换：点一下切到对应视图，不刷新页面 */}
+            <p className="auth-switch">
+              {mode === "register" ? (
+                <>
+                  {c.switch.haveAccount}
+                  <button
+                    type="button"
+                    className="auth-switch-link"
+                    onClick={() => switchMode("login")}
+                  >
+                    {c.switch.toLogin}
+                  </button>
+                </>
+              ) : (
+                <>
+                  {c.switch.noAccount}
+                  <button
+                    type="button"
+                    className="auth-switch-link"
+                    onClick={() => switchMode("register")}
+                  >
+                    {c.switch.toRegister}
+                  </button>
+                </>
+              )}
+            </p>
+          </div>
+
+          {/*
+            演示账号收进登录卡底部（与参考图里主按钮下方的「OR / 第三方登录」同位）：
+            只在登录页签显示；注册/验证码页签保留同高占位，
+            避免卡片在切换页签时上下跳，「卡片尺寸固定」才成立。
+          */}
+          <div
+            className={`auth-demo-under${mode !== "login" ? " is-hidden" : ""}`}
+            aria-hidden={mode !== "login"}
+          >
+            <DemoLogin
+              onLogin={(account) => void handleDemoLogin(account)}
+              busyKey={demoBusy}
+              disabled={!mounted}
+              error={demoError}
+            />
+          </div>
         </div>
-      </div>
-
-      {/*
-        演示账号链接压在玻璃卡下方：不占表单高度，登录卡片因此更紧凑。
-        注册/验证码页签下不显示，但保留同高占位 —— 否则卡片会在右栏上下跳，
-        「框固定」就不成立了。
-      */}
-      <div
-        className={`auth-demo-under${mode !== "login" ? " is-hidden" : ""}`}
-        aria-hidden={mode !== "login"}
-      >
-        <DemoLogin
-          onLogin={(account) => void handleDemoLogin(account)}
-          busyKey={demoBusy}
-          disabled={!mounted}
-          error={demoError}
-        />
       </div>
     </div>
   );
@@ -650,7 +878,7 @@ export function LoginForm({
 function Field({ label, children }: { label: string; children: React.ReactNode }) {
   return (
     <label className="block">
-      <span className="mb-1.5 block text-[11.5px] tracking-[0.1em] text-ink-mute">{label}</span>
+      <span className="auth-label">{label}</span>
       {children}
     </label>
   );

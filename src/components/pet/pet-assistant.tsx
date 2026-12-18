@@ -14,6 +14,7 @@ import {
 import { guessFeature, isKnownPath, PET_FEATURES } from "@/lib/pet/pet-knowledge";
 import { cloud, cloudReady } from "@/lib/cloud";
 import { streamCloudText, rankModels, describeCloudError, type StreamFactory } from "@/lib/cloud-stream";
+import { currentSharecode, withSharecode } from "@/lib/share-code";
 
 /**
  * 星宠学习伙伴 —— 悬浮在页面右下角的小宠物，也是站内的学习助手。
@@ -123,6 +124,54 @@ export function PetAssistant() {
   const pet = useMemo(() => getPet(petId), [petId]);
   const [pose, setPose] = useState<PetAction>("idle");
   const [frame, setFrame] = useState(0);
+
+  /*
+   * 宠图地址的 sharecode 后缀。
+   *
+   * 线上网关要求每次请求都带 ?sharecode= 或 __wb_rsc cookie；宠图是原生 <img>，
+   * 不走 apiFetch 的自动补参。cookie 一旦过期/丢失，初始的 idle 帧可能已经缓存住了，
+   * 但「过一会儿」才切到的 sleep 帧、互动帧会被网关拦成 HTML「链接不完整」页 ——
+   * 表现就是宠物待一阵子突然不见了。所以：
+   *   1. 图片地址统一拼上 sharecode（挂载后写入，避免 SSR/CSR 属性不一致）；
+   *   2. 加载失败时换带 cache-buster 的新地址重试；
+   *   3. 还不行就退回上一张加载成功的帧，绝不让 <img> 停在裂图状态。
+   */
+  const [shareQuery, setShareQuery] = useState("");
+  const [shareReady, setShareReady] = useState(false);
+  const [imgRetry, setImgRetry] = useState<{ key: string; n: number; q: string } | null>(null);
+  const [imgFallback, setImgFallback] = useState<{ key: string; src: string } | null>(null);
+  const goodPetSrcRef = useRef<string | null>(null);
+
+  const readShareQuery = useCallback((bust?: number) => {
+    const code = currentSharecode();
+    const q: string[] = [];
+    if (code) q.push(`sharecode=${encodeURIComponent(code)}`);
+    if (bust) q.push(`r=${bust}`);
+    return q.length ? `?${q.join("&")}` : "";
+  }, []);
+
+  useEffect(() => {
+    setShareQuery(readShareQuery());
+    setShareReady(true);
+  }, [readShareQuery]);
+
+  const petBase = petFrame(pet.id, pose, frame);
+  const petQuery = imgRetry && imgRetry.key === petBase ? imgRetry.q : shareQuery;
+  const petSrc =
+    imgFallback && imgFallback.key === petBase ? imgFallback.src : petBase + petQuery;
+
+  const onPetImgError = () => {
+    const tries = imgRetry && imgRetry.key === petBase ? imgRetry.n : 0;
+    if (tries < 2) {
+      const q = readShareQuery(Date.now());
+      setImgRetry({ key: petBase, n: tries + 1, q: q || `?r=${Date.now()}` });
+      return;
+    }
+    const good = goodPetSrcRef.current;
+    if (good && good !== petSrc) {
+      setImgFallback({ key: petBase, src: good });
+    }
+  };
   /** 宠物头顶的小台词气泡 */
   const [line, setLine] = useState<{ text: string; k: number } | null>(null);
   /** 右键菜单（触屏长按同款） */
@@ -205,16 +254,18 @@ export function PetAssistant() {
     return () => window.removeEventListener("resize", onResize);
   }, []);
 
-  /** 换宠物后把它的 5 个姿态都预取一遍，切姿态不闪白 */
+  /** 换宠物后把它的 5 个姿态都预取一遍，切姿态不闪白；同样带上 sharecode，
+   *  这样 75 秒后切到 sleep 帧时直接从缓存取，不再发新请求去撞网关 */
   useEffect(() => {
+    if (!shareReady) return;
     for (const action of PET_ACTIONS) {
       const n = pet.frames[action] || 1;
       for (let i = 0; i < n; i++) {
         const img = new Image();
-        img.src = petFrame(pet.id, action, i);
+        img.src = petFrame(pet.id, action, i) + shareQuery;
       }
     }
-  }, [pet]);
+  }, [pet, shareQuery, shareReady]);
 
   /** 多帧姿态（interact / drag）按帧率翻页；单帧姿态直接静止 */
   useEffect(() => {
@@ -455,7 +506,7 @@ export function PetAssistant() {
   const loadPrompt = async (kind: "dialog" | "explain"): Promise<string> => {
     if (kind === "explain" && promptRef.current.explain) return promptRef.current.explain;
     try {
-      const res = await fetch("/api/pet/context", {
+      const res = await fetch(withSharecode("/api/pet/context"), {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(
@@ -536,7 +587,7 @@ export function PetAssistant() {
     const controller = new AbortController();
     abortRef.current = controller;
 
-    const res = await fetch(url, {
+    const res = await fetch(withSharecode(url), {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(payload),
@@ -581,7 +632,7 @@ export function PetAssistant() {
 
   /** 查词：走 /api/lookup 的四级链路（缓存→内置→ecdict→AI），比让模型写准 */
   const lookup = async (word: string) => {
-    const res = await fetch(`/api/lookup`, {
+    const res = await fetch(withSharecode(`/api/lookup`), {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ word }),
@@ -876,9 +927,13 @@ export function PetAssistant() {
           >
             <img
               className="pet-figure-img"
-              src={petFrame(pet.id, pose, frame)}
+              src={petSrc}
               alt=""
               draggable={false}
+              onLoad={() => {
+                goodPetSrcRef.current = petSrc;
+              }}
+              onError={onPetImgError}
             />
           </button>
         </div>
@@ -932,7 +987,7 @@ export function PetAssistant() {
           <header className="pet-head">
             <div className="pet-head-id">
               <span className="pet-head-pet">
-                <img src={petFrame(pet.id, "idle", 0)} alt="" draggable={false} />
+                <img src={petFrame(pet.id, "idle", 0) + shareQuery} alt="" draggable={false} />
               </span>
               <div>
                 <p className="pet-name">{pet.name}</p>
@@ -954,7 +1009,11 @@ export function PetAssistant() {
               <div key={m.id} className={`pet-bubble-in pet-row pet-row-${m.role}`}>
                 {m.role === "assistant" && (
                   <div className="pet-row-avatar">
-                    <img src={petFrame(pet.id, m.pending ? "greet" : "idle", 0)} alt="" draggable={false} />
+                    <img
+                      src={petFrame(pet.id, m.pending ? "greet" : "idle", 0) + shareQuery}
+                      alt=""
+                      draggable={false}
+                    />
                   </div>
                 )}
                 <div className={`pet-bubble pet-bubble-${m.role}${m.failed ? " pet-bubble-failed" : ""}`}>
@@ -1054,7 +1113,12 @@ export function PetAssistant() {
                         className="pet-card-fig"
                         style={{ background: `linear-gradient(160deg, ${p.accent}40 0%, #fbf7ef 78%)` }}
                       >
-                        <img src={petFrame(p.id, "idle", 0)} alt="" draggable={false} loading="lazy" />
+                        <img
+                          src={petFrame(p.id, "idle", 0) + shareQuery}
+                          alt=""
+                          draggable={false}
+                          loading="lazy"
+                        />
                       </span>
                       <span className="pet-card-body">
                         <span className="pet-card-title">

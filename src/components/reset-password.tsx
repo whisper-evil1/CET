@@ -3,8 +3,11 @@
 import { useEffect, useRef, useState } from "react";
 import { postJson } from "@/lib/api-client";
 import { parseEmail } from "@/lib/email-rules";
-import { PASSWORD_HINT, passwordIssue } from "@/lib/password-policy";
+import { passwordIssue } from "@/lib/password-policy";
 import { ForgotPasswordPhone } from "@/components/forgot-password-phone";
+import { PasswordInput } from "@/components/auth/password-input";
+import { useLoginLang } from "@/components/auth/login-lang";
+import { emailIssueText, localizeServerMessage, passwordIssueText } from "@/components/auth/login-copy";
 
 /**
  * 忘记密码 → 收验证码 → 换新密码。
@@ -40,6 +43,12 @@ export function ResetPassword({
   /** 重置成功后自动登录；成功时内部会直接导航离开，失败则抛错 */
   onLogin: (email: string, password: string) => Promise<void>;
 }) {
+  const { lang, copy } = useLoginLang();
+  const c = copy.reset;
+  const cf = copy.field;
+  const ph = copy.ph;
+  const ac = copy.action;
+
   const [email, setEmail] = useState(initialEmail ?? "");
   const [code, setCode] = useState("");
   const [password, setPassword] = useState("");
@@ -98,7 +107,7 @@ export function ResetPassword({
 
     const checked = parseEmail(email);
     if (!checked.ok) {
-      setError(checked.message);
+      setError(emailIssueText(checked, lang));
       return;
     }
 
@@ -121,7 +130,8 @@ export function ResetPassword({
       });
       startCountdown(data.resendAfterSec);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "验证码发送失败，请稍后重试");
+      const msg = err instanceof Error ? err.message : c.sendFail;
+      setError(localizeServerMessage(msg, lang));
     } finally {
       setSending(false);
     }
@@ -134,21 +144,21 @@ export function ResetPassword({
 
     const checked = parseEmail(email);
     if (!checked.ok) {
-      setError(checked.message);
+      setError(emailIssueText(checked, lang));
       return;
     }
     if (!code.trim()) {
-      setError("先填邮箱收到的 6 位验证码");
+      setError(c.needCode);
       return;
     }
     // 密码规则与「我的 → 修改密码」同一份，见 lib/password-policy.ts
     const issue = passwordIssue(password);
     if (issue) {
-      setError(issue);
+      setError(passwordIssueText(issue, lang));
       return;
     }
     if (password !== confirm) {
-      setError("两次输入的新密码不一样，检查一下");
+      setError(c.pwdMismatch);
       return;
     }
 
@@ -167,11 +177,12 @@ export function ResetPassword({
       try {
         await onLogin(checked.email, password);
       } catch (err) {
-        const detail = err instanceof Error ? err.message : "未知原因";
-        setError(`密码已经改好了，但自动登录没成功（${detail}）。返回登录页用新密码登录即可。`);
+        const detail = err instanceof Error ? err.message : "unknown";
+        setError(c.autoLoginFail(detail));
       }
     } catch (err) {
-      setError(err instanceof Error ? err.message : "重置失败，请稍后重试");
+      const msg = err instanceof Error ? err.message : c.resetFail;
+      setError(localizeServerMessage(msg, lang));
     } finally {
       setSubmitting(false);
     }
@@ -189,29 +200,32 @@ export function ResetPassword({
     try {
       await onLogin(email.trim().toLowerCase(), password);
     } catch (err) {
-      const detail = err instanceof Error ? err.message : "未知原因";
-      setError(`密码已经改好了，只是这次登录没成功（${detail}）。也可以返回登录页手动登录。`);
+      const detail = err instanceof Error ? err.message : "unknown";
+      setError(c.retryLoginFail(detail));
     } finally {
       setSubmitting(false);
     }
   };
 
+  const shell = (node: React.ReactNode) => (
+    <div data-view="reset" className="w-full max-w-[360px]">
+      <button
+        type="button"
+        onClick={onBack}
+        className="auth-back-btn"
+      >
+        {c.back}
+      </button>
+      {node}
+    </div>
+  );
+
   /* 手机号渠道：整块交给 ForgotPasswordPhone（发码 / 验码 / 换密码 / 自动登录都在它里面） */
   if (channel === "phone") {
-    return (
-      <div data-view="reset" className="w-full max-w-[360px]">
-        <button
-          type="button"
-          onClick={onBack}
-          className="mb-6 text-[12px] text-ink-mute transition-colors hover:text-ink"
-        >
-          ← 返回登录
-        </button>
-
-        <h2 className="font-serif text-[24px] leading-tight text-ink">重置密码</h2>
-        <p className="mt-1.5 text-[12.5px] leading-relaxed text-ink-mute">
-          忘了旧密码也没关系：收一条短信验证码，直接换新的。没绑手机号就用邮箱。
-        </p>
+    return shell(
+      <>
+        <h2 className="auth-title">{c.title}</h2>
+        <p className="auth-subtitle">{c.subPhone}</p>
 
         <ChannelTabs channel={channel} onChange={setChannel} />
 
@@ -224,53 +238,36 @@ export function ResetPassword({
           />
         </div>
 
-        <p className="mt-4 text-[10.5px] leading-relaxed text-ink-mute">
-          重置后，别的设备上已经登录的浏览器要等 30 天会话自然过期才会退出。
-          如果账号像是被别人用过，改完密码顺手在「我的」看一眼昵称和邮箱。
-        </p>
-      </div>
+        <p className="auth-footnote">{c.noteAfter}</p>
+      </>,
     );
   }
 
-  return (
-    // data-view 给自动化验收一个稳定锚点：登录表单里也有 name="email" 的输入框，
-    // 只靠 name 在视图切换的瞬间可能命中旧表单，限定在这块区域内就不会串。
-    <div data-view="reset" className="w-full max-w-[360px]">
-      <button
-        type="button"
-        onClick={onBack}
-        className="mb-6 text-[12px] text-ink-mute transition-colors hover:text-ink"
-      >
-        ← 返回登录
-      </button>
+  const minutes = sent ? Math.max(1, Math.round(sent.ttlSec / 60)) : 5;
 
-      <h2 className="font-serif text-[24px] leading-tight text-ink">
-        {done ? "密码已改好" : "重置密码"}
-      </h2>
-      <p className="mt-1.5 text-[12.5px] leading-relaxed text-ink-mute">
-        {done
-          ? "用新密码进门，作答、生词和笔记都还在原来那个账号里。"
-          : "忘了旧密码也没关系：收一条验证码，直接换新的。手机号和邮箱两条路都能用。"}
-      </p>
+  return shell(
+    <>
+      <h2 className="auth-title">{done ? c.doneTitle : c.title}</h2>
+      <p className="auth-subtitle">{done ? c.subDone : c.subEmail}</p>
 
       {/* 已经改成功之后不再给切换：那时候唯一该做的事是登录回去 */}
       {!done && <ChannelTabs channel={channel} onChange={setChannel} />}
 
       <form onSubmit={handleSubmit} className="mt-7 space-y-4">
-        <Field label="注册邮箱">
+        <Field label={cf.resetEmail}>
           <input
             type="email"
             name="email"
             required
             value={email}
             onChange={(event) => setEmail(event.target.value)}
-            placeholder="注册时用的邮箱"
+            placeholder={ph.resetEmail}
             autoComplete="email"
-            className="w-full rounded-[8px] border border-line bg-surface px-3 py-2.5 text-[13.5px] outline-none transition-colors focus:border-accent"
+            className="w-full"
           />
         </Field>
 
-        <Field label="验证码">
+        <Field label={cf.code}>
           <div className="flex gap-2">
             <input
               inputMode="numeric"
@@ -279,17 +276,17 @@ export function ResetPassword({
               value={code}
               onChange={(event) => setCode(event.target.value.replace(/\D/g, "").slice(0, 6))}
               maxLength={6}
-              placeholder="6 位数字"
+              placeholder={ph.code6}
               autoComplete="one-time-code"
-              className="w-full min-w-0 rounded-[8px] border border-line bg-surface px-3 py-2.5 font-mono text-[13.5px] tracking-[0.12em] outline-none transition-colors focus:border-accent"
+              className="min-w-0 flex-1 font-mono tracking-[0.12em]"
             />
             <button
               type="button"
               onClick={sendCode}
               disabled={sending || countdown > 0 || !mounted}
-              className="shrink-0 whitespace-nowrap rounded-[8px] border border-line px-3 text-[12px] text-ink-soft transition-colors hover:border-ink-mute hover:text-ink disabled:opacity-45"
+              className="auth-chip-btn shrink-0 whitespace-nowrap px-3.5 text-[12.5px] text-ink-soft transition-colors hover:text-ink disabled:opacity-45"
             >
-              {countdown > 0 ? `${countdown}s 后重发` : sending ? "发送中…" : "发送验证码"}
+              {countdown > 0 ? ac.resendIn(countdown) : sending ? ac.sending : ac.sendCode}
             </button>
           </div>
         </Field>
@@ -304,55 +301,47 @@ export function ResetPassword({
           <button
             type="button"
             onClick={() => setCode(sent.devCode ?? "")}
-            className="block w-full rounded-[6px] border border-dashed border-line bg-paper-deep px-3 py-2.5 text-left transition-colors hover:border-ink-mute"
+            className="auth-devcode"
           >
-            {/* 分两行排：说明一句、验证码一句。挤在一行时括号里的提示会被折断成两截，看着像乱码 */}
-            <span className="block text-[11.5px] leading-relaxed text-ink-soft">
-              当前环境没接邮件服务，验证码直接显示：
-            </span>
-            <span className="mt-1 flex items-baseline gap-2">
-              <span className="font-mono text-[15px] tracking-[0.2em] text-ink">{sent.devCode}</span>
-              <span className="text-[11px] text-ink-mute">点此填入</span>
+            <span className="auth-devcode-title">{c.devTitle}</span>
+            <span className="auth-devcode-row">
+              <b>{sent.devCode}</b>
+              <i>{c.devFill}</i>
             </span>
           </button>
         )}
 
-        {sent && sent.delivered && (
-          <p className="text-[11.5px] leading-relaxed text-ink-mute">
-            验证码已发到 {sent.email}，{Math.round(sent.ttlSec / 60)} 分钟内有效。
-          </p>
-        )}
+        {sent && sent.delivered && <p className="auth-note">{c.sentTo(sent.email, minutes)}</p>}
 
-        <Field label="新密码">
-          <input
-            type="password"
+        <Field label={c.newPwd}>
+          <PasswordInput
             name="newPassword"
             required
             value={password}
             onChange={(event) => setPassword(event.target.value)}
-            // 占位只做引导，规则写在下面那行常驻提示里 —— 两处都说一遍，读起来像被叮嘱两次
-            placeholder="输入新密码"
+            placeholder={ph.newPassword}
             autoComplete="new-password"
-            className="w-full rounded-[8px] border border-line bg-surface px-3 py-2.5 text-[13.5px] outline-none transition-colors focus:border-accent"
+            className="w-full"
+            showLabel={copy.meta.showPwd}
+            hideLabel={copy.meta.hidePwd}
           />
         </Field>
 
-        <Field label="再输一次">
-          <input
-            type="password"
+        <Field label={c.confirm}>
+          <PasswordInput
             name="confirmPassword"
             required
             value={confirm}
             onChange={(event) => setConfirm(event.target.value)}
-            placeholder="和上面保持一致"
+            placeholder={ph.confirmPassword}
             autoComplete="new-password"
-            className="w-full rounded-[8px] border border-line bg-surface px-3 py-2.5 text-[13.5px] outline-none transition-colors focus:border-accent"
+            className="w-full"
+            showLabel={copy.meta.showPwd}
+            hideLabel={copy.meta.hidePwd}
           />
         </Field>
 
-        <p className="text-[11px] leading-relaxed text-ink-mute">
-          密码{PASSWORD_HINT}。重置只改密码，昵称、作答记录和生词本都不动。
-        </p>
+        <p className="auth-footnote !mt-1">{c.pwdHint}</p>
 
         {error && (
           <p className="rounded-[6px] bg-wrong-soft px-3 py-2 text-[12px] leading-relaxed text-wrong">
@@ -370,44 +359,37 @@ export function ResetPassword({
             type="button"
             onClick={() => void retryLogin()}
             disabled={submitting}
-            className="w-full rounded-[8px] bg-ink py-2.5 text-[13.5px] text-paper transition-opacity hover:opacity-88 disabled:opacity-45"
+            className="auth-btn-dark w-full rounded-[14px] py-3 text-[14px] font-semibold text-white disabled:opacity-45"
           >
-            {submitting ? "正在登录…" : "用新密码进入 →"}
+            {submitting ? c.signingIn : c.enterNew}
           </button>
         ) : (
           <button
             type="submit"
             disabled={submitting || !mounted}
-            className="w-full rounded-[8px] bg-ink py-2.5 text-[13.5px] text-paper transition-opacity hover:opacity-88 disabled:opacity-45"
+            className="auth-btn-dark w-full rounded-[14px] py-3 text-[14px] font-semibold text-white disabled:opacity-45"
           >
-            {submitting ? "正在重置…" : !mounted ? "正在载入…" : "重置密码并登录"}
+            {submitting ? c.resetting : c.resetBtn}
           </button>
         )}
       </form>
 
-      <p className="mt-4 text-[10.5px] leading-relaxed text-ink-mute">
-        重置后，别的设备上已经登录的浏览器要等 30 天会话自然过期才会退出。
-        如果账号像是被别人用过，改完密码顺手在「我的」看一眼昵称和邮箱。
-      </p>
-    </div>
+      <p className="auth-footnote">{c.noteAfter}</p>
+    </>,
   );
 }
 
 function Field({ label, children }: { label: string; children: React.ReactNode }) {
   return (
     <label className="block">
-      <span className="mb-1.5 block text-[11.5px] tracking-[0.1em] text-ink-mute">{label}</span>
+      <span className="auth-label">{label}</span>
       {children}
     </label>
   );
 }
 
 /**
- * 渠道切换：短信 / 邮箱。
- *
- * 为什么两个都要：一批账号只有手机号、没有可收信的邮箱（138…@phone.local 收不到信），
- * 只留邮箱等于这批人没有找回入口。反过来，绑了邮箱的人习惯从邮箱那条路走。
- * 两条路强度一样，所以不分主次，只是一个 tab 栏。
+ * 渠道切换：短信 / 邮箱。样式与登录/注册页签同一套（浅灰轨道 + 黑色滑块）。
  */
 function ChannelTabs({
   channel,
@@ -416,12 +398,14 @@ function ChannelTabs({
   channel: "phone" | "email";
   onChange: (next: "phone" | "email") => void;
 }) {
+  const { copy } = useLoginLang();
+  const c = copy.reset;
   const tabs: { key: "phone" | "email"; label: string }[] = [
-    { key: "phone", label: "手机号" },
-    { key: "email", label: "邮箱" },
+    { key: "phone", label: c.channel.phone },
+    { key: "email", label: c.channel.email },
   ];
   return (
-    <div role="tablist" aria-label="找回方式" className="mt-5 flex gap-1 rounded-[10px] border border-line bg-surface p-1">
+    <div role="tablist" aria-label={c.channelAria} className="auth-channel mt-5">
       {tabs.map((tab) => {
         const active = channel === tab.key;
         return (
@@ -432,9 +416,7 @@ function ChannelTabs({
             aria-selected={active}
             data-channel={tab.key}
             onClick={() => onChange(tab.key)}
-            className={`flex-1 rounded-[7px] py-1.5 text-[12px] transition-colors ${
-              active ? "bg-ink text-paper" : "text-ink-soft hover:text-ink"
-            }`}
+            className={`auth-channel-btn${active ? " is-on" : ""}`}
           >
             {tab.label}
           </button>

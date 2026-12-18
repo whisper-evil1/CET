@@ -3,7 +3,10 @@
 import { useEffect, useRef, useState } from "react";
 import { postJson } from "@/lib/api-client";
 import { cloud, cloudReady } from "@/lib/cloud";
-import { PASSWORD_HINT, passwordIssue } from "@/lib/password-policy";
+import { passwordIssue } from "@/lib/password-policy";
+import { PasswordInput } from "@/components/auth/password-input";
+import { useLoginLang } from "@/components/auth/login-lang";
+import { localizeServerMessage, passwordIssueText } from "@/components/auth/login-copy";
 
 /**
  * 忘记密码的**手机号**通道。
@@ -21,6 +24,9 @@ import { PASSWORD_HINT, passwordIssue } from "@/lib/password-policy";
  *     没绑手机号时给一个「去绑定手机号」的出口。
  *   - page：登录页的「忘记密码」。人还没进门，站里不知道他是谁，
  *     号码必须手输；改完顺手用「手机号 + 新密码」自动登录一次。
+ *
+ * 文案走登录页语言上下文（copy.phone）：登录页里跟着右上角下拉切中英文；
+ * 嵌在「我的」页时没有 Provider，自动回退中文。
  */
 type Props = {
   /** 已知号码（我的页）；为空时按 variant 决定是手输还是引导去绑定 */
@@ -46,6 +52,9 @@ export function ForgotPasswordPhone({
   onCancel,
   onLogin,
 }: Props) {
+  const { lang, copy } = useLoginLang();
+  const cp = copy.phone;
+
   const locked = Boolean(phone);
   const [target, setTarget] = useState(phone ?? "");
   const [code, setCode] = useState("");
@@ -90,12 +99,12 @@ export function ForgotPasswordPhone({
     setLoginMsg(null);
 
     if (!cloudReady || !cloud) {
-      setError("当前环境未启用云服务，短信发不出去，请改用邮箱找回。");
+      setError(cp.cloudUnavailable);
       return;
     }
     const value = target.trim();
     if (!/^1[3-9]\d{9}$/.test(value)) {
-      setError("请输入正确的 11 位手机号");
+      setError(cp.invalidPhone);
       return;
     }
 
@@ -103,7 +112,7 @@ export function ForgotPasswordPhone({
     try {
       const sent = await cloud.auth.sendOtp({ phone: value });
       if (sent.error || !sent.data) {
-        setError(sent.error?.message ?? "验证码发送失败，请稍后重试");
+        setError(localizeServerMessage(sent.error?.message ?? cp.sendFail, lang));
         return;
       }
       setChallenge({
@@ -112,7 +121,9 @@ export function ForgotPasswordPhone({
       });
       startCountdown();
     } catch (err) {
-      setError(err instanceof Error ? err.message : "验证码发送失败，请稍后重试");
+      setError(
+        localizeServerMessage(err instanceof Error ? err.message : cp.sendFail, lang),
+      );
     } finally {
       setSending(false);
     }
@@ -125,17 +136,17 @@ export function ForgotPasswordPhone({
     setLoginMsg(null);
 
     const value = target.trim();
-    if (!/^1[3-9]\d{9}$/.test(value)) return setError("请输入正确的 11 位手机号");
-    if (!challenge) return setError("先点「获取验证码」，收到短信后再填");
-    if (!/^\d{4,8}$/.test(code.trim())) return setError("先填短信里的验证码");
+    if (!/^1[3-9]\d{9}$/.test(value)) return setError(cp.invalidPhone);
+    if (!challenge) return setError(cp.needChallenge);
+    if (!/^\d{4,8}$/.test(code.trim())) return setError(cp.needCode);
     // 规则与「修改密码」表单同一份，见 lib/password-policy.ts
     const issue = passwordIssue(next);
-    if (issue) return setError(issue);
-    if (next !== confirm) return setError("两次输入的新密码不一样，检查一下");
+    if (issue) return setError(passwordIssueText(issue, lang));
+    if (next !== confirm) return setError(cp.pwdMismatch);
 
     setSubmitting(true);
     try {
-      if (!cloud || !cloudReady) throw new Error("当前环境未启用云服务");
+      if (!cloud || !cloudReady) throw new Error(cp.cloudUnavailable);
       const verified = await cloud.auth.verifyOtp({
         verificationId: challenge.verificationId,
         token: code.trim(),
@@ -143,13 +154,13 @@ export function ForgotPasswordPhone({
         phone: value,
       });
       if (verified.error) {
-        setError(verified.error.message ?? "验证码不正确或已过期");
+        setError(localizeServerMessage(verified.error.message ?? cp.verifyFail, lang));
         return;
       }
 
       const accessToken = await cloud.auth.getAccessToken();
       if (!accessToken) {
-        setError("云端会话获取失败，请重新获取验证码");
+        setError(cp.cloudSessionFail);
         return;
       }
 
@@ -174,36 +185,43 @@ export function ForgotPasswordPhone({
         try {
           await onLogin(value, next);
         } catch (err) {
-          const detail = err instanceof Error ? err.message : "未知原因";
-          setLoginMsg(`密码已经改好了，只是自动登录没成功（${detail}）。返回登录页用手机号 + 新密码进入即可。`);
+          const detail = err instanceof Error ? err.message : "unknown";
+          setLoginMsg(cp.autoLoginFail(detail));
         }
       }
     } catch (err) {
-      setError(err instanceof Error ? err.message : "重置失败，请稍后重试");
+      setError(
+        localizeServerMessage(err instanceof Error ? err.message : cp.resetFail, lang),
+      );
     } finally {
       setSubmitting(false);
     }
   };
 
-  /* ---------- 样式：两种场景各一套，避免把卡片式布局硬塞进表单式页面 ---------- */
+  /* ---------- 样式：page 变体走登录页白卡的一套，inline 维持「我的」页的紧凑样式 ---------- */
   const isPage = variant === "page";
   const inputBase = isPage
-    ? "w-full min-w-0 rounded-[8px] border border-line bg-surface px-3 py-2.5 text-[13.5px] text-ink outline-none transition-colors focus:border-accent"
+    ? "min-w-0 flex-1"
     : "min-w-0 flex-1 rounded-[6px] border border-line bg-paper px-3 py-2 text-[13px] text-ink outline-none focus:border-accent";
   const codeInput = isPage
-    ? "w-full min-w-0 rounded-[8px] border border-line bg-surface px-3 py-2.5 font-mono text-[13.5px] tracking-[0.12em] text-ink outline-none transition-colors focus:border-accent"
+    ? "min-w-0 flex-1 font-mono tracking-[0.12em]"
     : "min-w-0 flex-1 rounded-[6px] border border-line bg-paper px-3 py-2 font-mono text-[13px] tracking-[0.3em] text-ink outline-none focus:border-accent";
   const sendBtn = isPage
-    ? "shrink-0 whitespace-nowrap rounded-[8px] border border-line px-3 text-[12px] text-ink-soft transition-colors hover:border-ink-mute hover:text-ink disabled:opacity-45"
+    ? "auth-chip-btn shrink-0 whitespace-nowrap px-3.5 text-[12.5px] text-ink-soft transition-colors hover:text-ink disabled:opacity-45"
     : "shrink-0 rounded-[6px] bg-ink px-3 py-2 text-[12px] text-paper disabled:opacity-40";
   const primaryBtn = isPage
-    ? "w-full rounded-[8px] bg-ink py-2.5 text-[13.5px] text-paper transition-opacity hover:opacity-88 disabled:opacity-45"
+    ? "auth-btn-dark w-full rounded-[14px] py-3 text-[14px] font-semibold text-white disabled:opacity-45"
     : "shrink-0 rounded-[6px] bg-accent px-4 py-2 text-[12px] text-paper disabled:opacity-40";
-  const hintCls = isPage ? "text-[11px] leading-relaxed text-ink-mute" : "text-[11px] leading-relaxed text-ink-mute";
+  const hintCls = isPage
+    ? "auth-footnote"
+    : "mt-2 text-[11px] leading-relaxed text-ink-mute";
 
-  const label = (text: string) => (
-    <span className="mb-1.5 block text-[11.5px] tracking-[0.1em] text-ink-mute">{text}</span>
-  );
+  const label = (text: string) =>
+    isPage ? (
+      <span className="auth-label">{text}</span>
+    ) : (
+      <span className="mb-1.5 block text-[11.5px] tracking-[0.1em] text-ink-mute">{text}</span>
+    );
 
   /*
    * 外框：登录页自带排版，嵌进「忘记当前密码」面板时（bare）也不该再套一层边框 ——
@@ -223,20 +241,42 @@ export function ForgotPasswordPhone({
   if (done) {
     const body = (
       <>
-        <p className="text-[13px] text-ink">密码已改好</p>
-        <p className="mt-1.5 text-[11.5px] leading-relaxed text-ink-mute">
-          {variant === "page"
-            ? "回到登录页，用这个手机号 + 新密码就能进；也可以直接收验证码登录。"
-            : "这个浏览器还登着，不用重新登录；别的设备下次登录要用新密码。"}
+        {isPage ? (
+          <p className="auth-title">{cp.done}</p>
+        ) : (
+          <p className="text-[13px] text-ink">{cp.done}</p>
+        )}
+        <p
+          className={
+            isPage
+              ? "auth-subtitle"
+              : "mt-1.5 text-[11.5px] leading-relaxed text-ink-mute"
+          }
+        >
+          {variant === "page" ? cp.donePageSub : cp.doneInlineSub}
         </p>
         {loginMsg && (
-          <p className="mt-2 rounded-[6px] bg-wrong-soft px-3 py-2 text-[12px] leading-relaxed text-wrong">
+          <p
+            className={
+              isPage
+                ? "mt-3 rounded-[10px] border border-[rgba(166,57,43,0.16)] bg-wrong-soft px-3 py-2 text-[12px] leading-relaxed text-wrong"
+                : "mt-2 rounded-[6px] bg-wrong-soft px-3 py-2 text-[12px] leading-relaxed text-wrong"
+            }
+          >
             {loginMsg}
           </p>
         )}
-        <div className="mt-3">
-          <button type="button" onClick={onDone} className={isPage ? primaryBtn : "rounded-full bg-ink px-4 py-2 text-[12.5px] text-paper"}>
-            {variant === "page" ? "返回登录" : "知道了"}
+        <div className="mt-4">
+          <button
+            type="button"
+            onClick={onDone}
+            className={
+              isPage
+                ? "auth-btn-dark w-full rounded-[14px] py-3 text-[14px] font-semibold text-white"
+                : "rounded-full bg-ink px-4 py-2 text-[12.5px] text-paper"
+            }
+          >
+            {variant === "page" ? cp.back : cp.ok}
           </button>
         </div>
       </>
@@ -248,23 +288,21 @@ export function ForgotPasswordPhone({
   if (!locked && !isPage) {
     return frame(
       <>
-        <p className="text-[11.5px] leading-relaxed text-ink-mute">
-          这个账号还没绑手机号，短信发不出去。先绑一个常用号码，之后忘密码用短信或邮箱都能自己找回。
-        </p>
+        <p className="text-[11.5px] leading-relaxed text-ink-mute">{cp.noPhone}</p>
         <div className="mt-3 flex items-center gap-3">
           <button
             type="button"
             onClick={onBindPhone}
             className="rounded-full bg-ink px-4 py-2 text-[12.5px] text-paper"
           >
-            去绑定手机号
+            {cp.bindPhone}
           </button>
           <button
             type="button"
             onClick={onCancel}
             className="px-2 py-2 text-[12px] text-ink-mute hover:text-ink"
           >
-            取消
+            {cp.cancel}
           </button>
         </div>
       </>,
@@ -277,7 +315,7 @@ export function ForgotPasswordPhone({
       {isPage ? (
         <div className="space-y-4">
           <label className="block">
-            {label("绑定手机号")}
+            {label(cp.labelPhone)}
             <div className="flex gap-2">
               <input
                 type="tel"
@@ -285,9 +323,9 @@ export function ForgotPasswordPhone({
                 required
                 value={target}
                 onChange={(event) => setTarget(event.target.value.replace(/\D/g, "").slice(0, 11))}
-                placeholder="11 位手机号"
+                placeholder={cp.phPhone}
                 autoComplete="tel"
-                className={inputBase}
+                className="min-w-0 flex-1"
               />
               <button
                 type="button"
@@ -295,13 +333,13 @@ export function ForgotPasswordPhone({
                 disabled={sending || countdown > 0}
                 className={sendBtn}
               >
-                {countdown > 0 ? `${countdown}s 后重发` : sending ? "发送中…" : "获取验证码"}
+                {countdown > 0 ? cp.resendIn(countdown) : sending ? cp.sending : cp.getCode}
               </button>
             </div>
           </label>
 
           <label className="block">
-            {label("短信验证码")}
+            {label(cp.labelSmsCode)}
             <input
               inputMode="numeric"
               name="resetPhoneCode"
@@ -309,37 +347,41 @@ export function ForgotPasswordPhone({
               value={code}
               onChange={(event) => setCode(event.target.value.replace(/\D/g, "").slice(0, 8))}
               maxLength={8}
-              placeholder="收到的那几位数字"
+              placeholder={cp.phSmsCode}
               autoComplete="one-time-code"
-              className={codeInput}
+              className="w-full font-mono tracking-[0.12em]"
             />
           </label>
 
+          {challenge && <p className="auth-note">{cp.sentNote(countdown)}</p>}
+
           <label className="block">
-            {label("新密码")}
-            <input
-              type="password"
+            {label(cp.newPwd)}
+            <PasswordInput
               name="resetPhoneNewPassword"
               required
               value={next}
               onChange={(event) => setNext(event.target.value)}
-              placeholder="输入新密码"
+              placeholder={cp.phNewPwd}
               autoComplete="new-password"
-              className={inputBase}
+              className="w-full"
+              showLabel={copy.meta.showPwd}
+              hideLabel={copy.meta.hidePwd}
             />
           </label>
 
           <label className="block">
-            {label("再输一次")}
-            <input
-              type="password"
+            {label(cp.confirm)}
+            <PasswordInput
               name="resetPhoneConfirm"
               required
               value={confirm}
               onChange={(event) => setConfirm(event.target.value)}
-              placeholder="和上面保持一致"
+              placeholder={cp.phConfirm}
               autoComplete="new-password"
-              className={inputBase}
+              className="w-full"
+              showLabel={copy.meta.showPwd}
+              hideLabel={copy.meta.hidePwd}
             />
           </label>
         </div>
@@ -350,7 +392,7 @@ export function ForgotPasswordPhone({
               value={target}
               name="resetPhone"
               readOnly
-              aria-label="接收短信的手机号"
+              aria-label={cp.labelPhone}
               className="min-w-0 flex-1 cursor-default rounded-[6px] border border-line bg-paper px-3 py-2 font-mono text-[12.5px] text-ink-soft outline-none"
             />
             <button
@@ -359,13 +401,13 @@ export function ForgotPasswordPhone({
               disabled={sending || countdown > 0}
               className={sendBtn}
             >
-              {countdown > 0 ? `${countdown}s` : sending ? "发送中…" : "发送验证码"}
+              {countdown > 0 ? cp.countdown(countdown) : sending ? cp.sending : cp.sendCode}
             </button>
           </div>
 
           {challenge && (
             <p className="mt-2 text-[11px] leading-relaxed text-ink-mute">
-              短信已发出，没收到就等 {countdown}s 后重发；号码停用了就改用邮箱。
+              {cp.sentNote(countdown)}
             </p>
           )}
 
@@ -376,7 +418,7 @@ export function ForgotPasswordPhone({
               onChange={(event) => setCode(event.target.value.replace(/\D/g, "").slice(0, 8))}
               inputMode="numeric"
               maxLength={8}
-              placeholder="短信验证码"
+              placeholder={cp.phSmsCodeShort}
               autoComplete="one-time-code"
               className={codeInput}
             />
@@ -385,7 +427,7 @@ export function ForgotPasswordPhone({
               name="resetPhoneNewPassword"
               onChange={(event) => setNext(event.target.value)}
               type="password"
-              placeholder="新密码"
+              placeholder={cp.newPwd}
               autoComplete="new-password"
               className={inputBase}
             />
@@ -397,37 +439,35 @@ export function ForgotPasswordPhone({
               name="resetPhoneConfirm"
               onChange={(event) => setConfirm(event.target.value)}
               type="password"
-              placeholder="再输一次新密码"
+              placeholder={cp.phConfirm}
               autoComplete="new-password"
               className={inputBase}
             />
             <button type="submit" disabled={submitting} className={primaryBtn}>
-              {submitting ? "保存中…" : "改密码"}
+              {submitting ? cp.resetting : cp.resetBtn}
             </button>
             <button
               type="button"
               onClick={onCancel}
               className="shrink-0 px-2 py-2 text-[12px] text-ink-mute hover:text-ink"
             >
-              取消
+              {cp.cancel}
             </button>
           </div>
         </>
       )}
 
-      {isPage && (
-        <p className={`mt-3 ${hintCls}`}>
-          密码{PASSWORD_HINT}。重置只改密码，昵称、作答记录和生词本都不动。
-        </p>
-      )}
-      {!isPage && (
-        <p className={`mt-2 ${hintCls}`}>
-          密码{PASSWORD_HINT}。改完旧密码立即失效，作答记录和生词都不动。
-        </p>
-      )}
+      {isPage && <p className={`mt-2 ${hintCls}`}>{cp.hintPage}</p>}
+      {!isPage && <p className={hintCls}>{cp.hintInline}</p>}
 
       {error && (
-        <p className="mt-2 rounded-[6px] bg-wrong-soft px-3 py-2 text-[12px] leading-relaxed text-wrong">
+        <p
+          className={
+            isPage
+              ? "mt-3 rounded-[10px] border border-[rgba(166,57,43,0.16)] bg-wrong-soft px-3 py-2 text-[12px] leading-relaxed text-wrong"
+              : "mt-2 rounded-[6px] bg-wrong-soft px-3 py-2 text-[12px] leading-relaxed text-wrong"
+          }
+        >
           {error}
         </p>
       )}
@@ -435,14 +475,14 @@ export function ForgotPasswordPhone({
       {isPage && (
         <div className="mt-4 space-y-2">
           <button type="submit" disabled={submitting} className={primaryBtn}>
-            {submitting ? "正在重置…" : "重置密码并登录"}
+            {submitting ? cp.resetting : cp.resetBtn}
           </button>
           <button
             type="button"
             onClick={onCancel}
-            className="w-full py-1 text-[12px] text-ink-mute transition-colors hover:text-ink"
+            className="block w-full py-1 text-center text-[12px] text-ink-mute transition-colors hover:text-ink"
           >
-            返回登录
+            {cp.backPlain}
           </button>
         </div>
       )}

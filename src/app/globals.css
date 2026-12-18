@@ -3340,10 +3340,11 @@ html.page-turning body {
 }
 
 /* ---------- 登录/注册/验证码 分段切换（苹果式弹簧滑块） ---------- */
+/* 登录 / 验证码两段（注册入口移到卡片下方文字链接，页签栏只留进门方式） */
 .auth-seg {
   position: relative;
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
+  grid-template-columns: repeat(2, 1fr);
   padding: 4px;
   border-radius: 999px;
   background: linear-gradient(170deg, rgba(255, 255, 255, 0.58), rgba(255, 248, 240, 0.32));
@@ -3361,7 +3362,7 @@ html.page-turning body {
   top: 4px;
   bottom: 4px;
   left: 4px;
-  width: calc((100% - 8px) / 3);
+  width: calc((100% - 8px) / 2);
   border-radius: 999px;
   background: linear-gradient(168deg, rgba(255, 255, 255, 0.92) 0%, rgba(255, 247, 240, 0.7) 55%, rgba(250, 232, 220, 0.66) 100%);
   border: 1px solid rgba(166, 57, 43, 0.22);
@@ -3425,11 +3426,12 @@ html.page-turning body {
   }
 }
 
-/* ---------- 演示账号：玻璃卡下方一条细线 + 两个文字链接 ---------- */
+/* ---------- 演示账号：收在登录卡底部，用一条细分隔线与表单隔开 ---------- */
 .auth-demo-under {
   width: 100%;
-  margin-top: 13px;
-  padding: 0 6px;
+  margin-top: 16px;
+  padding: 14px 2px 0;
+  border-top: 1px solid rgba(166, 57, 43, 0.12);
 }
 
 /* 注册 / 验证码页签：只隐藏内容，保留占位，让整叠高度不变、卡片不上下跳 */
@@ -3721,6 +3723,371 @@ html.page-turning body {
     animation: none;
   }
   .auth-tagline-line {
+    transition: none;
+  }
+}
+
+/* ============================================================
+   登录页 · 新控件（沿用液态玻璃，不引入纯白卡片 / 纯黑按钮）
+   ------------------------------------------------------------
+   语言切换、注册验证码、密码眼睛、底部注册链接等，都是这一轮新增的：
+   底色继续用半透明玻璃 + blur，选中态用朱砂红褐，与旧控件保持同一套语言。
+   ============================================================ */
+
+/* 右上角语言切换（简体中文 / English (UK)） */
+.auth-lang {
+  position: absolute;
+  top: 18px;
+  right: 20px;
+  z-index: 20;
+  display: inline-flex;
+  align-items: center;
+}
+.auth-lang-select {
+  -webkit-appearance: none;
+  appearance: none;
+  max-width: 168px;
+  padding: 6px 26px 6px 12px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.6);
+  background: linear-gradient(160deg, rgba(255, 255, 255, 0.5), rgba(255, 250, 244, 0.26));
+  -webkit-backdrop-filter: blur(12px) saturate(150%);
+  backdrop-filter: blur(12px) saturate(150%);
+  font-family: inherit;
+  font-size: 12.5px;
+  line-height: 1.4;
+  color: var(--color-ink-soft);
+  cursor: pointer;
+  outline: none;
+  transition:
+    color 0.2s ease,
+    border-color 0.2s ease,
+    background-color 0.2s ease;
+}
+.auth-lang-select:hover {
+  color: var(--color-ink);
+  border-color: rgba(166, 57, 43, 0.28);
+}
+.auth-lang-select:focus-visible {
+  outline: 2px solid var(--color-accent);
+  outline-offset: 2px;
+}
+.auth-lang-caret {
+  position: absolute;
+  top: 50%;
+  right: 10px;
+  width: 12px;
+  height: 12px;
+  margin-top: -6px;
+  color: var(--color-ink-mute);
+  pointer-events: none;
+}
+
+/* 标题 / 副标题 / 字段标签 / 提示文字：与旧版字号、字色一致 */
+.auth-title {
+  margin: 0;
+  font-family: var(--font-serif);
+  font-size: 24px;
+  font-weight: 400;
+  line-height: 1.25;
+  color: var(--color-ink);
+}
+.auth-subtitle {
+  margin-top: 6px;
+  font-size: 12.5px;
+  line-height: 1.6;
+  color: var(--color-ink-mute);
+}
+.auth-label {
+  display: block;
+  margin-bottom: 6px;
+  font-size: 11.5px;
+  letter-spacing: 0.1em;
+  line-height: 1.4;
+  color: var(--color-ink-mute);
+}
+.auth-field-issue {
+  display: block;
+  margin-top: 5px;
+  font-size: 11.5px;
+  line-height: 1.5;
+  color: var(--color-wrong);
+}
+.auth-note {
+  font-size: 11.5px;
+  line-height: 1.6;
+  color: var(--color-ink-mute);
+}
+.auth-footnote {
+  margin-top: 14px;
+  font-size: 11px;
+  line-height: 1.7;
+  color: var(--color-ink-mute);
+}
+.auth-back-btn {
+  display: inline-flex;
+  align-items: center;
+  margin-bottom: 12px;
+  padding: 3px 2px;
+  border: 0;
+  background: none;
+  font-size: 12.5px;
+  line-height: 1.4;
+  color: var(--color-ink-mute);
+  cursor: pointer;
+  transition: color 0.2s ease;
+}
+.auth-back-btn:hover {
+  color: var(--color-ink);
+}
+.auth-back-btn:focus-visible {
+  outline: 2px solid var(--color-accent);
+  outline-offset: 3px;
+  border-radius: 4px;
+}
+
+/* 输入框内边距 / 字号：旧版写在 Tailwind 类上，现在统一收口到这里 */
+.auth-card input:not([type="checkbox"]):not([type="radio"]) {
+  padding: 11px 13px;
+  font-size: 13.5px;
+  line-height: 1.4;
+  color: var(--color-ink);
+}
+
+/* 验证码 / 找回渠道切换（手机号 · 邮箱）：玻璃轨道 + 白色玻璃选中块 */
+.auth-channel {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 4px;
+  padding: 4px;
+  border-radius: 14px;
+  background: linear-gradient(170deg, rgba(255, 255, 255, 0.5), rgba(255, 248, 240, 0.26));
+  border: 1px solid rgba(255, 255, 255, 0.72);
+  box-shadow:
+    inset 0 1px 3px rgba(88, 42, 28, 0.06),
+    inset 0 0 0 1px rgba(166, 57, 43, 0.06);
+  -webkit-backdrop-filter: blur(14px) saturate(160%);
+  backdrop-filter: blur(14px) saturate(160%);
+}
+.auth-channel-btn {
+  padding: 8px 0;
+  border-radius: 10px;
+  border: 1px solid transparent;
+  background: transparent;
+  font-size: 12.5px;
+  line-height: 1.4;
+  color: var(--color-ink-soft);
+  cursor: pointer;
+  transition:
+    background-color 0.2s ease,
+    color 0.2s ease,
+    border-color 0.2s ease,
+    box-shadow 0.2s ease;
+}
+.auth-channel-btn:hover {
+  color: var(--color-ink);
+}
+.auth-channel-btn.is-on {
+  color: var(--color-accent);
+  font-weight: 500;
+  background: linear-gradient(
+    168deg,
+    rgba(255, 255, 255, 0.92) 0%,
+    rgba(255, 247, 240, 0.7) 55%,
+    rgba(250, 232, 220, 0.66) 100%
+  );
+  border-color: rgba(166, 57, 43, 0.22);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.95),
+    0 4px 10px -8px rgba(110, 52, 32, 0.4);
+}
+.auth-channel-btn:focus-visible {
+  outline: 2px solid var(--color-accent);
+  outline-offset: 2px;
+}
+
+/* 密码框下一行：左「记住我」，右「忘记密码？」 */
+.auth-meta-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.auth-remember {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 12px;
+  line-height: 1.4;
+  color: var(--color-ink-soft);
+  cursor: pointer;
+  user-select: none;
+}
+.auth-remember input[type="checkbox"] {
+  width: 14px;
+  height: 14px;
+  margin: 0;
+  accent-color: var(--color-accent);
+  cursor: pointer;
+}
+.auth-link-btn {
+  padding: 2px 0;
+  border: 0;
+  background: none;
+  font-size: 12px;
+  line-height: 1.4;
+  color: var(--color-ink-mute);
+  cursor: pointer;
+  transition: color 0.2s ease;
+}
+.auth-link-btn:hover {
+  color: var(--color-ink);
+}
+.auth-link-btn:focus-visible {
+  outline: 2px solid var(--color-accent);
+  outline-offset: 3px;
+  border-radius: 4px;
+}
+
+/* 没接邮件服务时回显的 devCode：暖色虚线玻璃框，点一下直接填入 */
+.auth-devcode {
+  display: block;
+  width: 100%;
+  padding: 10px 12px;
+  text-align: left;
+  border-radius: 12px;
+  border: 1px dashed rgba(166, 57, 43, 0.32);
+  background: linear-gradient(160deg, rgba(255, 252, 247, 0.62), rgba(255, 246, 236, 0.34));
+  -webkit-backdrop-filter: blur(10px) saturate(140%);
+  backdrop-filter: blur(10px) saturate(140%);
+  cursor: pointer;
+  transition:
+    border-color 0.2s ease,
+    background-color 0.2s ease;
+}
+.auth-devcode:hover {
+  border-color: rgba(166, 57, 43, 0.55);
+}
+.auth-devcode:focus-visible {
+  outline: 2px solid var(--color-accent);
+  outline-offset: 2px;
+}
+.auth-devcode-title {
+  display: block;
+  font-size: 11px;
+  line-height: 1.5;
+  color: #7c6a5c;
+}
+.auth-devcode-row {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  margin-top: 2px;
+}
+.auth-devcode-row b {
+  font-family: var(--font-mono);
+  font-size: 15px;
+  font-weight: 600;
+  letter-spacing: 0.14em;
+  color: var(--color-ink);
+}
+.auth-devcode-row i {
+  font-style: normal;
+  font-size: 11px;
+  color: var(--color-ink-mute);
+}
+
+/* 密码显示 / 隐藏眼睛：贴在玻璃输入框右侧内缘 */
+.auth-pwd-wrap {
+  position: relative;
+  width: 100%;
+}
+.auth-card .auth-pwd-wrap input.auth-pwd-input {
+  width: 100%;
+  padding-right: 42px;
+}
+.auth-eye {
+  position: absolute;
+  top: 50%;
+  right: 6px;
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  margin-top: -16px;
+  padding: 0;
+  border: 0;
+  border-radius: 10px;
+  background: transparent;
+  color: var(--color-ink-mute);
+  cursor: pointer;
+  transition:
+    color 0.2s ease,
+    background-color 0.2s ease;
+}
+.auth-eye:hover {
+  color: var(--color-ink);
+  background: rgba(255, 255, 255, 0.5);
+}
+.auth-eye:focus-visible {
+  outline: 2px solid var(--color-accent);
+  outline-offset: 1px;
+}
+
+/* 卡片底部「还没有账号？立即注册 / 已有账号？去登录」切换链接 */
+.auth-switch {
+  margin-top: 14px;
+  text-align: center;
+  font-size: 12px;
+  line-height: 1.6;
+  color: var(--color-ink-mute);
+}
+.auth-switch-link {
+  margin-left: 3px;
+  padding: 0;
+  border: 0;
+  background: none;
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 1.6;
+  color: var(--color-accent);
+  cursor: pointer;
+  text-decoration: underline;
+  text-decoration-color: rgba(166, 57, 43, 0.32);
+  text-decoration-thickness: 1px;
+  text-underline-offset: 4px;
+  transition:
+    color 0.2s ease,
+    text-decoration-color 0.2s ease;
+}
+.auth-switch-link:hover {
+  text-decoration-color: var(--color-accent);
+}
+.auth-switch-link:focus-visible {
+  outline: 2px solid var(--color-accent);
+  outline-offset: 3px;
+  border-radius: 3px;
+}
+
+/* 页签内容固定高度：取三个页签默认态里最高的「验证码」页签（桌面 400 / 窄屏 407），
+   登录、注册、验证码来回切时卡片尺寸不跳；devCode 回显与错误提示属于临时态，出现时自然撑开 */
+.auth-pane {
+  min-height: 400px;
+}
+@media (max-width: 640px) {
+  .auth-pane {
+    min-height: 410px;
+  }
+  .auth-lang {
+    top: 12px;
+    right: 12px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .auth-switch-link,
+  .auth-channel-btn,
+  .auth-eye {
     transition: none;
   }
 }
