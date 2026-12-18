@@ -2,6 +2,7 @@
 
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
 import { LOGIN_COPY, type LoginCopy, type LoginLang } from "./login-copy";
+import { SITE_LANG_KEY } from "@/components/site-lang";
 
 /**
  * 登录页语言上下文：简体中文 / English (UK)。
@@ -18,7 +19,7 @@ type Ctx = {
   toggleTagLang: () => void;
 };
 
-const STORAGE_KEY = "cet.login.lang";
+const STORAGE_KEY = SITE_LANG_KEY;
 const LoginLangContext = createContext<Ctx | null>(null);
 
 export function LoginLangProvider({ children }: { children: React.ReactNode }) {

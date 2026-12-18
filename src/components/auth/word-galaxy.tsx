@@ -503,9 +503,11 @@ const PROTECT_SELECTOR = [
 ].join(",");
 
 function computeRadius() {
-  // 超级大环：1440×900 约 720px，1366×768 约 614px，1280×800 约 640px；
-  // 环心偏右（53%）且横向 ×0.87 收窄；词带从 0.65R 起排，中间按手绘内圈留空
-  return Math.min(window.innerWidth * 0.5, window.innerHeight * 0.8, 750);
+  // 超级大环：1440×900 约 835px，1366×768 约 730px，1280×800 约 716px；
+  // 环心偏右（53%）且横向 ×0.87 收窄；词带从 0.65R 起排，中间按手绘内圈留空。
+  // 登录卡变大后（多了注册入口与演示账号入卡）盖住的右半边更多，半径比上一版
+  // 放大一档，让露在卡片外的圆环与之前同样舒展。
+  return Math.min(window.innerWidth * 0.58, window.innerHeight * 0.95, 880);
 }
 
 export function WordGalaxy() {
@@ -557,7 +559,7 @@ export function WordGalaxy() {
     const refreshGeometry = () => {
       // 小屏半径缩小，字号按比例跟着缩，词密度与桌面一致、不会糊成一团
       const R = computeRadius();
-      const k = Math.min(1, Math.max(0.76, R / 680));
+      const k = Math.min(1.12, Math.max(0.76, R / 680));
       WORDS.forEach((w, i) => {
         const el = wordRefs.current[i];
         if (el) el.style.fontSize = `${(w.size * k).toFixed(2)}px`;

@@ -2,6 +2,8 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
+import { useSiteLang } from "./site-lang";
+import { HOME_COPY } from "./home/home-copy";
 
 /**
  * 每日签到：导航里的入口 + 签到后的庆祝彩蛋。
@@ -45,16 +47,25 @@ const CONFETTI = [
   { left: 94, delay: 150, color: "#b9c9e2", w: 6, h: 7 },
 ];
 
-const WEEK_NAME = ["日", "一", "二", "三", "四", "五", "六"];
+/** "YYYY-MM-DD" → 星期几（0=周日），解析失败返回 null */
+function weekdayOf(day: string): number | null {
+  const [y, m, d] = day.split("-").map((n) => Number(n));
+  if (!y || !m || !d) return null;
+  const wd = new Date(y, m - 1, d).getDay();
+  return Number.isFinite(wd) ? wd : null;
+}
 
-function dateLabel(day: string) {
+function dateLabel(day: string, lang: "zh" | "en") {
   const [y, m, d] = day.split("-").map((n) => Number(n));
   if (!y || !m || !d) return day;
-  const wd = new Date(y, m - 1, d).getDay();
-  return `${m} 月 ${d} 日 · 周${WEEK_NAME[wd] ?? ""}`;
+  const wd = weekdayOf(day);
+  if (wd === null) return day;
+  return HOME_COPY[lang].signin.date(m, d, wd);
 }
 
 export function SignInCenter() {
+  const { lang } = useSiteLang();
+  const t = HOME_COPY[lang].signin;
   const [mounted, setMounted] = useState(false);
   const [state, setState] = useState<State | null>(null);
   const [open, setOpen] = useState(false);
@@ -118,17 +129,17 @@ export function SignInCenter() {
       const res = await fetch("/api/signin", { method: "POST", headers: { accept: "application/json" } });
       const body = (await res.json()) as ApiBody<State & { isNew?: boolean }>;
       if (!res.ok || !body.data) {
-        setMessage(body.message || "签到没成功，稍后再试一次");
+        setMessage(lang === "en" ? t.fail : body.message || t.fail);
         return;
       }
       setState(body.data);
       setCelebrate(true);
     } catch {
-      setMessage("网络不太稳，稍后再试一次");
+      setMessage(t.netFail);
     } finally {
       setBusy(false);
     }
-  }, [busy]);
+  }, [busy, lang, t]);
 
   const alreadySigned = state?.signedToday ?? false;
   /**
@@ -140,7 +151,7 @@ export function SignInCenter() {
    * 所以要求 state !== null，宁可晚 100ms 亮，也不要先亮错再灭。
    */
   const remind = state !== null && !alreadySigned;
-  const dayLabel = useMemo(() => (state ? dateLabel(state.day) : ""), [state]);
+  const dayLabel = useMemo(() => (state ? dateLabel(state.day, lang) : ""), [state, lang]);
 
   return (
     <>
@@ -149,11 +160,11 @@ export function SignInCenter() {
         onClick={openDialog}
         className={remind ? "signin-chip is-remind" : "signin-chip"}
         aria-haspopup="dialog"
-        title={alreadySigned ? "今天已签到" : "今天还没签到"}
-        aria-label={alreadySigned ? "查看今日签到" : "今天还没签到，去签到"}
+        title={alreadySigned ? t.statusDone : t.statusTodo}
+        aria-label={alreadySigned ? t.openDone : t.openTodo}
       >
         <span className={alreadySigned ? "signin-dot is-done" : "signin-dot"} aria-hidden="true" />
-        签到
+        {t.chip}
       </button>
 
       {mounted &&
@@ -174,7 +185,7 @@ export function SignInCenter() {
                 ref={closeRef}
                 onClick={() => setOpen(false)}
                 className="signin-close"
-                aria-label="关闭签到弹窗"
+                aria-label={t.close}
               >
                 ×
               </button>
@@ -199,34 +210,36 @@ export function SignInCenter() {
 
                   <p className="signin-kicker">CHECKED IN</p>
                   <h2 id="signin-title" className="signin-title">
-                    签到成功
+                    {t.celebrateTitle}
                   </h2>
-                  <p className="signin-sub">
-                    {state?.streak ?? 1} 天连着来，今天也没有断。
-                  </p>
+                  <p className="signin-sub">{t.celebrateSub(state?.streak ?? 1)}</p>
 
                   <div className="signin-egg">
-                    <p className="signin-egg-title">{state?.egg.title ?? "今日彩蛋"}</p>
+                    <p className="signin-egg-title">{state?.egg.title ?? t.eggFallback}</p>
                     <p className="signin-egg-en">{state?.egg.en ?? ""}</p>
                     <p className="signin-egg-zh">{state?.egg.zh ?? ""}</p>
                   </div>
 
                   <button type="button" className="signin-primary" onClick={() => setOpen(false)}>
-                    收下，去练一关
+                    {t.celebrateBtn}
                   </button>
                 </div>
               ) : (
                 <div className="signin-body">
                   <p className="signin-kicker">DAILY CHECK-IN</p>
                   <h2 id="signin-title" className="signin-title">
-                    {alreadySigned ? "今天已经签过" : "今日签到"}
+                    {alreadySigned ? t.titleDone : t.titleTodo}
                   </h2>
                   <p className="signin-sub">{dayLabel}</p>
 
                   <div className="signin-week">
                     {(state?.week ?? []).map((d) => (
                       <div key={d.day} className="signin-week-item">
-                        <span className="signin-week-label">{d.label}</span>
+                        <span className="signin-week-label">
+                          {lang === "en"
+                            ? t.weekNames[weekdayOf(d.day) ?? 0]
+                            : d.label}
+                        </span>
                         <span
                           className={`signin-week-dot${d.signed ? " is-signed" : ""}${
                             d.isToday ? " is-today" : ""
@@ -241,20 +254,20 @@ export function SignInCenter() {
                   <div className="signin-stats">
                     <div>
                       <p className="signin-stat-value">{state?.streak ?? 0}</p>
-                      <p className="signin-stat-label">连续天数</p>
+                      <p className="signin-stat-label">{t.streak}</p>
                     </div>
                     <span className="signin-stat-line" aria-hidden="true" />
                     <div>
                       <p className="signin-stat-value">{state?.totalDays ?? 0}</p>
-                      <p className="signin-stat-label">累计签到</p>
+                      <p className="signin-stat-label">{t.total}</p>
                     </div>
                   </div>
 
                   {alreadySigned ? (
                     <>
-                      <p className="signin-note">彩蛋已经收好了，明天再来开一颗。</p>
+                      <p className="signin-note">{t.noteDone}</p>
                       <button type="button" className="signin-ghost" onClick={() => setOpen(false)}>
-                        知道了
+                        {t.gotIt}
                       </button>
                     </>
                   ) : (
@@ -265,9 +278,9 @@ export function SignInCenter() {
                         onClick={submit}
                         disabled={busy}
                       >
-                        {busy ? "签到中…" : "签到"}
+                        {busy ? t.busy : t.checkIn}
                       </button>
-                      <p className="signin-note">每天签一次，会随机揭晓一颗英文彩蛋。</p>
+                      <p className="signin-note">{t.note}</p>
                     </>
                   )}
 

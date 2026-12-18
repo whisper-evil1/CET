@@ -3648,7 +3648,7 @@ html.page-turning body {
   top: 50%;
   width: 0;
   height: 0;
-  --wg-r: 665px;
+  --wg-r: 835px;
 }
 
 /* 只有单词：词带之间靠透视叠压、穿插，不画轨道线也不加核心光斑 */
@@ -4089,5 +4089,78 @@ html.page-turning body {
   .auth-channel-btn,
   .auth-eye {
     transition: none;
+  }
+}
+
+/* ============================================================
+   顶部导航右侧 · 语言切换（首页）
+   ------------------------------------------------------------
+   与导航里「我的」胶囊同一套形态：细线、圆角、半透明纸面底；
+   选项沿用登录页的「简体中文 / English (UK)」。
+   ============================================================ */
+.site-lang {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  flex-shrink: 0;
+}
+.site-lang-select {
+  -webkit-appearance: none;
+  appearance: none;
+  padding: 4px 24px 4px 11px;
+  border-radius: 999px;
+  border: 1px solid var(--color-line);
+  background: rgba(255, 255, 255, 0.42);
+  -webkit-backdrop-filter: blur(10px) saturate(150%);
+  backdrop-filter: blur(10px) saturate(150%);
+  font-family: inherit;
+  font-size: 12px;
+  line-height: 1.45;
+  color: var(--color-ink-soft);
+  cursor: pointer;
+  outline: none;
+  transition:
+    color 0.2s ease,
+    border-color 0.2s ease,
+    background-color 0.2s ease;
+}
+.site-lang-select:hover {
+  color: var(--color-ink);
+  border-color: var(--color-ink-mute);
+  background: rgba(255, 255, 255, 0.62);
+}
+.site-lang-select:focus-visible {
+  outline: 2px solid var(--color-accent);
+  outline-offset: 2px;
+}
+.site-lang-caret {
+  position: absolute;
+  top: 50%;
+  right: 9px;
+  width: 11px;
+  height: 11px;
+  margin-top: -5.5px;
+  color: var(--color-ink-mute);
+  pointer-events: none;
+}
+@media (max-width: 639px) {
+  .site-lang-select {
+    font-size: 11.5px;
+    padding: 3px 21px 3px 9px;
+  }
+  .site-lang-caret {
+    right: 7px;
+    width: 10px;
+    height: 10px;
+    margin-top: -5px;
+  }
+}
+
+/* 英文模式导航标签比中文长，窄一点的桌面（<1536）先收起装饰性图标与品牌副标，
+   给导航文字让位；更窄时下拉本身也会收成「中文 / EN」（SiteLangSwitch） */
+@media (max-width: 1535px) {
+  html[lang="en"] .site-brand-sub,
+  html[lang="en"] .nav-icon {
+    display: none;
   }
 }
