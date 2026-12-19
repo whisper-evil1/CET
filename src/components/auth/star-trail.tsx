@@ -6,6 +6,8 @@ import { useEffect, useRef, useState, type CSSProperties } from "react";
  * 登录页全屏氛围层：红褐色小星星闪烁 + 指针划过的流星拖尾 + 定时/双击划过流星。
  *
  * 取舍：
+ * 登录页（默认）与首页（variant="home"）共用：首页把整层压到内容之下作背景，
+ * 另加一层低透明度星点浮在卡片上；登录页保持原来的「底星 + 玻璃卡上蒙星」。
  *  - 星星用 DOM 小元素（80 颗），纯 CSS 动画，SSR/客户端共用同一个确定性
  *    随机种子，避免水合不一致；不用 canvas 画整片星空，没必要。
  *  - 整层固定铺满视口：左栏露在纸底上，右栏压在液态玻璃卡下面，透过磨砂玻璃
@@ -87,7 +89,7 @@ const TRAIL_LIFE = 380; // 拖尾寿命 ms：短尾轻拖一下即可
 const MAX_POINTS = 60;
 const MAX_SPARKS = 80;
 
-export function StarTrail() {
+export function StarTrail({ variant = "login" }: { variant?: "login" | "home" }) {
   const [stars, setStars] = useState<Star[]>(buildStars);
   const [shooting, setShooting] = useState<Shooting[]>([]);
   const canvasRef = useRef<HTMLCanvasElement>(null);
@@ -341,6 +343,40 @@ export function StarTrail() {
         <span className="auth-star-core" />
       </span>
     ));
+
+  // 首页：整层背景压在内容之下（星点透过玻璃卡变成柔化星斑），另外点一层低透明度
+  // 的星点浮在卡片上保持「看得见的闪烁」；流星与指针拖尾都留在背景层，不扫过正文。
+  if (variant === "home") {
+    return (
+      <>
+        <div className="home-stars" aria-hidden="true">
+          <div className="auth-stars">{renderStars()}</div>
+          <div className="auth-shoots">
+            {shooting.map((m) => (
+              <span
+                key={m.key}
+                className="auth-shoot"
+                style={
+                  {
+                    left: `${m.x}%`,
+                    top: `${m.y}%`,
+                    width: `${m.len}px`,
+                    "--tx": `${m.dx}px`,
+                    "--ty": `${m.dy}px`,
+                    "--sd": `${m.dur}ms`,
+                  } as CSSProperties
+                }
+              />
+            ))}
+          </div>
+          <canvas ref={canvasRef} className="auth-meteor" />
+        </div>
+        <div className="auth-stars home-stars-top" aria-hidden="true">
+          {renderStars()}
+        </div>
+      </>
+    );
+  }
 
   return (
     <>

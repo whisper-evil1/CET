@@ -4164,3 +4164,26 @@ html.page-turning body {
     display: none;
   }
 }
+
+/* ---------- 首页背景星层（与登录页同款闪烁星点） ----------
+   背景层 fixed z0：星点落在玻璃卡后面，透过 backdrop-filter 变成软星斑；
+   顶层次 fixed z20（低于 sticky 页头 z30）：低透明度星点浮在卡片上，保持可见的闪烁。
+   两层都 pointer-events:none，不抢任何点击。 */
+.home-stars {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.home-stars-top {
+  z-index: 20;
+  opacity: 0.42;
+}
+
+@media (max-width: 767px) {
+  .home-stars-top {
+    opacity: 0.34;
+  }
+}
