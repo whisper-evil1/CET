@@ -2190,6 +2190,114 @@ html.page-turning body {
   }
 }
 
+/* ---------- 导航看门狗（components/nav-watchdog.tsx） ----------
+   站内点击后立刻亮起的细进度条与状态胶囊：服务休眠时让用户知道点击生效，
+   同时盖住 RSC 请求挂起那几秒没有任何反馈的空窗。 */
+.nav-watch__bar {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 2px;
+  z-index: 9600;
+  pointer-events: none;
+  overflow: hidden;
+}
+.nav-watch__bar::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: -42%;
+  width: 42%;
+  background: linear-gradient(
+    90deg,
+    rgba(166, 57, 43, 0),
+    rgba(166, 57, 43, 0.85) 45%,
+    rgba(192, 123, 114, 0.95) 70%,
+    rgba(166, 57, 43, 0)
+  );
+  box-shadow: 0 0 10px rgba(166, 57, 43, 0.35);
+  animation: navWatchSlide 1.1s linear infinite;
+}
+@keyframes navWatchSlide {
+  0% {
+    left: -42%;
+  }
+  100% {
+    left: 102%;
+  }
+}
+.nav-watch__pill {
+  position: fixed;
+  top: 14px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 9600;
+  pointer-events: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  max-width: calc(100vw - 32px);
+  padding: 6px 14px;
+  border: 1px solid rgba(166, 57, 43, 0.26);
+  border-radius: 999px;
+  background: rgba(250, 248, 243, 0.95);
+  color: #7c2c18;
+  font-size: 12.5px;
+  line-height: 1.3;
+  white-space: nowrap;
+  overflow: hidden;
+  box-shadow: 0 8px 22px -14px rgba(23, 24, 26, 0.55);
+  /* 延迟 160ms 淡入：正常 SPA 导航在 300ms 内完成时不会闪出胶囊，
+     真正卡住时（服务休眠）仍能很快给到「正在打开…」的反馈。 */
+  opacity: 0;
+  animation: navWatchIn 0.18s ease-out 160ms both;
+}
+.nav-watch__pill i {
+  flex: none;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: #a6392b;
+  animation: navWatchPulse 1s ease-in-out infinite;
+}
+@keyframes navWatchIn {
+  from {
+    opacity: 0;
+    transform: translate(-50%, -6px);
+  }
+  to {
+    opacity: 1;
+    transform: translate(-50%, 0);
+  }
+}
+@keyframes navWatchPulse {
+  0%,
+  100% {
+    opacity: 0.35;
+    transform: scale(0.8);
+  }
+  50% {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .nav-watch__bar::after,
+  .nav-watch__pill,
+  .nav-watch__pill i {
+    animation: none;
+  }
+  .nav-watch__pill {
+    opacity: 1;
+  }
+  .nav-watch__bar::after {
+    left: 0;
+    width: 100%;
+  }
+}
+
 /* ============================================================
    星宠伙伴 · 常驻学习伙伴
    ------------------------------------------------------------

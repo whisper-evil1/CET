@@ -910,8 +910,9 @@ export function PetAssistant() {
               // 拖拽结束后浏览器仍会补一次 click，这里要挡掉，否则拖完就弹面板
               if (justDraggedRef.current || dragRef.current?.moved) return;
               if (isSleeping) {
-                setPose("idle");
-                say(pickLine());
+                // 打盹时点一下直接醒来并打开对话：之前只醒来、说一句台词，
+                // 用户会以为点了一只静态图片、没有反应。
+                openChat();
                 return;
               }
               if (!open) {

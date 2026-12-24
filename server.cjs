@@ -1372,6 +1372,32 @@ const server = http.createServer((req, res) => {
   }
 
   /**
+   * 接口请求（/api/*）在未就绪时返回 JSON 503，而不是引导页 HTML。
+   *
+   * 之前引导页是一视同仁返回给所有非 RSC 请求的：前端 apiFetch 收到
+   * 200 text/html，会把它当成平台「链接不完整」拦截，触发 ShareCodeSync
+   * 把用户整页拽回首页 —— 久置后点一下签到/保存，没等到结果反而被弹回首页。
+   * 返回 JSON 后 apiFetch 能按正常错误处理，界面给出「服务正在唤醒，请稍候再试」，
+   * 用户留在原页面，重试即可。
+   */
+  if (req.url === "/api" || (req.url || "").startsWith("/api/")) {
+    res.writeHead(503, {
+      "content-type": "application/json; charset=utf-8",
+      "cache-control": "no-store",
+      "x-boot-state": "waking",
+      "retry-after": "1",
+    });
+    res.end(
+      JSON.stringify({
+        code: 503,
+        message: "服务正在唤醒，请稍候再试",
+        data: null,
+      })
+    );
+    return;
+  }
+
+  /**
    * 站内跳转（RSC）与文档请求，在未就绪时必须分开处理。
    *
    * 背景（2026-12 复现并定位）：容器闲置被平台回收，下次请求要在原地冷启动。
