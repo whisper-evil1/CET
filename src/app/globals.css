@@ -4630,6 +4630,28 @@ html.page-turning body {
   color: var(--color-accent);
   font-weight: 700;
 }
+/* 当天无作答（或该日无作答）：灰底空柱 + 淡色「—」，不冒充 0% */
+.ai-col.is-empty .ai-col-bar {
+  background: #ece4d3;
+}
+.ai-col.is-empty .ai-col-val {
+  color: #b6af9f;
+  font-weight: 400;
+}
+.ai-cols-empty {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 140px;
+  padding: 0 18px;
+  border: 1px dashed #e2d8c2;
+  border-radius: 10px;
+  background: rgba(255, 253, 248, 0.55);
+  color: #8a8375;
+  font-size: 11.5px;
+  line-height: 1.65;
+  text-align: center;
+}
 .ai-col-day {
   color: #6a6c71;
   font-size: 10px;

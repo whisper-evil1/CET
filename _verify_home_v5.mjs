@@ -1,9 +1,22 @@
 /**
- * 首页 Hero v5 验收：标题上移 + AI 轮播（自动切换 / 柱图从 0 生长 / 边界模糊）+ 可编辑日程。
+ * 首页 Hero v5 验收：标题上移 + AI 轮播（自动切换 / 逐日真实柱图从 0 生长 / 边界模糊）+ 可编辑日程
+ *              + GET /api/stats/daily 接口（真实逐日正确率）。
+ *
+ * 数据隔离：复制本机运行时库（~/.cet-data/cet.db）到 _shots/home-v5/verify.db，
+ * 在副本里建两个验证账号（daily@cet.local 带 7 天跨日作答、daily-empty@cet.local 零作答），
+ * 通过 CET_DB_URL 让 server.cjs 连副本跑 —— 不污染演示账号与线上数据。
+ *
+ * 期望值全部由本脚本按 PLAN 独立推算（不复用应用代码），渲染结果与接口结果双向核对。
  */
 import puppeteer from "puppeteer-core";
 import { spawn } from "node:child_process";
+import { createRequire } from "node:module";
 import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
+
+const require = createRequire(import.meta.url);
+const bcrypt = require("bcryptjs");
 
 const PORT = 4080;
 const BASE = `http://127.0.0.1:${PORT}`;
@@ -12,25 +25,97 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const OUT = "_shots/home-v5";
 fs.mkdirSync(OUT, { recursive: true });
 
+/* ---------------- 1. 准备隔离库 + 种子数据 ---------------- */
+const SRC_DB = path.join(os.homedir(), ".cet-data", "cet.db");
+const TMP_DB = path.join(process.cwd(), OUT, "verify.db");
+if (!fs.existsSync(SRC_DB)) throw new Error(`找不到运行时库：${SRC_DB}`);
+fs.copyFileSync(SRC_DB, TMP_DB);
+const DB_URL = `file:${TMP_DB.replace(/\\/g, "/")}`;
+const { PrismaClient } = require("@prisma/client");
+const prisma = new PrismaClient({ datasources: { db: { url: DB_URL } } });
+
+const USER_MAIN = "daily@cet.local";
+const USER_EMPTY = "daily-empty@cet.local";
+const PASS = "daily1234";
+
+// 相对今天的天数偏移 → [作答题数, 答对题数]；offset 5 故意留空验证「无作答 = 空柱 + —」
+const PLAN = {
+  6: [4, 2],
+  4: [5, 3],
+  3: [5, 4],
+  2: [5, 2],
+  1: [4, 3],
+  0: [3, 2],
+};
+const OFFSETS = [6, 5, 4, 3, 2, 1, 0];
+const EXPECT = OFFSETS.map((off) => {
+  const p = PLAN[off];
+  if (!p) return { answered: 0, correct: 0, accuracy: null };
+  return { answered: p[0], correct: p[1], accuracy: Math.round((p[1] / p[0]) * 100) };
+});
+const EXPECT_TOTAL = EXPECT.reduce((a, d) => ({ answered: a.answered + d.answered, correct: a.correct + d.correct }), { answered: 0, correct: 0 });
+const EXPECT_ACC = Math.round((EXPECT_TOTAL.correct / EXPECT_TOTAL.answered) * 100);
+// 柱高公式独立实现：无数据 4px 占位；有数据 max(6, round(acc/100*104))
+const expectPx = (acc) => (acc === null ? 4 : Math.max(6, Math.round((acc / 100) * 104)));
+
+const TZ_MS = 8 * 3600 * 1000; // UTC+8（与产品口径一致，脚本独立计算）
+const now0 = new Date();
+const todayIdx = Math.floor((now0.getTime() + TZ_MS) / 86400000);
+const keyOfIdx = (idx) => new Date(idx * 86400000).toISOString().slice(0, 10);
+const todayKey = keyOfIdx(todayIdx);
+const atLocal = (idx, hour, minute = 0) => new Date(idx * 86400000 - TZ_MS + hour * 3600000 + minute * 60000);
+
+const hash = bcrypt.hashSync(PASS, 10);
+await prisma.user.deleteMany({ where: { email: { in: [USER_MAIN, USER_EMPTY] } } });
+const qs = await prisma.question.findMany({ take: 80, select: { id: true }, orderBy: { id: "asc" } });
+if (qs.length < 30) throw new Error(`题库题目不足（${qs.length}），无法种 26 条作答`);
+await prisma.user.create({ data: { id: "user-daily-verify", email: USER_MAIN, password: hash, name: "逐日验证" } });
+await prisma.user.create({ data: { id: "user-daily-empty", email: USER_EMPTY, password: hash, name: "空记录验证" } });
+let cursor = 0;
+for (const off of OFFSETS) {
+  const p = PLAN[off];
+  if (!p) continue;
+  for (let j = 0; j < p[0]; j++) {
+    await prisma.answer.create({
+      data: {
+        userId: "user-daily-verify",
+        questionId: qs[cursor++].id,
+        choice: "A",
+        isCorrect: j < p[1],
+        createdAt: atLocal(todayIdx - off, 9 + j, 30),
+      },
+    });
+  }
+}
+const seededCount = await prisma.answer.count({ where: { userId: "user-daily-verify" } });
+if (seededCount !== EXPECT_TOTAL.answered) throw new Error(`种子作答数不符：${seededCount} ≠ ${EXPECT_TOTAL.answered}`);
+await prisma.$disconnect();
+console.log(`seeded ${seededCount} answers for ${USER_MAIN}; today=${todayKey}; expected=${JSON.stringify(EXPECT.map((d) => d.accuracy))} total=${EXPECT_ACC}%`);
+
+/* ---------------- 2. 起服务（连副本库） ---------------- */
 const child = spawn(process.execPath, ["server.cjs"], {
-  env: { ...process.env, PORT: String(PORT) },
+  env: { ...process.env, PORT: String(PORT), CET_DB_URL: DB_URL },
   stdio: ["ignore", "pipe", "pipe"],
 });
 let log = "";
 child.stdout.on("data", (d) => (log += d));
 child.stderr.on("data", (d) => (log += d));
+process.on("exit", () => { try { child.kill(); } catch {} });
 
-for (let i = 0; i < 1200; i++) {
+let ready = false;
+for (let i = 0; i < 1500; i++) {
   try {
     const r = await fetch(BASE + "/__boot", { signal: AbortSignal.timeout(400) });
     const j = await r.json();
-    if (j.ready) break;
+    if (j.ready) { ready = true; break; }
     if (j.phase === "error") { console.log("boot error", j.error); break; }
   } catch {}
   await sleep(100);
 }
+if (!ready) { console.log(log.slice(-1500)); throw new Error("server not ready"); }
 console.log("server ready");
 
+/* ---------------- 3. 浏览器 ---------------- */
 const browser = await puppeteer.launch({
   executablePath: CHROME,
   headless: "new",
@@ -43,42 +128,97 @@ const browser = await puppeteer.launch({
     "--hide-scrollbars",
   ],
 });
-const page = await browser.newPage();
+let page = await browser.newPage();
 const errors = [];
-page.on("console", (m) => { if (m.type() === "error") errors.push(m.text().slice(0, 200)); });
-page.on("pageerror", (e) => errors.push("PAGEERR " + String(e).slice(0, 200)));
+const wire = (pg) => {
+  pg.on("console", (m) => { if (m.type() === "error") errors.push(m.text().slice(0, 200)); });
+  pg.on("pageerror", (e) => errors.push("PAGEERR " + String(e).slice(0, 200)));
+};
+wire(page);
 
 const results = [];
 const check = (name, pass, detail) => {
   results.push({ name, pass: !!pass, detail });
   console.log(pass ? "PASS" : "FAIL", name, detail !== undefined ? JSON.stringify(detail) : "");
 };
+const eqArr = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+const jsonOf = async (url, pg = page) => pg.evaluate(async (u) => {
+  const r = await fetch(u, { cache: "no-store" });
+  const t = await r.text();
+  let b = null;
+  try { b = JSON.parse(t); } catch { b = t.slice(0, 80); }
+  return { status: r.status, body: b };
+}, url);
 
-// ---------- 登录 + 设中文 + 清日程缓存 ----------
-await page.setViewport({ width: 1440, height: 900 });
-await page.goto(BASE + "/login", { waitUntil: "networkidle2", timeout: 60000 });
-await sleep(700);
-if (await page.$('input[name="email"]')) {
-  await page.type('input[name="email"]', "demo@cet.local", { delay: 4 });
-  await page.type('input[name="password"]', "demo1234", { delay: 4 });
-  await Promise.all([
-    page.waitForNavigation({ waitUntil: "networkidle2", timeout: 30000 }).catch(() => null),
-    page.evaluate(() => document.querySelector("form")?.requestSubmit()),
-  ]);
+async function loginOn(pg, email, password) {
+  await pg.goto(BASE + "/login", { waitUntil: "networkidle2", timeout: 60000 });
+  await sleep(700);
+  if (await pg.$('input[name="email"]')) {
+    await pg.type('input[name="email"]', email, { delay: 4 });
+    await pg.type('input[name="password"]', password, { delay: 4 });
+    await Promise.all([
+      pg.waitForNavigation({ waitUntil: "networkidle2", timeout: 30000 }).catch(() => null),
+      pg.evaluate(() => document.querySelector("form")?.requestSubmit()),
+    ]);
+  }
+  // 等登录后的跳转与二次重定向彻底落定，避免后续操作落在已分离的 frame 上
+  for (let i = 0; i < 60; i++) {
+    try {
+      const done = await pg.evaluate(() => document.readyState === "complete" && !location.pathname.startsWith("/login"));
+      if (done) break;
+    } catch { /* 导航中，frame 暂时分离，稍后重试 */ }
+    await sleep(250);
+  }
+  await sleep(600);
 }
+
+/** 关闭星宠小店弹层（页面可能刚完成客户端跳转，失败时重试） */
+/**
+ * 关闭星宠小店选宠弹层（首次访问空 localStorage 会自动弹出，遮住页面真实鼠标事件）。
+ * 用 JS click 触发 React onClick：真实鼠标点击会被浮层外的指针监听吞掉（实测 puppeteer click 后仍开着）。
+ */
+async function closePetShop(pg) {
+  for (let i = 0; i < 20; i++) {
+    try {
+      const closed = await pg.evaluate(() => {
+        const btn = document.querySelector(".pet-shop-close");
+        if (!btn) return true;
+        btn.click();
+        return false;
+      });
+      if (closed) return true;
+      await sleep(300);
+    } catch { /* 导航中，稍后重试 */ }
+    await sleep(200);
+  }
+  return !(await pg.evaluate(() => !!document.querySelector(".pet-shop-close")));
+}
+
+/* ---------------- 4. 登录（主验证账号）+ 首页静态结构 ---------------- */
+await page.setViewport({ width: 1440, height: 900 });
+await loginOn(page, USER_MAIN, PASS);
 await sleep(800);
+// 无头 Chrome 实测：表单登录完成后，原 Page 的输入会话不再派发鼠标事件（新开页正常）。
+// 换一个共享 Cookie 的新 Page 承载后续真实鼠标交互（悬停暂停、点击圆点依赖它）。
+{
+  const oldPage = page;
+  page = await browser.newPage();
+  wire(page);
+  await page.setViewport({ width: 1440, height: 900 });
+  await oldPage.close();
+}
+await page.goto(BASE + "/", { waitUntil: "networkidle2", timeout: 60000 });
 await page.evaluate(() => {
   localStorage.setItem("cet.login.lang", "zh");
   localStorage.removeItem("cet.home.schedule.v1");
 });
 await page.goto(BASE + "/", { waitUntil: "networkidle2", timeout: 60000 });
 await sleep(1800);
-const closeBtn = await page.$(".pet-shop-close");
-if (closeBtn) { await closeBtn.click().catch(() => {}); await sleep(300); }
+const petClosed = await closePetShop(page);
+if (!petClosed) console.log("WARN 星宠小店弹层未关闭");
 await page.mouse.move(4, 4);
 await sleep(400);
 
-// ---------- 静态结构断言 ----------
 const s = await page.evaluate(() => {
   const hero = document.querySelector(".hero-paper");
   const h1 = document.querySelector("h1");
@@ -107,7 +247,108 @@ check("舞台两侧有 blur 边界遮罩", s.edges.length === 2 && s.edges.every
 check("日程表默认 5 个任务", s.schedItems === 5, { items: s.schedItems, title: s.schedTitle });
 check("1440 无横向溢出", s.overflowX <= 1, { overflowX: s.overflowX });
 
-// ---------- 自动轮播：轮询捕捉「第一次自动切换」，避免采样正好跨过两个周期 ----------
+/* ---------------- 5. 后端接口 /api/stats/daily ---------------- */
+const r7 = await jsonOf("/api/stats/daily?days=7");
+const d7 = r7.body?.data;
+check(
+  "接口 GET /api/stats/daily?days=7 返回登录用户逐日数据",
+  r7.status === 200 && r7.body?.code === 0 && d7?.range?.days === 7 && d7?.range?.tzOffsetMinutes === 480 &&
+    eqArr(d7.days.map((d) => d.date), OFFSETS.map((o) => keyOfIdx(todayIdx - o))) &&
+    eqArr(d7.days.map((d) => d.accuracy), EXPECT.map((e) => e.accuracy)) &&
+    eqArr(d7.days.map((d) => d.answered), EXPECT.map((e) => e.answered)) &&
+    eqArr(d7.days.map((d) => d.answered - d.correct), EXPECT.map((e) => e.answered - e.correct)) &&
+    d7.range.from === keyOfIdx(todayIdx - 6) && d7.range.to === todayKey &&
+    d7.answered === EXPECT_TOTAL.answered && d7.correct === EXPECT_TOTAL.correct && d7.accuracy === EXPECT_ACC,
+  {
+    status: r7.status,
+    acc: d7?.days?.map((d) => d.accuracy),
+    answered: d7?.days?.map((d) => d.answered),
+    range: d7?.range,
+    total: d7 ? [d7.answered, d7.correct, d7.accuracy] : null,
+  },
+);
+check(
+  "接口 isToday 只在最后一天、weekday 与日期一致",
+  d7?.days?.filter((d) => d.isToday).length === 1 &&
+    d7.days[6].isToday === true &&
+    d7.days.every((d) => d.weekday === new Date(d.date + "T00:00:00Z").getUTCDay()),
+  d7?.days?.map((d) => [d.date, d.weekday, d.isToday]),
+);
+const r3 = await jsonOf("/api/stats/daily?days=3");
+check(
+  "接口 days=3 返回最近 3 天（40/75/67，合计 12 题 7 对 58%）",
+  r3.status === 200 && r3.body?.data?.days?.length === 3 &&
+    eqArr(r3.body.data.days.map((d) => d.accuracy), EXPECT.slice(-3).map((e) => e.accuracy)) &&
+    r3.body.data.answered === 12 && r3.body.data.correct === 7 && r3.body.data.accuracy === 58 &&
+    r3.body.data.days[0].date === keyOfIdx(todayIdx - 2) && r3.body.data.days[2].isToday === true,
+  r3.body?.data ? { acc: r3.body.data.days.map((d) => d.accuracy), t: [r3.body.data.answered, r3.body.data.correct, r3.body.data.accuracy] } : r3,
+);
+const badDays = {};
+for (const q of ["abc", "0", "31", "999", ""]) {
+  const r = await jsonOf("/api/stats/daily?days=" + q);
+  badDays[q || "(empty)"] = { status: r.status, n: r.body?.data?.days?.length, days: r.body?.data?.range?.days };
+}
+check(
+  "接口 days 非法/越界回落 7（不 500）",
+  Object.values(badDays).every((v) => v.status === 200 && v.n === 7 && v.days === 7),
+  badDays,
+);
+
+// 未登录访问 → 401
+const ctx = await (browser.createBrowserContext ? browser.createBrowserContext() : browser.createIncognitoBrowserContext());
+const anon = await ctx.newPage();
+await anon.goto(BASE + "/login", { waitUntil: "networkidle2" });
+const rAnon = await jsonOf("/api/stats/daily?days=7", anon);
+check("未登录访问接口返回 401（不泄漏他人数据）", rAnon.status === 401 && rAnon.body?.code === 4001 && rAnon.body?.data === null, rAnon);
+await anon.close();
+await ctx.close();
+
+/* ---------------- 6. 首页柱图：渲染值 == 接口值 == 独立推算 ---------------- */
+const domWeek = await page.evaluate(() => {
+  const cols = [...document.querySelectorAll(".ai-col")];
+  const noteEl = [...document.querySelectorAll(".ai-slide")][1]?.querySelector(".ai-slide-note");
+  return {
+    n: cols.length,
+    val: cols.map((c) => c.querySelector(".ai-col-val")?.textContent?.trim()),
+    day: cols.map((c) => c.querySelector(".ai-col-day")?.textContent?.trim()),
+    h: cols.map((c) => c.style.getPropertyValue("--h").trim()),
+    isNow: cols.map((c) => c.classList.contains("is-now")),
+    isEmpty: cols.map((c) => c.classList.contains("is-empty")),
+    title: cols.map((c) => c.getAttribute("title")),
+    cap: document.querySelector(".ai-cols-cap")?.textContent?.replace(/\s+/g, " ").trim(),
+    note: noteEl?.textContent?.replace(/\s+/g, " ").trim(),
+    hasEmptyBox: !!document.querySelector(".ai-cols-empty"),
+  };
+});
+const zhDay = ["日", "一", "二", "三", "四", "五", "六"];
+const expectDays = OFFSETS.map((o) => zhDay[new Date(keyOfIdx(todayIdx - o) + "T00:00:00Z").getUTCDay()]);
+const expectVals = EXPECT.map((e) => (e.accuracy === null ? "—" : `${e.accuracy}%`));
+const expectH = EXPECT.map((e) => `${expectPx(e.accuracy)}px`);
+check(
+  "柱图 7 根柱的数值/星期/柱高/标题与真实数据逐项一致",
+  domWeek.n === 7 && eqArr(domWeek.val, expectVals) && eqArr(domWeek.day, expectDays) &&
+    eqArr(domWeek.h, expectH) &&
+    domWeek.title[0].includes(keyOfIdx(todayIdx - 6)) && domWeek.title[1].includes("未作答") &&
+    domWeek.title[6].includes(todayKey) && domWeek.title[6].includes("作答 3 题，正确率 67%"),
+  { val: domWeek.val, day: domWeek.day, h: domWeek.h, title0: domWeek.title[0], title1: domWeek.title[1], title6: domWeek.title[6] },
+);
+check(
+  "无作答日画空柱（第 2 根 is-empty=4px、「—」），今天 is-now 且唯一",
+  eqArr(domWeek.isEmpty, EXPECT.map((e) => e.accuracy === null)) &&
+    eqArr(domWeek.isNow, OFFSETS.map((o) => o === 0)) &&
+    domWeek.h[1] === "4px",
+  { isEmpty: domWeek.isEmpty, isNow: domWeek.isNow },
+);
+check(
+  "底部说明按真实数据生成（合计 26 题 62%、最高 80% 周一、今天 67% 高于均值）+ 累计正确率",
+  /累计正确率/.test(domWeek.cap || "") && /62%/.test(domWeek.cap || "") &&
+    /近 7 天作答 26 题，正确率 62%/.test(domWeek.note || "") &&
+    /最高 80%（周一）/.test(domWeek.note || "") &&
+    /今天已做 3 题、正确率 67%，高于一周均值/.test(domWeek.note || ""),
+  { cap: domWeek.cap, note: domWeek.note },
+);
+
+/* ---------------- 7. 自动轮播 + 悬停暂停 ---------------- */
 const readIdx = () => page.evaluate(() => [...document.querySelectorAll(".ai-slide")].findIndex((x) => x.classList.contains("is-active")));
 const idx0 = await readIdx();
 let idx1 = idx0;
@@ -120,19 +361,35 @@ for (let i = 0; i < 70; i++) {
 }
 check("自动滑到下一张（按序 +1）", idx1 === (idx0 + 1) % 4 && switchedAt > 0 && switchedAt < 4600, { idx0, idx1, switchedAt });
 
-// 先把鼠标移入舞台触发悬停暂停，再做测量（之前鼠标停在 (4,4) 会误判）
 const stage = await page.$(".ai-stage");
-await stage.evaluate((el) => el.scrollIntoView({ block: "center" }));
+// 关掉平滑滚动（否则 scrollIntoView 动画期间取的 box 是中间位置，鼠标落不到舞台上）
+await page.evaluate(() => { document.documentElement.style.scrollBehavior = "auto"; });
+await stage.evaluate((el) => el.scrollIntoView({ block: "center", behavior: "instant" }));
 await sleep(250);
-const box = await stage.boundingBox();
-await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
-await sleep(300);
-const idxHover = await page.evaluate(() => [...document.querySelectorAll(".ai-slide")].findIndex((x) => x.classList.contains("is-active")));
+let hoverOk = false;
+let hoverAt = null;
+for (let i = 0; i < 12; i++) {
+  // 视口坐标用 getBoundingClientRect（boundingBox 是文档坐标，页面滚动后会让鼠标落偏）
+  const c = await page.evaluate(() => {
+    const r = document.querySelector(".ai-stage").getBoundingClientRect();
+    const x = Math.round(r.left + r.width / 2);
+    const y = Math.round(r.top + r.height / 2);
+    const top = document.elementFromPoint(x, y);
+    return { x, y, top: top ? `${top.tagName}.${String(top.className?.baseVal ?? top.className).slice(0, 40)}` : null };
+  });
+  await page.mouse.move(c.x, c.y, { steps: 4 });
+  await sleep(200);
+  const hover = await page.evaluate(() => !!document.querySelector(".ai-stage")?.matches(":hover"));
+  hoverAt = { ...c, hover };
+  hoverOk = hover;
+  if (hoverOk) break;
+}
+const idxHover = await readIdx();
 await sleep(5000);
-const idxHover2 = await page.evaluate(() => [...document.querySelectorAll(".ai-slide")].findIndex((x) => x.classList.contains("is-active")));
-check("悬停暂停自动切换", idxHover === idxHover2, { idxHover, idxHover2 });
+const idxHover2 = await readIdx();
+check("悬停暂停自动切换", hoverOk === true && idxHover === idxHover2, { hoverOk, idxHover, idxHover2, hoverAt });
 
-// 切到指定张；若它当前已处于激活态（自动轮播刚好停在这张），先切到第 1 张让 is-active 移除再切回，动画才会重播
+// 若目标张已是激活态，先切到第 1 张让它移除 is-active 再切回，保证 CSS 动画重播
 const gotoSlide = async (i) => {
   const cur = await readIdx();
   if (cur === i) {
@@ -142,7 +399,7 @@ const gotoSlide = async (i) => {
   await page.evaluate((n) => document.querySelectorAll(".ai-dot")[n].click(), i);
 };
 
-// ---------- 柱状图从 0 升起 ----------
+/* ---------------- 8. 柱图入场动画：从 0 升到真实目标高度 ---------------- */
 await gotoSlide(1);
 await sleep(140);
 const earlyBars = await page.evaluate(() =>
@@ -152,18 +409,22 @@ await sleep(1700);
 const lateBars = await page.evaluate(() =>
   [...document.querySelectorAll(".ai-slide.is-active .ai-col-bar")].map((b) => Math.round(b.getBoundingClientRect().height)),
 );
+const targetPx = EXPECT.map((e) => expectPx(e.accuracy));
 check(
-  "柱状图从 0 升到目标高度",
-  earlyBars.length === 7 &&
-    lateBars.every((h) => h >= 40) &&
-    earlyBars[0] < lateBars[0] * 0.6 &&
-    earlyBars[6] < lateBars[6] * 0.3 &&
-    lateBars[6] >= 85,
-  { earlyBars, lateBars },
+  "柱状图从 0 升到真实目标高度（终态 == 推算值）",
+  earlyBars.length === 7 && eqArr(lateBars, targetPx) &&
+    earlyBars[0] < targetPx[0] * 0.6 && earlyBars[6] < targetPx[6] * 0.3 &&
+    earlyBars.every((h, i) => h <= targetPx[i]),
+  { earlyBars, lateBars, targetPx },
 );
+const emptyBarMid = await page.evaluate(() => {
+  const col = document.querySelectorAll(".ai-slide.is-active .ai-col")[1];
+  return col ? Math.round(col.querySelector(".ai-col-bar").getBoundingClientRect().height) : null;
+});
+check("空柱（无作答日）不随动画长高，稳定 4px", emptyBarMid === 4 && earlyBars[1] <= 4 && lateBars[1] === 4, { early: earlyBars[1], mid: emptyBarMid, late: lateBars[1] });
 await page.screenshot({ path: `${OUT}/slide2-chart-1440.png`, clip: { x: 0, y: 0, width: 1440, height: 900 } });
 
-// ---------- 环形图逐段画出 ----------
+/* ---------------- 9. 环形图 / 记忆曲线动画（保留回归） ---------------- */
 await gotoSlide(2);
 await sleep(150);
 const earlyDonut = await page.evaluate(() =>
@@ -180,7 +441,6 @@ check(
 );
 await page.screenshot({ path: `${OUT}/slide3-donut-1440.png`, clip: { x: 0, y: 0, width: 1440, height: 900 } });
 
-// ---------- 曲线描边 ----------
 await gotoSlide(3);
 await sleep(160);
 const earlyLine = await page.evaluate(() => {
@@ -196,12 +456,11 @@ const lateLine = await page.evaluate(() => {
 check("记忆曲线描边淡入", earlyLine !== null && earlyLine > 0.4 && lateLine.off !== null && lateLine.off < 0.05, { earlyLine, lateLine: lateLine.off });
 await page.screenshot({ path: `${OUT}/slide4-memory-1440.png`, clip: { x: 0, y: 0, width: 1440, height: 900 } });
 
-// 回第一张截图，鼠标移出舞台恢复自动轮播
 await page.evaluate(() => document.querySelectorAll(".ai-dot")[0].click());
 await page.mouse.move(4, 4);
 await sleep(1300);
 
-// ---------- 日程交互 ----------
+/* ---------------- 10. 日程交互 ---------------- */
 const p0 = await page.evaluate(() => ({
   pct: document.querySelector(".sched-progress-pct")?.textContent,
   tx: document.querySelector(".sched-progress-tx")?.textContent,
@@ -216,7 +475,6 @@ const p1 = await page.evaluate(() => ({
 }));
 check("勾选任务更新进度并落盘", p0.pct === "0%" && p1.pct === "20%" && /1 \/ 5/.test(p1.tx || "") && p1.stored && p1.done, { p0, p1 });
 
-// 改第一组颜色（早上 -> jade）
 await page.evaluate(() => document.querySelector(".sched-group .sched-group-head .sched-dot-btn").click());
 await sleep(200);
 const swCount = await page.evaluate(() => document.querySelectorAll(".sched-swatches .sched-swatch").length);
@@ -228,7 +486,6 @@ const colorInfo = await page.evaluate(() => {
 });
 check("修改分组颜色（早上→青绿）", swCount === 6 && colorInfo.sc === "#3f8f6b" && colorInfo.firstItemSc === "#3f8f6b", colorInfo);
 
-// 改单个任务颜色（第二个任务 -> sky）
 await page.evaluate(() => {
   const items = document.querySelectorAll(".sched-group .sched-item");
   items[1].querySelector(".sched-dot-btn").click();
@@ -245,7 +502,6 @@ const itemColor = await page.evaluate(() => {
 });
 check("修改单个任务颜色（不影响同组）", itemColor.itemSc === "#4f8bb0" && itemColor.groupSc === "#3f8f6b", itemColor);
 
-// 编辑模式：改标题 + 添加任务
 await page.evaluate(() => document.querySelector(".sched-edit").click());
 await sleep(300);
 const editOpen = await page.evaluate(() => ({
@@ -274,7 +530,6 @@ const editAfter = await page.evaluate(() => ({
 check("编辑日程：改标题 + 添加任务", editOpen.finish === "完成" && editOpen.adds.length >= 2 && editAfter.editVal === "我的四六级冲刺计划" && editAfter.items === 6 && /6/.test(editAfter.count || ""), { editOpen, editAfter });
 await page.screenshot({ path: `${OUT}/edit-mode-1440.png`, clip: { x: 0, y: 0, width: 1440, height: 900 } });
 
-// 完成编辑
 await page.evaluate(() => document.querySelector(".sched-edit").click());
 await sleep(300);
 const finished = await page.evaluate(() => ({
@@ -283,7 +538,6 @@ const finished = await page.evaluate(() => ({
 }));
 check("退出编辑后显示新标题", finished.title === "我的四六级冲刺计划" && !finished.stillEdit, finished);
 
-// 刷新持久化
 await page.reload({ waitUntil: "networkidle2" });
 await sleep(1800);
 const afterReload = await page.evaluate(() => ({
@@ -292,13 +546,62 @@ const afterReload = await page.evaluate(() => ({
   firstGroupSc: document.querySelector(".sched-group")?.style.getPropertyValue("--sc"),
   secondItemSc: document.querySelectorAll(".sched-group .sched-item")[1]?.style.getPropertyValue("--sc"),
   items: document.querySelectorAll(".sched-item").length,
+  weekVal: [...document.querySelectorAll(".ai-col-val")].map((x) => x.textContent.trim()),
 }));
-check("刷新后编辑/勾选/颜色仍保留", afterReload.title === "我的四六级冲刺计划" && afterReload.pct === "17%" && afterReload.firstGroupSc === "#3f8f6b" && afterReload.secondItemSc === "#4f8bb0" && afterReload.items === 6, afterReload);
+check("刷新后编辑/勾选/颜色仍保留，柱图仍为真实值", afterReload.title === "我的四六级冲刺计划" && afterReload.pct === "17%" && afterReload.firstGroupSc === "#3f8f6b" && afterReload.secondItemSc === "#4f8bb0" && afterReload.items === 6 && eqArr(afterReload.weekVal, expectVals), afterReload);
 
-// 清掉本地日程，恢复默认给后续截图
 await page.evaluate(() => localStorage.removeItem("cet.home.schedule.v1"));
 
-// ---------- 多视口截图 + 溢出 ----------
+/* ---------------- 11. 零作答账号：空态（不显示假柱） ---------------- */
+const ctx2 = await (browser.createBrowserContext ? browser.createBrowserContext() : browser.createIncognitoBrowserContext());
+const emptyLogin = await ctx2.newPage();
+await emptyLogin.setViewport({ width: 1440, height: 900 });
+await loginOn(emptyLogin, USER_EMPTY, PASS);
+await sleep(600);
+// 登录后换共享 Cookie 的新页：原页在无头 Chrome 里收不到鼠标事件（见主流程注释）
+const empty = await ctx2.newPage();
+wire(empty);
+await empty.setViewport({ width: 1440, height: 900 });
+await empty.goto(BASE + "/", { waitUntil: "networkidle2", timeout: 60000 });
+await empty.evaluate(() => localStorage.setItem("cet.login.lang", "zh"));
+await empty.goto(BASE + "/", { waitUntil: "networkidle2", timeout: 60000 });
+await sleep(1600);
+await closePetShop(empty);
+// 鼠标悬停舞台暂停自动轮播，再切到「近 7 天正确率」并等滑动动画结束（0.7s）后断言与截图
+let emptyHover = false;
+for (let i = 0; i < 8; i++) {
+  const c = await empty.evaluate(() => {
+    const r = document.querySelector(".ai-stage").getBoundingClientRect();
+    return { x: Math.round(r.left + r.width / 2), y: Math.round(r.top + r.height / 2) };
+  });
+  await empty.mouse.move(c.x, c.y, { steps: 3 });
+  await sleep(200);
+  emptyHover = await empty.evaluate(() => !!document.querySelector(".ai-stage")?.matches(":hover"));
+  if (emptyHover) break;
+}
+await empty.evaluate(() => document.querySelectorAll(".ai-dot")[1].click());
+await sleep(950);
+const rEmpty = await jsonOf("/api/stats/daily?days=7", empty);
+const emptyDom = await empty.evaluate(() => ({
+  cols: document.querySelectorAll(".ai-col").length,
+  boxText: document.querySelector(".ai-cols-empty")?.textContent?.trim(),
+  note: [...document.querySelectorAll(".ai-slide")][1]?.querySelector(".ai-slide-note")?.textContent?.replace(/\s+/g, " ").trim(),
+  cap: document.querySelector(".ai-cols-cap")?.textContent?.replace(/\s+/g, " ").trim(),
+  slideIdx: [...document.querySelectorAll(".ai-slide")].findIndex((x) => x.classList.contains("is-active")),
+}));
+check(
+  "零作答账号：接口全为 null，首页显示空态而非假柱",
+  rEmpty.status === 200 && rEmpty.body?.data?.accuracy === null && rEmpty.body?.data?.answered === 0 &&
+    rEmpty.body.data.days.every((d) => d.accuracy === null) &&
+    emptyDom.cols === 0 && emptyHover && emptyDom.slideIdx === 1 &&
+    /近 7 天还没有作答记录/.test(emptyDom.boxText || "") &&
+    /近 7 天还没有作答记录：今天先做 5 题/.test(emptyDom.note || "") && /—/.test(emptyDom.cap || ""),
+  { api: { answered: rEmpty.body?.data?.answered, accuracy: rEmpty.body?.data?.accuracy, days: rEmpty.body?.data?.days?.map((d) => d.accuracy) }, dom: emptyDom, emptyHover },
+);
+await empty.screenshot({ path: `${OUT}/week-empty-1440.png`, clip: { x: 0, y: 0, width: 1440, height: 900 } });
+await ctx2.close();
+
+/* ---------------- 12. 多视口截图 + 溢出 ---------------- */
 const viewports = [
   { w: 1920, h: 1080, name: "1920" },
   { w: 1440, h: 900, name: "1440" },
@@ -323,7 +626,7 @@ for (const vp of viewports) {
   await page.screenshot({ path: `${OUT}/home-${vp.name}.png` });
 }
 
-// 英文版截图（1440）
+/* ---------------- 13. 英文版 ---------------- */
 await page.setViewport({ width: 1440, height: 900 });
 await page.evaluate(() => localStorage.setItem("cet.login.lang", "en"));
 await page.goto(BASE + "/", { waitUntil: "networkidle2" });
@@ -335,8 +638,20 @@ const enInfo = await page.evaluate(() => ({
   dx: document.documentElement.scrollWidth - window.innerWidth,
   schedCardH: Math.round(document.querySelector(".sched-card")?.getBoundingClientRect().height || 0),
   deckH: Math.round(document.querySelector(".ai-deck")?.getBoundingClientRect().height || 0),
+  weekVal: [...document.querySelectorAll(".ai-col-val")].map((x) => x.textContent.trim()),
+  note: [...document.querySelectorAll(".ai-slide")][1]?.querySelector(".ai-slide-note")?.textContent?.replace(/\s+/g, " ").trim(),
+  cap: document.querySelector(".ai-cols-cap")?.textContent?.replace(/\s+/g, " ").trim(),
 }));
-check("英文版内容与无溢出", /AI Study Insights/.test(enInfo.deckTitle || "") && /Dinosaurs/.test(enInfo.schedTitle || "") && enInfo.dx <= 1, enInfo);
+check(
+  "英文版：内容与真实数据说明正确、无溢出",
+  /AI Study Insights/.test(enInfo.deckTitle || "") && /Dinosaurs/.test(enInfo.schedTitle || "") && enInfo.dx <= 1 &&
+    eqArr(enInfo.weekVal, expectVals) &&
+    /26 questions in the last 7 days at 62% accuracy/.test(enInfo.note || "") &&
+    /best 80% \(Mon\)/.test(enInfo.note || "") &&
+    /Today: 3 answered at 67%, above the weekly average/.test(enInfo.note || "") &&
+    /Overall accuracy/.test(enInfo.cap || ""),
+  enInfo,
+);
 await page.screenshot({ path: `${OUT}/home-1440-en.png` });
 await page.evaluate(() => localStorage.setItem("cet.login.lang", "zh"));
 

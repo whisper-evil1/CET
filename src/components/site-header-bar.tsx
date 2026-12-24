@@ -106,7 +106,7 @@ export function SiteHeaderBar({
               <span className="flex h-5 w-5 items-center justify-center rounded-full bg-accent text-[10px] text-white">
                 {(user.name ?? user.email ?? "?").slice(0, 1).toUpperCase()}
               </span>
-              <span className="max-w-[6em] truncate">{user.name ?? user.email}</span>
+              <span className="max-w-[3em] truncate xl:max-w-[6em]">{user.name ?? user.email}</span>
             </Link>
           ) : (
             <Link

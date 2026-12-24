@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useState, type CSSProperties } from "react";
 import Link from "next/link";
 import type { HomeLang } from "./home-copy";
+import { barHeightPx, type DailyAccuracySummary } from "@/lib/daily-accuracy";
 
 /**
  * 首页 Hero 左栏的「AI 学习分析」轮播。
@@ -13,7 +14,9 @@ import type { HomeLang } from "./home-copy";
  * 滚动感来自遮罩而不是硬切。
  *
  * 图表全部是手写 SVG / CSS，不引图表库：零额外请求，也不增加首页 JS 体积。
- * 数值来自接口/示例画像，词汇卡使用真实 vocabTotal / vocabMastered / dueVocab。
+ * 近 7 天柱图用真实逐日作答数据（stats.daily，由服务端 buildDailyAccuracy 算好，
+ * 与 GET /api/stats/daily 同口径）；词汇卡用真实 vocabTotal / vocabMastered / dueVocab；
+ * 其余三张（薄弱项 / 错因 / 记忆曲线）当前为产品示意画像，待后续接口接入后替换。
  */
 
 const SLIDE_MS = 4600;
@@ -24,6 +27,8 @@ export type AiShowcaseStats = {
   vocabTotal: number;
   vocabMastered: number;
   dueVocab: number;
+  /** 近 7 天逐日正确率（窗口按 UTC+8 切分，最早一天在前，最后一天是今天） */
+  daily: DailyAccuracySummary;
 };
 
 const COPY = {
@@ -46,8 +51,8 @@ const COPY = {
       {
         chip: "AI 正确率趋势",
         title: "近 7 天正确率",
-        desc: "按每天有效作答统计",
-        note: "四天连涨、近两天站稳 70% 以上：保持每天 5 题，周末做一次整卷。",
+        desc: "按每天作答正确率统计，未作答的日子留空",
+        note: "按每天作答正确率统计。",
       },
       {
         chip: "AI 错题归因",
@@ -64,8 +69,18 @@ const COPY = {
     ],
     weak: ["词汇", "长难句", "细节定位", "推理判断", "主旨概括"],
     weakLow: "短板",
-    weekDays: ["五", "六", "日", "一", "二", "三", "四"],
-    weekNote: "正确率",
+    /** 下标 = weekday（0=周日 … 6=周六） */
+    weekLabels: ["日", "一", "二", "三", "四", "五", "六"],
+    weekNote: "每日正确率",
+    weekEmpty: "近 7 天还没有作答记录 · 今天做 5 题，明天这里就有第一根柱子",
+    weekNoteNone: "近 7 天还没有作答记录：今天先做 5 题，明天这张图就有第一根柱子",
+    weekNoteSummary: (n: number, acc: number) => `近 7 天作答 ${n} 题，正确率 ${acc}%`,
+    weekNoteBest: (acc: number, day: string) => `最高 ${acc}%（周${day}）`,
+    weekNoteToday: (n: number, acc: number, cmp: "above" | "below" | "same") =>
+      `今天已做 ${n} 题、正确率 ${acc}%，${cmp === "above" ? "高于" : cmp === "below" ? "低于" : "持平于"}一周均值`,
+    weekNoteTodayNone: "今天还没作答，先做 5 题把今天的柱子立起来",
+    weekTitle: (date: string, n: number, acc: number | null) =>
+      `${date} · ${n > 0 ? `作答 ${n} 题，正确率 ${acc}%` : "未作答"}`,
     causes: ["词汇不认识", "语法结构", "逻辑推理", "粗心看错"],
     causeCenter: "道错题",
     memoryDays: ["1 天", "3 天", "7 天", "14 天", "30 天"],
@@ -73,7 +88,7 @@ const COPY = {
     memoryMastered: (m: number, t: number) => `已掌握 ${m} / ${t} 词`,
     memoryDue: (n: number) => `今日待复习 ${n} 词`,
     memoryEmpty: "开始背词后生成",
-    accuracyNow: "你的正确率",
+    accuracyNow: "累计正确率",
   },
   en: {
     badge: "AI",
@@ -94,8 +109,8 @@ const COPY = {
       {
         chip: "AI accuracy trend",
         title: "Accuracy over the last 7 days",
-        desc: "Based on your daily first attempts",
-        note: "Four days of gains and 70%+ for two days: keep 5 questions a day and one full paper at the weekend.",
+        desc: "Daily accuracy from your answers; days with none stay empty",
+        note: "Daily accuracy from your answers.",
       },
       {
         chip: "AI mistake causes",
@@ -112,8 +127,17 @@ const COPY = {
     ],
     weak: ["Vocabulary", "Long sentences", "Detail", "Inference", "Main idea"],
     weakLow: "Weak",
-    weekDays: ["Fri", "Sat", "Sun", "Mon", "Tue", "Wed", "Thu"],
-    weekNote: "Accuracy",
+    weekLabels: ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"],
+    weekNote: "Daily accuracy",
+    weekEmpty: "No answers in the last 7 days — 5 questions today puts the first bar here tomorrow",
+    weekNoteNone: "No answers in the last 7 days: do 5 questions today and this chart gets its first bar tomorrow",
+    weekNoteSummary: (n: number, acc: number) => `${n} questions in the last 7 days at ${acc}% accuracy`,
+    weekNoteBest: (acc: number, day: string) => `best ${acc}% (${day})`,
+    weekNoteToday: (n: number, acc: number, cmp: "above" | "below" | "same") =>
+      `Today: ${n} answered at ${acc}%, ${cmp} the weekly average`,
+    weekNoteTodayNone: "Nothing answered yet today — 5 questions raise today's bar",
+    weekTitle: (date: string, n: number, acc: number | null) =>
+      `${date} · ${n > 0 ? `${n} answered, ${acc}% accuracy` : "no answers"}`,
     causes: ["Unknown words", "Grammar", "Logic", "Careless"],
     causeCenter: "mistakes",
     memoryDays: ["1d", "3d", "7d", "14d", "30d"],
@@ -121,7 +145,7 @@ const COPY = {
     memoryMastered: (m: number, t: number) => `${m} / ${t} words mastered`,
     memoryDue: (n: number) => `${n} due for review`,
     memoryEmpty: "Appears after you start learning words",
-    accuracyNow: "Your accuracy",
+    accuracyNow: "Overall accuracy",
   },
 } as const;
 
@@ -132,8 +156,6 @@ const WEAK_BARS = [
   { value: 71 },
   { value: 66 },
 ];
-
-const WEEK_COLS = [45, 58, 52, 67, 61, 74, 79];
 
 const CAUSE_SEGMENTS = [
   { pct: 38, color: "#a6392b" },
@@ -196,10 +218,6 @@ function SlideIcon({ index }: { index: number }) {
   );
 }
 
-function weekAxis(lang: HomeLang): string[] {
-  return [...COPY[lang].weekDays];
-}
-
 export function HomeAiShowcase({
   lang,
   stats,
@@ -244,10 +262,32 @@ export function HomeAiShowcase({
     });
   }, []);
 
-  const week = weekAxis(lang);
-  // 七根柱是产品示意画像（固定示例），真实的「你的正确率」单列在底部说明里，
-  // 避免把示例趋势和真实某一日的数字混在同一张图上造成误读。
-  const weekData = WEEK_COLS;
+  // 近 7 天柱图 = 真实逐日作答（stats.daily）：未作答的日子 accuracy 为 null → 占位空柱 + 「—」，
+  // 不补 0、不拿示例值填充；下方说明按真实数据生成，不再有写死的趋势文案。
+  const week = stats.daily;
+  const weekHasData = week.answered > 0;
+  const weekNote = useMemo(() => {
+    if (week.answered === 0) return t.weekNoteNone;
+    const parts: string[] = [t.weekNoteSummary(week.answered, week.accuracy ?? 0)];
+    const withData = week.days.filter((d) => d.answered > 0 && d.accuracy !== null);
+    const best = withData.reduce<(typeof withData)[number] | null>(
+      (a, b) => (!a || (b.accuracy ?? 0) > (a.accuracy ?? 0) ? b : a),
+      null,
+    );
+    if (best && best.accuracy !== null) {
+      parts.push(t.weekNoteBest(best.accuracy, t.weekLabels[best.weekday]));
+    }
+    const today = week.days.find((d) => d.isToday);
+    if (today && today.answered > 0 && today.accuracy !== null) {
+      const avg = week.accuracy ?? 0;
+      const cmp: "above" | "below" | "same" =
+        today.accuracy > avg ? "above" : today.accuracy < avg ? "below" : "same";
+      parts.push(t.weekNoteToday(today.answered, today.accuracy, cmp));
+    } else {
+      parts.push(t.weekNoteTodayNone);
+    }
+    return parts.join(lang === "zh" ? "；" : "; ") + (lang === "zh" ? "。" : ".");
+  }, [week, t, lang]);
 
   const memoryLabel = useMemo(() => {
     if (stats.vocabTotal > 0) {
@@ -336,19 +376,24 @@ export function HomeAiShowcase({
                 {/* 2) 近 7 天正确率：柱图 */}
                 {i === 1 && (
                   <div className="ai-cols-wrap">
-                    <div className="ai-cols">
-                      {weekData.map((v, wi) => (
-                        <div
-                          key={wi}
-                          className={`ai-col${wi === weekData.length - 1 ? " is-now" : ""}`}
-                          style={{ "--h": `${Math.round(v * 1.18)}px`, "--i": wi } as CSSProperties}
-                        >
-                          <span className="ai-col-val">{v}%</span>
-                          <span className="ai-col-bar" />
-                          <span className="ai-col-day">{week[wi]}</span>
-                        </div>
-                      ))}
-                    </div>
+                    {weekHasData ? (
+                      <div className="ai-cols">
+                        {week.days.map((d, wi) => (
+                          <div
+                            key={d.date}
+                            className={`ai-col${d.isToday ? " is-now" : ""}${d.accuracy === null ? " is-empty" : ""}`}
+                            style={{ "--h": `${barHeightPx(d.accuracy)}px`, "--i": wi } as CSSProperties}
+                            title={t.weekTitle(d.date, d.answered, d.accuracy)}
+                          >
+                            <span className="ai-col-val">{d.accuracy === null ? "—" : `${d.accuracy}%`}</span>
+                            <span className="ai-col-bar" />
+                            <span className="ai-col-day">{t.weekLabels[d.weekday]}</span>
+                          </div>
+                        ))}
+                      </div>
+                    ) : (
+                      <div className="ai-cols-empty">{t.weekEmpty}</div>
+                    )}
                     <p className="ai-cols-cap">
                       <span>{t.weekNote}</span>
                       <span>
@@ -466,7 +511,7 @@ export function HomeAiShowcase({
                     fill="currentColor"
                   />
                 </svg>
-                <span>{slide.note}</span>
+                <span>{i === 1 ? weekNote : slide.note}</span>
               </p>
             </article>
           ))}

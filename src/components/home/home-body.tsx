@@ -5,6 +5,7 @@ import { useSiteLang } from "@/components/site-lang";
 import { HOME_COPY } from "./home-copy";
 import { HomeAiShowcase } from "./home-ai-showcase";
 import { HomeSchedule } from "./home-schedule";
+import type { DailyAccuracySummary } from "@/lib/daily-accuracy";
 
 export type HomeStats = {
   signedIn: boolean;
@@ -20,6 +21,8 @@ export type HomeStats = {
   creationCount: number;
   favoriteCount: number;
   vocabRatio: number;
+  /** 近 7 天逐日正确率（服务端按 buildDailyAccuracy 算好；无作答的日子 accuracy=null） */
+  daily: DailyAccuracySummary;
 };
 
 /**
@@ -42,6 +45,7 @@ export function HomeBody({ stats }: { stats: HomeStats }) {
     creationCount,
     favoriteCount,
     vocabRatio,
+    daily,
   } = stats;
 
   // 今日任务：背 / 读 / 写各一件
@@ -132,7 +136,7 @@ export function HomeBody({ stats }: { stats: HomeStats }) {
           <div className="flex min-w-0 flex-col">
             <HomeAiShowcase
               lang={lang}
-              stats={{ accuracy, totalAnswered, vocabTotal, vocabMastered, dueVocab }}
+              stats={{ accuracy, totalAnswered, vocabTotal, vocabMastered, dueVocab, daily }}
             />
 
             <div className="mt-4 flex flex-wrap items-center gap-2.5">

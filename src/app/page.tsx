@@ -6,6 +6,7 @@ import { SiteHeader } from "@/components/site-header";
 import { SiteLangProvider } from "@/components/site-lang";
 import { HomeBody } from "@/components/home/home-body";
 import { StarTrail } from "@/components/auth/star-trail";
+import { buildDailyAccuracy, HOME_TREND_DAYS } from "@/lib/daily-accuracy";
 
 export const dynamic = "force-dynamic";
 
@@ -89,6 +90,12 @@ export default async function HomePage({
   const accuracy = totalAnswered ? Math.round((totalCorrect / totalAnswered) * 100) : 0;
   const wrongCount = totalAnswered - totalCorrect;
 
+  /**
+   * 近 7 天逐日正确率：与 GET /api/stats/daily?days=7 共用 buildDailyAccuracy，
+   * 首页首屏直接算出（不额外发请求、不出现示例柱），口径见 lib/daily-accuracy.ts。
+   */
+  const daily = buildDailyAccuracy(answers, { days: HOME_TREND_DAYS });
+
   const [dueVocab, todayCreations, creationCount] = await Promise.all([
     userId
       ? prisma.vocabWord.count({
@@ -128,6 +135,7 @@ export default async function HomePage({
             creationCount,
             favoriteCount,
             vocabRatio,
+            daily,
           }}
         />
       </div>
