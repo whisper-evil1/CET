@@ -1,9 +1,10 @@
 "use client";
 
 import Link from "next/link";
-import { HeroArt } from "@/components/hero-art";
 import { useSiteLang } from "@/components/site-lang";
 import { HOME_COPY } from "./home-copy";
+import { HomeAiShowcase } from "./home-ai-showcase";
+import { HomeSchedule } from "./home-schedule";
 
 export type HomeStats = {
   signedIn: boolean;
@@ -29,7 +30,6 @@ export function HomeBody({ stats }: { stats: HomeStats }) {
   const { lang } = useSiteLang();
   const t = HOME_COPY[lang].home;
   const {
-    signedIn,
     paperTotal,
     totalAnswered,
     todayAnswered,
@@ -63,21 +63,6 @@ export function HomeBody({ stats }: { stats: HomeStats }) {
     },
   ];
   const doneCount = tasks.filter((task) => task.done).length;
-
-  // Hero 右栏四个数：登录看自己，游客看题库规模。
-  const statCells = signedIn
-    ? [
-        { k: t.progress.answered.label, v: totalAnswered, u: t.progress.answered.unit, ratio: null as number | null, color: "" },
-        { k: t.progress.accuracy.label, v: accuracy, u: t.progress.accuracy.unit, ratio: totalAnswered ? accuracy : null, color: "var(--color-accent)" },
-        { k: t.progress.words.label, v: vocabTotal, u: t.progress.words.unit, ratio: null as number | null, color: "" },
-        { k: t.progress.mastered.label, v: vocabMastered, u: t.progress.mastered.unit, ratio: vocabTotal ? vocabRatio : null, color: "var(--color-correct)" },
-      ]
-    : [
-        { k: t.progress.papers.label, v: paperTotal, u: t.progress.papers.unit, ratio: null as number | null, color: "" },
-        { k: t.progress.span.label, v: 5, u: t.progress.span.unit, ratio: null as number | null, color: "" },
-        { k: t.progress.builtIn.label, v: 3800, u: t.progress.builtIn.unit, ratio: null as number | null, color: "" },
-        { k: t.progress.games.label, v: 14, u: t.progress.games.unit, ratio: null as number | null, color: "" },
-      ];
 
   const cardHover =
     "transition duration-300 hover:-translate-y-0.5 hover:border-accent/30 hover:shadow-[0_2px_4px_rgba(40,32,20,0.05),0_20px_44px_-26px_rgba(40,32,20,0.42)]";
@@ -125,23 +110,32 @@ export function HomeBody({ stats }: { stats: HomeStats }) {
        挂在后置 section 上会把光斑盖到上面的 Hero 文字上；挂在 main 上才是「整页背后」，
        Hero 自己的 paper 渐变照旧压在上面，只有玻璃卡会把这些光斑折射出来。 */
     <main className="glass-scope glass-scope--paper mx-auto max-w-[1180px] px-4 pb-16 sm:px-5">
-      {/* ============ Hero：一句话主张 + 三个入口 + 今日进度 ============ */}
-      <section className="hero-paper glass-card mt-5 rounded-[16px] px-5 py-6 sm:mt-6 sm:px-8 sm:py-8">
-        <div className="grid gap-7 lg:grid-cols-[minmax(0,1fr)_248px] lg:gap-10">
-          <div className="relative min-w-0">
-            {/* 右上的自绘图示：只在 lg 出现。 */}
-            <HeroArt className="pointer-events-none absolute -top-1 right-0 hidden w-[260px] text-ink-mute/70 xl:block" />
-            <p className="text-[10px] tracking-[0.24em] text-accent uppercase">{t.hero.eyebrow}</p>
-            <h1 className="mt-3 font-serif text-[28px] leading-[1.22] tracking-tight text-ink sm:text-[36px]">
-              {t.hero.title}
-            </h1>
-            <p className="mt-3.5 max-w-[34rem] text-[14px] leading-[1.9] text-ink-soft">
-              {t.hero.lead1}
-              <br />
-              {t.hero.lead2}
-            </p>
+      {/* ============ 顶部标题区：原来在卡片里的主张与副标题，上移到卡片外 ============ */}
+      <header className="home-masthead mt-5 sm:mt-6">
+        <div className="home-masthead-l">
+          <p className="text-[10px] tracking-[0.24em] text-accent uppercase">{t.hero.eyebrow}</p>
+          <h1 className="mt-1.5 font-serif text-[28px] leading-[1.16] tracking-tight text-ink sm:text-[38px]">
+            {t.hero.title}
+          </h1>
+        </div>
+        <p className="home-masthead-lead text-[13px] leading-[1.85] text-ink-soft">
+          {t.hero.lead1}
+          <br />
+          {t.hero.lead2}
+        </p>
+      </header>
 
-            <div className="mt-5 flex flex-wrap items-center gap-2.5">
+      {/* ============ Hero 卡片：左侧 AI 学习分析轮播 + 右侧今日学习日程 ============ */}
+      <section className="hero-paper glass-card mt-4 rounded-[16px] p-4 sm:mt-5 sm:p-6">
+        <div className="grid items-stretch gap-5 lg:grid-cols-[minmax(0,1fr)_338px] lg:gap-6">
+          {/* 左：AI 板块（多张数据分析图自动轮播，边界模糊） */}
+          <div className="flex min-w-0 flex-col">
+            <HomeAiShowcase
+              lang={lang}
+              stats={{ accuracy, totalAnswered, vocabTotal, vocabMastered, dueVocab }}
+            />
+
+            <div className="mt-4 flex flex-wrap items-center gap-2.5">
               <Link href="/papers" className="btn-game-lg">
                 {t.hero.ctaPapers}
               </Link>
@@ -154,7 +148,7 @@ export function HomeBody({ stats }: { stats: HomeStats }) {
             </div>
 
             {/* 今日进度：三个点，比进度环轻，也更容易一眼扫完 */}
-            <div className="mt-6 border-t border-line-soft pt-4">
+            <div className="mt-4 border-t border-line-soft pt-3">
               <div className="flex items-center justify-between">
                 <span className="text-[12px] tracking-[0.06em] text-ink-mute">{t.today.label}</span>
                 <span className="font-mono text-[10px] text-ink-mute">{doneCount}/3</span>
@@ -179,54 +173,10 @@ export function HomeBody({ stats }: { stats: HomeStats }) {
             </div>
           </div>
 
-          {/* 右栏：一块「成绩单」。登录看自己，未登录看规模。 */}
-          <aside className="glass-inset flex flex-col self-start p-4 pb-5">
-            <div className="flex items-baseline justify-between gap-2">
-              <p className="text-[11px] tracking-[0.16em] text-ink-mute">
-                {signedIn ? t.progress.mine : t.progress.bank}
-              </p>
-              <span className="font-mono text-[10px] tracking-[0.06em] text-ink-mute/65">
-                {signedIn ? t.progress.todayCount(doneCount) : t.progress.range}
-              </span>
-            </div>
-
-            <div className="mt-3 grid grid-cols-2 gap-px overflow-hidden rounded-[10px] border border-white/55 bg-[rgba(60,48,40,0.1)] sm:grid-cols-4 lg:grid-cols-2">
-              {statCells.map((cell) => (
-                <div key={cell.k} className="bg-white/45 px-3 py-2.5">
-                  <p className="flex items-baseline gap-1 font-serif text-[23px] leading-none tracking-tight text-ink tabular-nums sm:text-[26px] lg:text-[23px]">
-                    {cell.v}
-                    <span className="text-[11px] font-normal tracking-normal text-ink-mute">
-                      {cell.u}
-                    </span>
-                  </p>
-                  <p className="mt-1.5 text-[10px] tracking-[0.1em] text-ink-mute">{cell.k}</p>
-                  <span className="mt-2 block h-[2px] w-full" aria-hidden="true">
-                    {cell.ratio !== null && cell.ratio > 0 && (
-                      <span className="block h-full w-full overflow-hidden rounded-full bg-[rgba(60,48,40,0.1)]">
-                        <span
-                          className="block h-full rounded-full transition-[width] duration-700"
-                          style={{ width: `${cell.ratio}%`, background: cell.color }}
-                        />
-                      </span>
-                    )}
-                  </span>
-                </div>
-              ))}
-            </div>
-
-            <Link
-              href={signedIn ? "/insights" : "/login"}
-              className="group mt-4 flex items-center justify-between rounded-[9px] border border-accent/20 bg-accent-soft/55 px-3 py-2 text-[11px] text-accent transition-colors hover:border-accent/40 hover:bg-accent-soft"
-            >
-              <span>{signedIn ? t.progress.dashboard : t.progress.signInTrack}</span>
-              <span
-                aria-hidden="true"
-                className="transition-transform duration-200 group-hover:translate-x-0.5"
-              >
-                →
-              </span>
-            </Link>
-          </aside>
+          {/* 右：今日学习日程（可勾选、改色、编辑） */}
+          <div className="min-w-0">
+            <HomeSchedule lang={lang} />
+          </div>
         </div>
       </section>
 
