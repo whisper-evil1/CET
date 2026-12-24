@@ -1,5 +1,8 @@
 /**
- * 线上验收：首页 v5（标题出卡片 + AI 学习分析轮播 + 可编辑手账日程）+ /api/stats/daily。
+ * 线上验收：首页 v5 第二轮改版 + /api/stats/daily。
+ * 覆盖：登录页默认中文且保留语言切换、星点无 canvas 拖尾；首页默认中文无语言切换、无星点、无模糊遮罩、
+ * 无「今日任务 / 学习工具」、淡粉可滚动日程（早/中/晚三段）、多彩横条、暖色环形且无底部小字、
+ * 示例图标注、真实逐日柱图（或零作答示例曲线）、等比记忆曲线、入场动画、390 手机端、/vocab 深链。
  * 只读访问 + 只改 localStorage，不动线上用户数据。
  *
  * 用法：node _verify_live_v5.mjs
@@ -18,7 +21,7 @@ const withShare = (p) => `${BASE}${p}${p.includes("?") ? "&" : "?"}sharecode=${S
 
 const results = [];
 const check = (name, pass, detail = "") => {
-  results.push({ name, pass });
+  results.push({ name, pass: !!pass });
   console.log(`${pass ? "PASS" : "FAIL"} ${name}${detail !== "" ? " — " + (typeof detail === "string" ? detail : JSON.stringify(detail)) : ""}`);
 };
 
@@ -47,9 +50,8 @@ try {
     pg.on("response", (r) => { if (r.status() >= 400) badResp.push(tag + " " + r.status() + " " + r.url().replace(BASE, "").slice(0, 120)); });
   };
   track(page, "login");
-  await page.evaluateOnNewDocument(() => { try { localStorage.setItem("cet.login.lang", "zh"); } catch {} });
 
-  // 1. 打开登录页（带 sharecode）
+  // 1. 打开登录页（带 sharecode）。全新浏览器上下文无本地偏好：应默认中文，且语言切换只在登录页出现
   let opened = false;
   for (let i = 0; i < 3 && !opened; i++) {
     try {
@@ -63,6 +65,20 @@ try {
   }
   check("线上登录页可达（带 sharecode）", opened);
   if (!opened) throw new Error("live login unreachable");
+  await sleep(1400);
+  const loginInfo = await page.evaluate(() => {
+    const sel = document.querySelector(".auth-lang select");
+    return {
+      lang: sel ? sel.value : null,
+      htmlLang: document.documentElement.lang,
+      stars: document.querySelectorAll(".auth-star").length,
+      canvas: document.querySelectorAll("canvas").length,
+      meteor: document.querySelectorAll(".auth-meteor").length,
+    };
+  });
+  check("登录页默认中文", loginInfo.htmlLang === "zh-CN" && loginInfo.lang === "zh", loginInfo);
+  check("登录页保留语言切换下拉", loginInfo.lang !== null);
+  check("登录页星点保留且无 canvas 指针拖尾", loginInfo.stars >= 100 && loginInfo.canvas === 0 && loginInfo.meteor === 0, loginInfo);
 
   // 2. 一键进入演示账号
   await page.evaluate(() => {
@@ -93,33 +109,81 @@ try {
   await home.evaluate(() => document.querySelector(".pet-shop-close")?.click());
   await sleep(600);
 
-  // 3. 标题已在卡片外
-  const layout = await home.evaluate(() => {
-    const h1 = document.querySelector(".home-masthead h1");
-    const card = document.querySelector(".hero-paper");
-    const deck = document.querySelector(".ai-deck");
-    const sched = document.querySelector(".sched-card");
+  // 3. 首页结构（静态可读部分）
+  const L = await home.evaluate(() => {
+    const q = (s) => document.querySelector(s);
+    const qa = (s) => [...document.querySelectorAll(s)];
     const r = (el) => (el ? el.getBoundingClientRect() : null);
+    const cs = (el, p) => (el ? getComputedStyle(el)[p] : null);
+    const h1 = q(".home-masthead h1");
+    const card = q(".hero-paper");
+    const sched = q(".sched-card");
+    const scroll = q(".sched-scroll");
+    const stage = q(".ai-stage");
     return {
+      htmlLang: document.documentElement.lang,
       h1Text: h1?.textContent?.trim(),
       inCard: card ? !!card.querySelector("h1") : null,
-      h1Bottom: r(h1) ? Math.round(r(h1).bottom) : null,
-      cardTop: r(card) ? Math.round(r(card).top) : null,
-      slides: document.querySelectorAll(".ai-slide").length,
-      dots: document.querySelectorAll(".ai-dot").length,
-      hasDeck: !!deck,
-      hasSched: !!sched,
-      deckW: r(deck) ? Math.round(r(deck).width) : null,
-      schedW: r(sched) ? Math.round(r(sched).width) : null,
-      schedTitle: document.querySelector(".sched-title")?.textContent?.trim(),
-      badge: document.querySelector(".sched-badge")?.textContent?.trim(),
-      edgeBlur: [...document.querySelectorAll(".ai-edge")].map((e) => getComputedStyle(e).backdropFilter || getComputedStyle(e).webkitBackdropFilter),
+      h1Bottom: Math.round(r(h1)?.bottom ?? -1),
+      cardTop: Math.round(r(card)?.top ?? -1),
+      heroH: Math.round(r(card)?.height ?? -1),
+      slides: qa(".ai-slide").length,
+      dots: qa(".ai-dot").length,
+      edges: qa(".ai-edge").length,
+      blurInStage: stage ? qa(".ai-stage *").filter((el) => { const f = getComputedStyle(el).backdropFilter || getComputedStyle(el).webkitBackdropFilter; return f && f !== "none"; }).length : -1,
+      barFilter: cs(q(".ai-bar-label"), "filter"),
+      barBgs: qa(".ai-bar-fill").map((el) => getComputedStyle(el).backgroundImage),
+      barLabels: qa(".ai-bar-label").map((el) => (el.textContent || "").trim()),
+      donutColors: qa(".ai-donut-seg").map((el) => getComputedStyle(el).stroke),
+      slideNotes: qa(".ai-slide").map((s) => { const n = s.querySelector(".ai-slide-note"); return n ? (n.textContent || "").replace(/\s+/g, " ").trim() : ""; }),
+      badges: qa(".ai-slide").map((s) => s.querySelector(".ai-demo-badge")?.textContent?.trim() ?? null),
+      homeStars: qa(".home-stars, .auth-stars, .home-stars-top").length,
+      homeCanvas: qa("canvas").length,
+      headerLang: qa("header .site-lang, header select").length,
+      bodyText: document.body.innerText,
+      toolGlass: qa(".tool-glass").length,
+      sched: {
+        border: cs(sched, "borderTopColor"),
+        bg: (cs(sched, "backgroundImage") || "").slice(0, 400),
+        parts: qa(".sched-group-tag").map((e) => (e.textContent || "").trim()),
+        items: qa(".sched-group .sched-item").length,
+        notes: qa(".sched-item-note").length,
+        sh: scroll?.scrollHeight ?? -1,
+        ch: scroll?.clientHeight ?? -1,
+        oy: cs(scroll, "overflowY"),
+        schedH: Math.round(r(sched)?.height ?? -1),
+        overflowX: document.documentElement.scrollWidth - window.innerWidth,
+      },
     };
   });
-  check("首页 v5 标题在卡片外上方", layout.inCard === false && layout.h1Bottom < layout.cardTop, { h1: layout.h1Text, h1Bottom: layout.h1Bottom, cardTop: layout.cardTop });
-  check("AI 轮播 4 张图 + 4 圆点", layout.slides === 4 && layout.dots === 4, { slides: layout.slides, dots: layout.dots });
-  check("左右边界模糊 blur(9px)", layout.edgeBlur.length === 2 && layout.edgeBlur.every((v) => /blur\(9px\)/.test(v)), layout.edgeBlur);
-  check("手账日程表已渲染", layout.hasSched && !!layout.schedTitle, { title: layout.schedTitle, badge: layout.badge, schedW: layout.schedW });
+  check("首页默认中文（html lang=zh-CN）且标题为中文", L.htmlLang === "zh-CN" && /[\u4e00-\u9fa5]/.test(L.h1Text || ""), { htmlLang: L.htmlLang, h1: L.h1Text });
+  check("标题在卡片外上方", L.inCard === false && L.h1Bottom < L.cardTop, { h1Bottom: L.h1Bottom, cardTop: L.cardTop });
+  check("Hero 已收紧（320–480px）", L.heroH >= 320 && L.heroH <= 480, { heroH: L.heroH });
+  check("AI 轮播 4 张图 + 4 圆点", L.slides === 4 && L.dots === 4, { slides: L.slides, dots: L.dots });
+  check("无边界模糊遮罩、舞台内 0 个 backdrop-filter、横条标签无滤镜", L.edges === 0 && L.blurInStage === 0 && L.barFilter === "none", { edges: L.edges, blurInStage: L.blurInStage, barFilter: L.barFilter });
+  check("横条 5 根颜色各不相同（多彩）", L.barBgs.length === 5 && new Set(L.barBgs).size === 5, { labels: L.barLabels, colors: L.barBgs.map((b) => (b.match(/#[0-9a-f]{3,6}|rgba?\([^)]+\)/gi) || []).slice(0, 2)) });
+  const WARM = ["rgb(238, 140, 162)", "rgb(240, 187, 99)", "rgb(130, 179, 230)", "rgb(127, 206, 172)"];
+  check("环形图暖色 4 段（淡粉/暖黄/淡蓝/淡绿）", JSON.stringify(L.donutColors) === JSON.stringify(WARM), L.donutColors);
+  check("环形图下方小字已删（图 3 无说明）", L.slideNotes[2] === "", { notes: L.slideNotes });
+  check("图 1/3/4 标注「示例图」", L.badges[0] === "示例图" && L.badges[2] === "示例图" && L.badges[3] === "示例图", { badges: L.badges });
+  check("图 1/4 示例画像的说明以「示例解读」开头", [0, 3].every((i) => /^示例解读/.test(L.slideNotes[i] || "")), { n0: L.slideNotes[0], n3: L.slideNotes[3] });
+  check("首页无星点背景、无 canvas", L.homeStars === 0 && L.homeCanvas === 0, { homeStars: L.homeStars, homeCanvas: L.homeCanvas });
+  check("顶部导航无语言切换", L.headerLang === 0, { headerLang: L.headerLang });
+  check("已删除「今日任务」「学习工具」板块", L.toolGlass === 0 && !/今日任务|学习工具/.test(L.bodyText), { toolGlass: L.toolGlass });
+  check("日程卡淡粉主题（边框 + 渐变底色）", L.sched.border === "rgb(244, 214, 224)" && /255, 247, 249|253, 238, 243/.test(L.sched.bg), { border: L.sched.border, bg: L.sched.bg.slice(0, 160) });
+  check("日程时段为 早上/中午/晚上 三段", JSON.stringify(L.sched.parts) === JSON.stringify(["早上", "中午", "晚上"]), L.sched.parts);
+  check("日程 5 项任务且无备注小字", L.sched.items === 5 && L.sched.notes === 0, { items: L.sched.items, notes: L.sched.notes });
+  const scrolled = await home.evaluate(() => {
+    const s = document.querySelector(".sched-scroll");
+    if (!s) return { top: -1 };
+    s.scrollTop = 0;
+    s.scrollTop = 60;
+    const top = s.scrollTop;
+    s.scrollTop = 0;
+    return { top };
+  });
+  check("日程卡内部可上下滚动", L.sched.oy === "auto" && L.sched.sh > L.sched.ch && scrolled.top > 0, { sh: L.sched.sh, ch: L.sched.ch, oy: L.sched.oy, scrollTop: scrolled.top, schedH: L.sched.schedH });
+  check("1440 桌面无横向溢出", L.sched.overflowX <= 0, { overflowX: L.sched.overflowX });
 
   // 4. 真实逐日接口（带登录态）
   const api = await home.evaluate(async () => {
@@ -128,14 +192,16 @@ try {
     try { return { status: r.status, body: JSON.parse(t) }; } catch { return { status: r.status, body: t.slice(0, 120) }; }
   });
   const d = api.body?.data;
-  check("线上 /api/stats/daily?days=7 返回真实数据", api.status === 200 && Array.isArray(d?.days) && d.days.length === 7, {
+  const hasData = api.status === 200 && Array.isArray(d?.days) && d.days.length === 7 && d.days.some((x) => x.accuracy !== null);
+  check("线上 /api/stats/daily?days=7 返回 7 天真实数据", api.status === 200 && Array.isArray(d?.days) && d.days.length === 7, {
     status: api.status,
     acc: d?.days?.map((x) => x.accuracy),
     answered: d?.days?.map((x) => x.answered),
     total: d?.answered,
   });
+  check("图 2 角标随真实作答状态：有作答无标 / 零作答标「示例图」", L.badges[1] === (hasData ? null : "示例图"), { badges: L.badges, hasData });
 
-  // 5. 自动轮播 + 悬停暂停 + 柱图动画
+  // 5. 自动轮播 + 悬停暂停
   const readIdx = () => home.evaluate(() => [...document.querySelectorAll(".ai-slide")].findIndex((x) => x.classList.contains("is-active")));
   const idx0 = await readIdx();
   let idx1 = idx0;
@@ -143,17 +209,21 @@ try {
   for (let i = 0; i < 80 && idx1 === idx0; i++) { await sleep(100); idx1 = await readIdx(); switchedAt = (i + 1) * 100; }
   check("自动滑到下一张", idx1 === (idx0 + 1) % 4, { idx0, idx1, switchedAt });
 
-  // 切到第 2 张（柱图），先悬停舞台暂停自动轮播
   const stage = await home.$(".ai-stage");
   await stage.evaluate((el) => el.scrollIntoView({ block: "center" }));
   await sleep(400);
-  const box = await stage.boundingBox();
   for (let i = 0; i < 8; i++) {
     const b = await stage.boundingBox();
     await home.mouse.move(b.x + b.width / 2, b.y + b.height / 2, { steps: 3 });
     await sleep(200);
     if (await home.evaluate(() => !!document.querySelector(".ai-stage")?.matches(":hover"))) break;
   }
+  const hoverA = await readIdx();
+  await sleep(5200);
+  const hoverB = await readIdx();
+  check("悬停舞台暂停自动轮播", hoverA === hoverB, { hoverA, hoverB });
+
+  // 切到第 2 张（柱图 / 示例曲线）
   if ((await readIdx()) !== 1) {
     await home.evaluate(() => document.querySelectorAll(".ai-dot")[1].click());
   } else {
@@ -162,33 +232,93 @@ try {
     await sleep(760);
     await home.evaluate(() => document.querySelectorAll(".ai-dot")[1].click());
   }
-  await sleep(140);
-  const early = await home.evaluate(() => [...document.querySelectorAll(".ai-slide.is-active .ai-col")].map((c) => Math.round(c.querySelector(".ai-col-bar").getBoundingClientRect().height)));
-  await sleep(1700);
-  const late = await home.evaluate(() => [...document.querySelectorAll(".ai-slide.is-active .ai-col")].map((c) => Math.round(c.querySelector(".ai-col-bar").getBoundingClientRect().height)));
-  const domVals = await home.evaluate(() => ({
-    vals: [...document.querySelectorAll(".ai-slide.is-active .ai-col-val")].map((x) => x.textContent?.trim()),
-    days: [...document.querySelectorAll(".ai-slide.is-active .ai-col-day")].map((x) => x.textContent?.trim()),
-    note: document.querySelector(".ai-slide.is-active .ai-slide-note")?.textContent?.replace(/\s+/g, " ").trim(),
-    empty: document.querySelectorAll(".ai-slide.is-active .ai-col.is-empty").length,
+  await sleep(150);
+  const slide2Early = await home.evaluate(() => ({
+    bars: [...document.querySelectorAll(".ai-slide.is-active .ai-col")].map((c) => Math.round(c.querySelector(".ai-col-bar")?.getBoundingClientRect().height ?? 0)),
+    lineOff: (() => { const el = document.querySelector(".ai-slide.is-active .ai-demo-line"); return el ? parseFloat(getComputedStyle(el).strokeDashoffset) : null; })(),
   }));
-  const apiVals = (d?.days ?? []).map((x) => (x.accuracy === null ? "—" : `${x.accuracy}%`));
-  check("柱图数值 = 接口逐日真实值", JSON.stringify(domVals.vals) === JSON.stringify(apiVals), { dom: domVals.vals, api: apiVals });
-  const nonEmptyIdx = (d?.days ?? []).map((x, i) => (x.accuracy === null ? -1 : i)).filter((i) => i >= 0);
-  const grew = nonEmptyIdx.length === 0 || nonEmptyIdx.every((i) => early[i] < late[i] && late[i] >= 5);
-  check("柱图从 0 升到目标高度（有作答柱均长高）", grew && late.every((v) => v >= 4), { early, late, nonEmptyIdx });
-  check("空日显示空柱（4px）且不参与长高", (() => {
-    const empties = (d?.days ?? []).map((x, i) => (x.accuracy === null ? i : -1)).filter((i) => i >= 0);
-    return empties.every((i) => late[i] <= 4 && early[i] <= 4) && domVals.empty === empties.length;
-  })(), { empties: domVals.days.filter((_, i) => d?.days?.[i]?.accuracy === null), late, emptyClassCount: domVals.empty });
-
-  // 截图：整页 + 柱图
-  await home.screenshot({ path: path.join(OUT, "live-home-1440.png") });
+  await sleep(1700);
+  const slide2 = await home.evaluate(() => {
+    const act = document.querySelector(".ai-slide.is-active");
+    return {
+      bars: [...document.querySelectorAll(".ai-slide.is-active .ai-col")].map((c) => Math.round(c.querySelector(".ai-col-bar")?.getBoundingClientRect().height ?? 0)),
+      vals: [...document.querySelectorAll(".ai-slide.is-active .ai-col-val")].map((x) => x.textContent?.trim()),
+      empty: document.querySelectorAll(".ai-slide.is-active .ai-col.is-empty").length,
+      note: document.querySelector(".ai-slide.is-active .ai-slide-note")?.textContent?.replace(/\s+/g, " ").trim() ?? "",
+      cap: document.querySelector(".ai-slide.is-active .ai-cols-cap")?.textContent?.replace(/\s+/g, " ").trim() ?? "",
+      hasDemo: !!act?.querySelector(".ai-demo"),
+      demoTags: [...(act?.querySelectorAll(".ai-demo-tag") ?? [])].map((x) => x.textContent?.trim()),
+      demoLineOff: (() => { const el = act?.querySelector(".ai-demo-line"); return el ? parseFloat(getComputedStyle(el).strokeDashoffset) : null; })(),
+      demoAreaOp: (() => { const el = act?.querySelector(".ai-demo-area"); return el ? parseFloat(getComputedStyle(el).opacity) : null; })(),
+      demoDots: [...(act?.querySelectorAll(".ai-demo-dot") ?? [])].map((x) => parseFloat(getComputedStyle(x).opacity)),
+    };
+  });
+  if (hasData) {
+    const apiVals = d.days.map((x) => (x.accuracy === null ? "—" : `${x.accuracy}%`));
+    const expectPx = d.days.map((x) => (x.accuracy === null ? 4 : Math.max(6, Math.round((x.accuracy / 100) * 96))));
+    check("图 2 使用真实柱图（非示例图）且数值 = 接口逐日真实值", !slide2.hasDemo && JSON.stringify(slide2.vals) === JSON.stringify(apiVals), { dom: slide2.vals, api: apiVals, hasDemo: slide2.hasDemo });
+    check("柱高符合 barHeightPx（96px=100%）", slide2.bars.length === 7 && slide2.bars.every((h, i) => Math.abs(h - expectPx[i]) <= 1), { bars: slide2.bars, expectPx });
+    const nonEmptyIdx = d.days.map((x, i) => (x.accuracy === null ? -1 : i)).filter((i) => i >= 0);
+    check("柱图从 0 长到目标高度", slide2Early.bars.length === 7 && nonEmptyIdx.every((i) => slide2Early.bars[i] < slide2.bars[i]) && slide2.bars.every((v) => v >= 4), { early: slide2Early.bars, late: slide2.bars });
+    const empties = d.days.map((x, i) => (x.accuracy === null ? i : -1)).filter((i) => i >= 0);
+    check("无作答日显示 4px 空柱", empties.every((i) => slide2.bars[i] <= 4) && slide2.empty === empties.length, { empties, bars: slide2.bars, emptyClass: slide2.empty });
+    const txt = `${slide2.note} ${slide2.cap}`;
+    check("图 2 底部说明为真实统计（题数 / 正确率 / 最高日）", txt.includes(`作答 ${d.answered} 题`) && txt.includes(`${d.accuracy}%`) && txt.includes("最高"), { note: slide2.note, cap: slide2.cap, answered: d.answered, accuracy: d.accuracy });
+  } else {
+    check("零作答窗口显示深色示例图并标注「示例图」", slide2.hasDemo && slide2.demoTags.includes("示例图"), { hasDemo: slide2.hasDemo, demoTags: slide2.demoTags });
+    check("示例曲线从 0 描出（dashoffset 下降、面积淡入、数据点显示）", slide2Early.lineOff !== null && slide2Early.lineOff > 0.3 && slide2.demoLineOff !== null && slide2.demoLineOff < 0.05 && slide2.demoAreaOp === 1 && slide2.demoDots.length > 0 && slide2.demoDots.every((o) => o === 1), { early: slide2Early.lineOff, late: slide2.demoLineOff, areaOp: slide2.demoAreaOp, dots: slide2.demoDots });
+    check("零作答文案提示示例图将换成真实数据", slide2.note.includes("示例图") && slide2.cap.includes("—"), { note: slide2.note, cap: slide2.cap });
+  }
   await home.evaluate(() => document.querySelector(".ai-deck")?.scrollIntoView({ block: "center" }));
   await sleep(500);
   await home.screenshot({ path: path.join(OUT, "live-slide2-1440.png") });
 
-  // 6. 移动端 390
+  // 6. 第 3 张：暖色环形（入场 dasharray 从 0 展开）
+  await home.evaluate(() => document.querySelectorAll(".ai-dot")[2].click());
+  await sleep(150);
+  const donutEarly = await home.evaluate(() => [...document.querySelectorAll(".ai-slide.is-active .ai-donut-seg")].map((el) => parseFloat(getComputedStyle(el).strokeDasharray) || 0));
+  await sleep(1300);
+  const donutLate = await home.evaluate(() => ({
+    dash: [...document.querySelectorAll(".ai-slide.is-active .ai-donut-seg")].map((el) => parseFloat(getComputedStyle(el).strokeDasharray) || 0),
+    note: document.querySelector(".ai-slide.is-active .ai-slide-note")?.textContent?.trim() ?? "",
+  }));
+  check("环形图分段从 0 展开且 4 段均显示", donutLate.dash.length === 4 && donutLate.dash.every((v) => v > 5) && donutEarly.reduce((a, b) => a + b, 0) < donutLate.dash.reduce((a, b) => a + b, 0) * 0.85, { early: donutEarly, late: donutLate.dash });
+  check("环形图下方无说明小字", donutLate.note === "", { note: donutLate.note });
+  await home.screenshot({ path: path.join(OUT, "live-slide3-1440.png") });
+
+  // 7. 第 4 张：等比记忆曲线（不拉伸）+ 曲线从 0 描出
+  await home.evaluate(() => document.querySelectorAll(".ai-dot")[3].click());
+  await sleep(150);
+  const memEarly = await home.evaluate(() => {
+    const el = document.querySelector(".ai-slide.is-active .ai-mem-line");
+    return el ? parseFloat(getComputedStyle(el).strokeDashoffset) : null;
+  });
+  await sleep(1700);
+  const mem = await home.evaluate(() => {
+    const svg = document.querySelector(".ai-mem-chart svg");
+    const el = document.querySelector(".ai-slide.is-active .ai-mem-line");
+    const rr = svg?.getBoundingClientRect();
+    return svg ? {
+      vb: svg.getAttribute("viewBox"),
+      par: svg.getAttribute("preserveAspectRatio"),
+      w: Math.round(rr.width), h: Math.round(rr.height),
+      ratio: +(rr.width / rr.height).toFixed(2),
+      days: [...document.querySelectorAll(".ai-mem-day")].map((x) => x.textContent?.trim()),
+      lineOff: el ? parseFloat(getComputedStyle(el).strokeDashoffset) : null,
+    } : null;
+  });
+  check("记忆曲线等比显示（viewBox 560×132、非 none 拉伸、高 ≥ 110）", !!mem && mem.vb === "0 0 560 132" && mem.par !== "none" && mem.h >= 110 && Math.abs(mem.ratio - 560 / 132) < 0.25, mem);
+  check("记忆曲线从 0 描出（dashoffset 降至 0）", memEarly !== null && memEarly > 0.2 && mem.lineOff !== null && mem.lineOff < 0.05, { early: memEarly, late: mem?.lineOff });
+  check("记忆曲线带 5 个日期标签", !!mem && mem.days.length === 5, { days: mem?.days });
+  await home.screenshot({ path: path.join(OUT, "live-slide4-1440.png") });
+
+  // 8. 回到第 1 张，截整页
+  await home.evaluate(() => document.querySelectorAll(".ai-dot")[0].click());
+  await home.evaluate(() => window.scrollTo(0, 0));
+  await sleep(900);
+  await home.screenshot({ path: path.join(OUT, "live-home-1440.png") });
+
+  // 9. 移动端 390
   const mobile = await browser.newPage();
   await mobile.setViewport({ width: 390, height: 844, isMobile: true, hasTouch: true });
   await mobile.goto(withShare("/"), { waitUntil: "domcontentloaded", timeout: 60000 });
@@ -196,15 +326,21 @@ try {
   await sleep(1800);
   await mobile.evaluate(() => document.querySelector(".pet-shop-close")?.click());
   await sleep(500);
-  const m = await mobile.evaluate(() => ({
-    overflow: document.documentElement.scrollWidth - window.innerWidth,
-    stageH: Math.round(document.querySelector(".ai-stage").getBoundingClientRect().height),
-    hasSched: !!document.querySelector(".sched-card"),
-  }));
-  check("390 手机端不横向溢出、舞台与日程正常", m.overflow <= 0 && m.stageH > 200 && m.hasSched, m);
+  const m = await mobile.evaluate(() => {
+    const s = document.querySelector(".sched-scroll");
+    return {
+      overflow: document.documentElement.scrollWidth - window.innerWidth,
+      stageH: Math.round(document.querySelector(".ai-stage").getBoundingClientRect().height),
+      schedH: Math.round(document.querySelector(".sched-card").getBoundingClientRect().height),
+      sh: s?.scrollHeight ?? -1,
+      ch: s?.clientHeight ?? -1,
+      parts: [...document.querySelectorAll(".sched-group-tag")].map((e) => (e.textContent || "").trim()),
+    };
+  });
+  check("390 手机端不横向溢出、舞台/日程高度正常且日程可滚动", m.overflow <= 0 && m.stageH >= 280 && m.schedH >= 360 && m.sh > m.ch && m.parts.length === 3, m);
   await mobile.screenshot({ path: path.join(OUT, "live-home-390.png") });
 
-  // 7. 回归：/vocab 可打开（分享码不会丢）
+  // 10. 回归：/vocab 可打开（分享码不会丢）
   const nav = await browser.newPage();
   await nav.setViewport({ width: 1440, height: 900 });
   await nav.goto(withShare("/vocab"), { waitUntil: "domcontentloaded", timeout: 60000 });
@@ -213,7 +349,7 @@ try {
   check("带 sharecode 深链 /vocab 可直达", navInfo.path === "/vocab" && navInfo.len > 100, navInfo);
 
   // 线上登录页会先探 /.cloud/auth/v1/signin（云 Auth 未启用，返回 400 后回落到本地库登录），
-  // 是平台既有行为，与本次首页改动无关；单独记录、不计入页面报错。
+  // 是平台既有行为，与首页改动无关；单独记录、不计入页面报错。
   const cloudProbe = badResp.filter((x) => x.includes("/.cloud/auth/v1/signin"));
   const realErrors = errors.filter((e) => !(e.includes("status of 400") && cloudProbe.length > 0 && !badResp.some((x) => !x.includes("/.cloud/auth/v1/signin"))));
   const otherBad = badResp.filter((x) => !x.includes("/.cloud/auth/v1/signin"));
