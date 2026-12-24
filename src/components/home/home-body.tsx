@@ -26,8 +26,12 @@ export type HomeStats = {
 };
 
 /**
- * 首页主体（客户端）：文案全部读 HOME_COPY，跟随右上角语言下拉切换中英文。
- * 所有数据由服务端 page.tsx 查好后以纯数字传入，切语言不重新请求。
+ * 首页主体（客户端）：文案读 HOME_COPY（默认中文，语言在登录页选择）。
+ * 所有数据由服务端 page.tsx 查好后以纯数字传入。
+ *
+ * v5 信息架构：标题出卡片 → Hero（左 AI 学习分析轮播 + 右可编辑日程表）
+ * → 三条学习线 → 创作 → 页脚。「今日任务」小栏与「学习工具」板块按反馈撤掉，
+ * 首页聚焦在 AI 分析与今日日程上。
  */
 export function HomeBody({ stats }: { stats: HomeStats }) {
   const { lang } = useSiteLang();
@@ -35,38 +39,14 @@ export function HomeBody({ stats }: { stats: HomeStats }) {
   const {
     paperTotal,
     totalAnswered,
-    todayAnswered,
     accuracy,
-    wrongCount,
     vocabTotal,
     vocabMastered,
     dueVocab,
-    todayCreations,
     creationCount,
     favoriteCount,
-    vocabRatio,
     daily,
   } = stats;
-
-  // 今日任务：背 / 读 / 写各一件
-  const tasks = [
-    {
-      label: dueVocab > 0 ? t.today.vocabDue(dueVocab) : t.today.vocabNew,
-      href: dueVocab > 0 ? "/arcade/vocab" : "/vocab",
-      done: dueVocab === 0 && vocabTotal > 0,
-    },
-    {
-      label: todayAnswered > 0 ? t.today.readDone(todayAnswered) : t.today.readNew,
-      href: "/arcade/reading",
-      done: todayAnswered >= 5,
-    },
-    {
-      label: todayCreations > 0 ? t.today.createDone(todayCreations) : t.today.createNew,
-      href: "/create",
-      done: todayCreations > 0,
-    },
-  ];
-  const doneCount = tasks.filter((task) => task.done).length;
 
   const cardHover =
     "transition duration-300 hover:-translate-y-0.5 hover:border-accent/30 hover:shadow-[0_2px_4px_rgba(40,32,20,0.05),0_20px_44px_-26px_rgba(40,32,20,0.42)]";
@@ -75,17 +55,6 @@ export function HomeBody({ stats }: { stats: HomeStats }) {
     { href: "/arcade/vocab", seal: t.lines.vocab.seal, name: t.lines.vocab.name, desc: t.lines.vocab.desc, tint: "tile-jade" },
     { href: "/arcade/reading", seal: t.lines.reading.seal, name: t.lines.reading.name, desc: t.lines.reading.desc, tint: "tile-amber" },
     { href: "/arcade/writing", seal: t.lines.writing.seal, name: t.lines.writing.name, desc: t.lines.writing.desc, tint: "tile-indigo" },
-  ];
-
-  const miniTools = [
-    { href: "/papers", seal: "卷", name: t.tools.papers.name, desc: t.tools.papers.desc, tint: "tile-sky", metric: paperTotal as number | null, unit: t.tools.unit.papers },
-    { href: "/solve/photo", seal: "搜", name: t.tools.solve.name, desc: t.tools.solve.desc, tint: "tile-amber", metric: null as number | null, unit: "" },
-    { href: "/favorites", seal: "藏", name: t.tools.favorites.name, desc: t.tools.favorites.desc, tint: "tile-indigo", metric: favoriteCount as number | null, unit: t.tools.unit.favorites },
-  ];
-
-  const wideTools = [
-    { href: "/leaderboard", seal: "榜", name: t.tools.leaderboard.name, desc: t.tools.leaderboard.desc, tint: "tile-sky" },
-    { href: "/profile", seal: "我", name: t.tools.profile.name, desc: t.tools.profile.desc, tint: "tile-jade" },
   ];
 
   const creations = [
@@ -130,7 +99,7 @@ export function HomeBody({ stats }: { stats: HomeStats }) {
       </header>
 
       {/* ============ Hero 卡片：左侧 AI 学习分析轮播 + 右侧今日学习日程 ============ */}
-      <section className="hero-paper glass-card mt-4 rounded-[16px] p-4 sm:mt-5 sm:p-6">
+      <section className="hero-paper glass-card mt-4 rounded-[16px] p-4 sm:mt-5 sm:p-5">
         <div className="grid items-stretch gap-5 lg:grid-cols-[minmax(0,1fr)_338px] lg:gap-6">
           {/* 左：AI 板块（多张数据分析图自动轮播，边界模糊） */}
           <div className="flex min-w-0 flex-col">
@@ -139,7 +108,7 @@ export function HomeBody({ stats }: { stats: HomeStats }) {
               stats={{ accuracy, totalAnswered, vocabTotal, vocabMastered, dueVocab, daily }}
             />
 
-            <div className="mt-4 flex flex-wrap items-center gap-2.5">
+            <div className="mt-3 flex flex-wrap items-center gap-2.5">
               <Link href="/papers" className="btn-game-lg">
                 {t.hero.ctaPapers}
               </Link>
@@ -151,34 +120,10 @@ export function HomeBody({ stats }: { stats: HomeStats }) {
               </Link>
             </div>
 
-            {/* 今日进度：三个点，比进度环轻，也更容易一眼扫完 */}
-            <div className="mt-4 border-t border-line-soft pt-3">
-              <div className="flex items-center justify-between">
-                <span className="text-[12px] tracking-[0.06em] text-ink-mute">{t.today.label}</span>
-                <span className="font-mono text-[10px] text-ink-mute">{doneCount}/3</span>
-              </div>
-              <div className="mt-2 flex flex-wrap items-center gap-x-5 gap-y-1.5">
-                {tasks.map((task) => (
-                  <Link
-                    key={task.href}
-                    href={task.href}
-                    className="group flex items-center gap-1.5 text-[12px] text-ink-soft transition-colors hover:text-ink"
-                  >
-                    <span
-                      className={`h-1.5 w-1.5 shrink-0 rounded-full ${
-                        task.done ? "bg-correct" : "bg-line"
-                      }`}
-                      aria-hidden="true"
-                    />
-                    {task.label}
-                  </Link>
-                ))}
-              </div>
-            </div>
           </div>
 
-          {/* 右：今日学习日程（可勾选、改色、编辑） */}
-          <div className="min-w-0">
+          {/* 右：今日学习日程（可勾选、改色、编辑；桌面端高度跟随左栏并由卡片内部滚动） */}
+          <div className="hero-sched-col min-w-0">
             <HomeSchedule lang={lang} />
           </div>
         </div>
@@ -227,158 +172,6 @@ export function HomeBody({ stats }: { stats: HomeStats }) {
               </span>
               <span className="relative z-[1] mt-auto pt-4 text-[12px] text-accent/55 transition-all duration-200 group-hover:translate-x-0.5 group-hover:text-accent">
                 {t.lines.enter}
-              </span>
-            </Link>
-          ))}
-        </div>
-      </section>
-
-      {/* ============ 学习工具：bento 布局 ============ */}
-      <section className="mt-10">
-        <div className="mb-3 flex items-baseline justify-between border-b border-line-soft pb-2.5">
-          <div className="flex items-baseline gap-2.5">
-            <span className="font-mono text-[10px] tracking-[0.2em] text-ink-mute/55">{t.tools.num}</span>
-            <h2 className="font-serif text-[20px] text-ink">{t.tools.title}</h2>
-          </div>
-          <span className="text-[12px] text-ink-mute">{t.tools.note}</span>
-        </div>
-
-        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-6">
-          {/* 主卡 1：生词本 */}
-          <Link
-            href="/vocab"
-            className="group relative flex min-w-0 flex-col gap-4 tool-glass glass-card px-5 py-5 sm:col-span-2 lg:col-span-3"
-          >
-            <div className="flex min-w-0 items-start justify-between gap-3">
-              <div className="flex min-w-0 items-center gap-3">
-                <span className="tile-jade flex h-10 w-10 shrink-0 items-center justify-center rounded-[11px] font-serif text-[17px] transition-transform duration-300 group-hover:-rotate-6 group-hover:scale-105">
-                  本
-                </span>
-                <div className="min-w-0">
-                  <p className="font-serif text-[16px] text-ink">{t.tools.vocab.name}</p>
-                  <p className="mt-0.5 truncate text-[12px] text-ink-mute">
-                    {t.tools.vocab.desc}
-                  </p>
-                </div>
-              </div>
-              {dueVocab > 0 && (
-                <span className="shrink-0 rounded-full bg-accent-soft px-2.5 py-1 text-[11px] text-accent">
-                  {t.tools.vocab.due(dueVocab)}
-                </span>
-              )}
-            </div>
-
-            <div>
-              {vocabTotal > 0 ? (
-                <>
-                  <div className="flex items-baseline justify-between text-[11px] text-ink-mute">
-                    <span>{t.tools.vocab.mastered(vocabMastered, vocabTotal)}</span>
-                    <span className="font-mono">{vocabRatio}%</span>
-                  </div>
-                  <div className="mt-2 h-[5px] w-full overflow-hidden rounded-full bg-line-soft">
-                    <div
-                      className="h-full rounded-full bg-correct transition-[width] duration-700"
-                      style={{ width: `${vocabRatio}%` }}
-                    />
-                  </div>
-                </>
-              ) : (
-                <p className="text-[11px] text-ink-mute">{t.tools.vocab.empty}</p>
-              )}
-            </div>
-          </Link>
-
-          {/* 主卡 2：错题 */}
-          <Link
-            href="/mistakes"
-            className="group relative flex min-w-0 flex-col gap-4 tool-glass glass-card px-5 py-5 sm:col-span-2 lg:col-span-3"
-          >
-            <div className="flex min-w-0 items-start justify-between gap-3">
-              <div className="flex min-w-0 items-center gap-3">
-                <span className="tile-rose flex h-10 w-10 shrink-0 items-center justify-center rounded-[11px] font-serif text-[17px] transition-transform duration-300 group-hover:-rotate-6 group-hover:scale-105">
-                  错
-                </span>
-                <div className="min-w-0">
-                  <p className="font-serif text-[16px] text-ink">{t.tools.mistakes.name}</p>
-                  <p className="mt-0.5 truncate text-[12px] text-ink-mute">
-                    {t.tools.mistakes.desc}
-                  </p>
-                </div>
-              </div>
-              {wrongCount > 0 && (
-                <span className="shrink-0 rounded-full bg-wrong-soft px-2.5 py-1 text-[11px] text-wrong">
-                  {t.tools.mistakes.wrong(wrongCount)}
-                </span>
-              )}
-            </div>
-
-            <div className="mt-auto">
-              {totalAnswered > 0 ? (
-                <>
-                  <div className="flex items-baseline justify-between text-[11px] text-ink-mute">
-                    <span>{t.tools.mistakes.total(totalAnswered)}</span>
-                    <span className="font-mono">{t.tools.mistakes.accuracy(accuracy)}</span>
-                  </div>
-                  <div className="mt-2 h-[5px] w-full overflow-hidden rounded-full bg-line-soft">
-                    <div
-                      className="h-full rounded-full bg-accent transition-[width] duration-700"
-                      style={{ width: `${accuracy}%` }}
-                    />
-                  </div>
-                </>
-              ) : (
-                <p className="text-[11px] text-ink-mute">{t.tools.mistakes.empty}</p>
-              )}
-            </div>
-          </Link>
-
-          {/* 中卡：试卷库 / 搜题 / 收藏 */}
-          {miniTools.map((item) => (
-            <Link
-              key={item.href}
-              href={item.href}
-              className="group flex min-w-0 items-start gap-3 tool-glass tool-glass--sm glass-card px-4 py-4 sm:col-span-1 lg:col-span-2"
-            >
-              <span
-                className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-[10px] font-serif text-[15px] transition-transform duration-300 group-hover:-rotate-6 group-hover:scale-105 ${item.tint}`}
-              >
-                {item.seal}
-              </span>
-              <span className="min-w-0 flex-1">
-                <span className="flex items-baseline justify-between gap-2">
-                  <span className="truncate font-serif text-[15px] text-ink">{item.name}</span>
-                  {item.metric !== null && (
-                    <span className="shrink-0 font-mono text-[12px] text-ink-mute">
-                      {item.metric}
-                      <span className="ml-0.5 text-[10px]">{item.unit}</span>
-                    </span>
-                  )}
-                </span>
-                <span className="mt-1 block text-[12px] leading-[1.6] text-ink-mute">
-                  {item.desc}
-                </span>
-              </span>
-            </Link>
-          ))}
-
-          {/* 宽卡：排行 / 我的 */}
-          {wideTools.map((item) => (
-            <Link
-              key={item.href}
-              href={item.href}
-              className="group flex min-w-0 items-center gap-3.5 tool-glass tool-glass--sm glass-card px-4 py-4 lg:col-span-3"
-            >
-              <span
-                className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-[10px] font-serif text-[15px] transition-transform duration-300 group-hover:-rotate-6 group-hover:scale-105 ${item.tint}`}
-              >
-                {item.seal}
-              </span>
-              <span className="min-w-0 flex-1">
-                <span className="block font-serif text-[15px] text-ink">{item.name}</span>
-                <span className="mt-0.5 block truncate text-[12px] text-ink-mute">{item.desc}</span>
-              </span>
-              <span className="shrink-0 text-[12px] text-accent opacity-0 transition-opacity duration-200 group-hover:opacity-100">
-                →
               </span>
             </Link>
           ))}

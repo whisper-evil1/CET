@@ -124,12 +124,12 @@ t("normalizeDays：非法/越界回默认 7，合法取整", () => {
   assert.equal(normalizeDays("14", 7), 14);
 });
 
-t("barHeightPx：null→4 占位，0→6，50→52，100→104，越界夹紧", () => {
+t("barHeightPx：null→4 占位，0→6，50→48，100→96，越界夹紧", () => {
   assert.equal(barHeightPx(null), 4);
   assert.equal(barHeightPx(0), 6);
-  assert.equal(barHeightPx(50), 52);
-  assert.equal(barHeightPx(100), 104);
-  assert.equal(barHeightPx(150), 104);
+  assert.equal(barHeightPx(50), 48);
+  assert.equal(barHeightPx(100), 96);
+  assert.equal(barHeightPx(150), 96);
   assert.equal(barHeightPx(-5), 6);
 });
 

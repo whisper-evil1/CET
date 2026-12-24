@@ -157,8 +157,8 @@ export function buildDailyAccuracy(
   };
 }
 
-/** 柱高（px）：与首页 `.ai-cols` 140px 高度预留（数值 10 + 间距 8 + 日 10 = 28）后的可用高度对齐 */
-export const BAR_MAX_PX = 104;
+/** 柱高（px）：与首页 `.ai-cols` 126px 高度对齐（数值 10 + 间距 8 + 日 10 = 28 → 可用 96） */
+export const BAR_MAX_PX = 96;
 export const BAR_EMPTY_PX = 4;
 
 /** 某天正确率 → 柱高像素；无数据为 4px 占位，0% 为 6px 最小可见柱 */

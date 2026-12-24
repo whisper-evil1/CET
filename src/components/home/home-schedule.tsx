@@ -4,18 +4,19 @@ import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties }
 import type { HomeLang } from "./home-copy";
 
 /**
- * 首页 Hero 右栏：可编辑的今日学习日程。
+ * 首页 Hero 右栏：可编辑的今日学习日程（淡粉学习手账卡）。
  *
- * 设计参考学习手账：Day 标签 + 日期 + 连续天数、进度条、按「早上 / 下午 / 晚上」
- * 分段的勾选任务；每个时段和任务都能改颜色，编辑模式可改标题、时长、备注、
- * 增删任务与时段。改动实时写入 localStorage，下次打开还在。
+ * 设计参考学习手账：Day 标签 + 日期 + 连续天数、进度条、按「早上 / 中午 / 晚上」
+ * 分段的勾选任务；每个时段和任务都能改颜色，编辑模式可改标题、时长、
+ * 增删任务与时段。卡片内部可上下滑动（头部与进度固定，时段列表滚动）。
+ * 改动实时写入 localStorage，下次打开还在。
  *
  * 数据只在客户端持久化：SSR 首屏渲染当前语言的默认日程，挂载后若有本地记录
  * 再替换，不会出现服务端 / 客户端 HTML 不一致。
  */
 
 type Hue = "rose" | "amber" | "jade" | "sky" | "indigo" | "plum";
-type Part = "morning" | "afternoon" | "evening";
+type Part = "morning" | "noon" | "evening";
 type CSSVars = CSSProperties & Record<`--${string}`, string | number>;
 
 const HUE_ORDER: Hue[] = ["rose", "amber", "jade", "sky", "indigo", "plum"];
@@ -34,13 +35,13 @@ const HUE_NAMES: Record<HomeLang, Record<Hue, string>> = {
   en: { rose: "Rose", amber: "Amber", jade: "Jade", sky: "Sky", indigo: "Indigo", plum: "Plum" },
 };
 
-const STORE_KEY = "cet.home.schedule.v1";
+/** v2：换成「早上 / 中午 / 晚上」三段后的存储键，旧 v1 记录不再沿用 */
+const STORE_KEY = "cet.home.schedule.v2";
 
 type ScheduleItem = {
   id: string;
   title: string;
   minutes: string;
-  note: string;
   done: boolean;
   color: Hue;
 };
@@ -83,10 +84,7 @@ const UI = {
     cancel: "收起颜色",
     newItem: "新任务",
     newMinutes: "15 分钟",
-    newGroupLabel: "晚上",
-    itemTitle: "任务名称",
-    itemMinutes: "时长",
-    itemNote: "补充说明（可留空）",
+    minutesLabel: "时长",
     groupLabel: "时段名称",
     todo: "未完成",
     done: "已完成",
@@ -94,7 +92,8 @@ const UI = {
     streakLabel: "连续天数",
     titleLabel: "日程标题",
     subLabel: "日程说明",
-    partNames: { morning: "早上", afternoon: "下午", evening: "晚上" } as Record<Part, string>,
+    partNames: { morning: "早上", noon: "中午", evening: "晚上" } as Record<Part, string>,
+    partColors: { morning: "rose", noon: "amber", evening: "indigo" } as Record<Part, Hue>,
   },
   en: {
     aria: "Today's study schedule",
@@ -117,10 +116,7 @@ const UI = {
     cancel: "Close colours",
     newItem: "New task",
     newMinutes: "15 min",
-    newGroupLabel: "Evening",
-    itemTitle: "Task name",
-    itemMinutes: "Duration",
-    itemNote: "Notes (optional)",
+    minutesLabel: "Duration",
     groupLabel: "Session name",
     todo: "not done",
     done: "done",
@@ -128,7 +124,8 @@ const UI = {
     streakLabel: "Streak days",
     titleLabel: "Plan title",
     subLabel: "Plan summary",
-    partNames: { morning: "Morning", afternoon: "Afternoon", evening: "Evening" } as Record<Part, string>,
+    partNames: { morning: "Morning", noon: "Midday", evening: "Evening" } as Record<Part, string>,
+    partColors: { morning: "rose", noon: "amber", evening: "indigo" } as Record<Part, Hue>,
   },
 } as const;
 
@@ -144,56 +141,29 @@ function makeDefault(lang: HomeLang): ScheduleData {
           id: "g-morning",
           part: "morning",
           label: "Morning",
-          color: "amber",
+          color: "rose",
           items: [
-            {
-              id: "i-listen",
-              title: "Little Fox listening warm-up",
-              minutes: "10 min",
-              note: "Listen once blind, then read along with subtitles once.",
-              done: false,
-              color: "amber",
-            },
-            {
-              id: "i-words",
-              title: "Copy & memorise new words",
-              minutes: "10 min",
-              note: "neighbor · dinosaur · mysterious / strange · peek · roar / stomp",
-              done: false,
-              color: "amber",
-            },
+            { id: "i-listen", title: "Little Fox listening warm-up", minutes: "10 min", done: false, color: "rose" },
+            { id: "i-words", title: "Copy & memorise new words", minutes: "10 min", done: false, color: "rose" },
           ],
         },
         {
-          id: "g-afternoon",
-          part: "afternoon",
-          label: "Afternoon",
-          color: "rose",
+          id: "g-noon",
+          part: "noon",
+          label: "Midday",
+          color: "amber",
           items: [
-            {
-              id: "i-read",
-              title: "Close read 1/3: The Neighbours Next Door",
-              minutes: "15–20 min",
-              note: "",
-              done: false,
-              color: "rose",
-            },
-            {
-              id: "i-grammar",
-              title: "Grammar Unit 47: What / Which / How questions",
-              minutes: "about 15 min",
-              note: "",
-              done: false,
-              color: "rose",
-            },
-            {
-              id: "i-writing",
-              title: "Writing: The Strange New Neighbors",
-              minutes: "about 20 min",
-              note: "",
-              done: false,
-              color: "rose",
-            },
+            { id: "i-read", title: "Close read 1/3: The Neighbours Next Door", minutes: "15–20 min", done: false, color: "amber" },
+          ],
+        },
+        {
+          id: "g-evening",
+          part: "evening",
+          label: "Evening",
+          color: "indigo",
+          items: [
+            { id: "i-grammar", title: "Grammar Unit 47: What / Which / How questions", minutes: "about 15 min", done: false, color: "indigo" },
+            { id: "i-writing", title: "Writing: The Strange New Neighbors", minutes: "about 20 min", done: false, color: "indigo" },
           ],
         },
       ],
@@ -210,56 +180,29 @@ function makeDefault(lang: HomeLang): ScheduleData {
         id: "g-morning",
         part: "morning",
         label: "早上",
-        color: "amber",
+        color: "rose",
         items: [
-          {
-            id: "i-listen",
-            title: "Little Fox 听力磨耳朵",
-            minutes: "10 分钟",
-            note: "盲听 1 遍，再开字幕朗读跟读 1 遍。",
-            done: false,
-            color: "amber",
-          },
-          {
-            id: "i-words",
-            title: "生词抄写与背诵",
-            minutes: "10 分钟",
-            note: "neighbor · dinosaur · mysterious / strange · peek · roar / stomp",
-            done: false,
-            color: "amber",
-          },
+          { id: "i-listen", title: "Little Fox 听力磨耳朵", minutes: "10 分钟", done: false, color: "rose" },
+          { id: "i-words", title: "生词抄写与背诵", minutes: "10 分钟", done: false, color: "rose" },
         ],
       },
       {
-        id: "g-afternoon",
-        part: "afternoon",
-        label: "下午",
-        color: "rose",
+        id: "g-noon",
+        part: "noon",
+        label: "中午",
+        color: "amber",
         items: [
-          {
-            id: "i-read",
-            title: "精读前 1/3：搬进隔壁的「怪邻居」",
-            minutes: "15–20 分钟",
-            note: "",
-            done: false,
-            color: "rose",
-          },
-          {
-            id: "i-grammar",
-            title: "语法 Unit 47：What / Which / How 提问",
-            minutes: "约 15 分钟",
-            note: "",
-            done: false,
-            color: "rose",
-          },
-          {
-            id: "i-writing",
-            title: "主题写作《The Strange New Neighbors》",
-            minutes: "约 20 分钟",
-            note: "",
-            done: false,
-            color: "rose",
-          },
+          { id: "i-read", title: "精读前 1/3：搬进隔壁的「怪邻居」", minutes: "15–20 分钟", done: false, color: "amber" },
+        ],
+      },
+      {
+        id: "g-evening",
+        part: "evening",
+        label: "晚上",
+        color: "indigo",
+        items: [
+          { id: "i-grammar", title: "语法 Unit 47：What / Which / How 提问", minutes: "约 15 分钟", done: false, color: "indigo" },
+          { id: "i-writing", title: "主题写作《The Strange New Neighbors》", minutes: "约 20 分钟", done: false, color: "indigo" },
         ],
       },
     ],
@@ -300,7 +243,9 @@ function sanitizeColor(v: unknown): Hue {
 }
 
 function sanitizePart(v: unknown): Part {
-  return v === "morning" || v === "afternoon" || v === "evening" ? v : "afternoon";
+  if (v === "morning" || v === "noon" || v === "evening") return v;
+  // 旧记录（v1）的 afternoon 归到中午；其余兜底为中午
+  return "noon";
 }
 
 /** 读取旧记录时逐字段兜底，避免手工改坏 localStorage 把整张卡打崩 */
@@ -320,7 +265,6 @@ function normalize(raw: ScheduleData): ScheduleData {
             id: String(it?.id ?? `i-${gi}-${ii}`),
             title: String(it?.title ?? ""),
             minutes: String(it?.minutes ?? ""),
-            note: String(it?.note ?? ""),
             done: Boolean(it?.done),
             color: sanitizeColor(it?.color),
           }))
@@ -348,11 +292,11 @@ function PartIcon({ part }: { part: Part }) {
       </svg>
     );
   }
-  if (part === "afternoon") {
+  if (part === "noon") {
     return (
       <svg {...common}>
-        <circle cx="12" cy="12" r="4" />
-        <path d="M12 3v2.2M12 18.8V21M3 12h2.2M18.8 12H21M5.6 5.6l1.6 1.6M16.8 16.8l1.6 1.6M18.4 5.6l-1.6 1.6M7.2 16.8l-1.6 1.6" />
+        <circle cx="12" cy="10.5" r="3.7" />
+        <path d="M12 3.2v1.8M5.9 5.9l1.3 1.3M18.1 5.9l-1.3 1.3M3.2 10.5h1.8M19 10.5h1.8M4 18.5h16" />
       </svg>
     );
   }
@@ -466,7 +410,6 @@ export function HomeSchedule({ lang }: { lang: HomeLang }) {
                   id: `i-${Date.now().toString(36)}`,
                   title: ui.newItem,
                   minutes: ui.newMinutes,
-                  note: "",
                   done: false,
                   color: g.color,
                 },
@@ -485,9 +428,10 @@ export function HomeSchedule({ lang }: { lang: HomeLang }) {
     }));
 
   const addGroup = () => {
+    const order: Part[] = ["morning", "noon", "evening"];
     const used = data.groups.map((g) => g.part);
-    const part: Part = used.includes("evening") ? "afternoon" : "evening";
-    const color: Hue = used.includes("evening") ? "sky" : "indigo";
+    const part = order.find((p) => !used.includes(p)) ?? "evening";
+    const color = ui.partColors[part];
     patch((d) => ({
       ...d,
       groups: [
@@ -553,7 +497,7 @@ export function HomeSchedule({ lang }: { lang: HomeLang }) {
 
   return (
     <aside className="sched-card" aria-label={ui.aria}>
-      {/* 手账装饰：右上暖黄色块、星星、粉点与爱心，不抢内容 */}
+      {/* 手账装饰：右上淡粉色块、粉点、星星与爱心，不抢内容 */}
       <span className="sched-deco sched-deco--wash" aria-hidden="true" />
       <span className="sched-deco sched-deco--dot" aria-hidden="true" />
       <span className="sched-deco sched-deco--heart" aria-hidden="true" />
@@ -564,79 +508,80 @@ export function HomeSchedule({ lang }: { lang: HomeLang }) {
         />
       </svg>
 
-      <div className="relative z-[1] flex h-full flex-col">
-        {/* 顶行：Day 标签 / 日期 / 连续天数 / 编辑按钮 */}
-        <div className="flex items-center justify-between gap-2">
-          {editing ? (
-            <input
-              className="sched-input sched-badge-in"
-              value={data.badge}
-              onChange={(e) => updateRoot({ badge: e.target.value })}
-              aria-label={ui.badgeLabel}
-              placeholder="Day 1"
-            />
-          ) : (
-            <span className="sched-badge">{data.badge || "Day 1"}</span>
-          )}
-          <button
-            type="button"
-            className={`sched-edit${editing ? " is-on" : ""}`}
-            onClick={() => {
-              setEditing((v) => !v);
-              setPalette(null);
-            }}
-          >
-            {editing ? ui.finish : ui.edit}
-          </button>
-        </div>
-        <div className="sched-meta">
-          <span className="sched-date">
-            {(todayText || ui.today) + (stats.minutes > 0 ? ` · ${ui.about(stats.minutes)}` : "")}
-          </span>
-          <span className="sched-streak">
-            <FlameIcon />
+      <div className="sched-inner">
+        {/* 固定头部：Day 标签 / 日期 / 连续天数 / 标题 */}
+        <div className="sched-top">
+          <div className="flex items-center justify-between gap-2">
             {editing ? (
-              <>
-                {ui.streakPre}
-                <input
-                  className="sched-input sched-streak-in"
-                  inputMode="numeric"
-                  value={data.streak}
-                  onChange={(e) =>
-                    updateRoot({ streak: Math.max(0, parseInt(e.target.value.replace(/\D/g, ""), 10) || 0) })
-                  }
-                  aria-label={ui.streakLabel}
-                />
-                {ui.streakUnit}
-              </>
+              <input
+                className="sched-input sched-badge-in"
+                value={data.badge}
+                onChange={(e) => updateRoot({ badge: e.target.value })}
+                aria-label={ui.badgeLabel}
+                placeholder="Day 1"
+              />
             ) : (
-              ui.streak(data.streak)
+              <span className="sched-badge">{data.badge || "Day 1"}</span>
             )}
-          </span>
-        </div>
-
-        {/* 标题与说明 */}
-        {editing ? (
-          <div className="mt-2.5 space-y-1.5">
-            <input
-              className="sched-input sched-title-in"
-              value={data.title}
-              onChange={(e) => updateRoot({ title: e.target.value })}
-              aria-label={ui.titleLabel}
-            />
-            <input
-              className="sched-input sched-sub-in"
-              value={data.subtitle}
-              onChange={(e) => updateRoot({ subtitle: e.target.value })}
-              aria-label={ui.subLabel}
-            />
+            <button
+              type="button"
+              className={`sched-edit${editing ? " is-on" : ""}`}
+              onClick={() => {
+                setEditing((v) => !v);
+                setPalette(null);
+              }}
+            >
+              {editing ? ui.finish : ui.edit}
+            </button>
           </div>
-        ) : (
-          <>
-            <h3 className="sched-title">{data.title}</h3>
-            {data.subtitle && <p className="sched-sub">{data.subtitle}</p>}
-          </>
-        )}
+          <div className="sched-meta">
+            <span className="sched-date">
+              {(todayText || ui.today) + (stats.minutes > 0 ? ` · ${ui.about(stats.minutes)}` : "")}
+            </span>
+            <span className="sched-streak">
+              <FlameIcon />
+              {editing ? (
+                <>
+                  {ui.streakPre}
+                  <input
+                    className="sched-input sched-streak-in"
+                    inputMode="numeric"
+                    value={data.streak}
+                    onChange={(e) =>
+                      updateRoot({ streak: Math.max(0, parseInt(e.target.value.replace(/\D/g, ""), 10) || 0) })
+                    }
+                    aria-label={ui.streakLabel}
+                  />
+                  {ui.streakUnit}
+                </>
+              ) : (
+                ui.streak(data.streak)
+              )}
+            </span>
+          </div>
+
+          {editing ? (
+            <div className="mt-2.5 space-y-1.5">
+              <input
+                className="sched-input sched-title-in"
+                value={data.title}
+                onChange={(e) => updateRoot({ title: e.target.value })}
+                aria-label={ui.titleLabel}
+              />
+              <input
+                className="sched-input sched-sub-in"
+                value={data.subtitle}
+                onChange={(e) => updateRoot({ subtitle: e.target.value })}
+                aria-label={ui.subLabel}
+              />
+            </div>
+          ) : (
+            <>
+              <h3 className="sched-title">{data.title}</h3>
+              {data.subtitle && <p className="sched-sub">{data.subtitle}</p>}
+            </>
+          )}
+        </div>
 
         {/* 总进度 */}
         <div className="sched-progress">
@@ -655,136 +600,136 @@ export function HomeSchedule({ lang }: { lang: HomeLang }) {
           </div>
         </div>
 
-        {/* 时段与任务 */}
-        <div className="sched-groups">
-          {data.groups.map((g) => {
-            const h = HUES[g.color];
-            const items = g.items;
-            const gDone = items.filter((it) => it.done).length;
-            const gMins = items.reduce((sum, it) => sum + parseMinutes(it.minutes), 0);
-            return (
-              <section
-                key={g.id}
-                className="sched-group"
-                style={{ "--sc": h.solid, "--sc-tint": h.tint, "--sc-ink": h.ink } as CSSVars}
-                aria-label={g.label}
-              >
-                <div className="sched-group-head">
-                  <span className="sched-part-ic">
-                    <PartIcon part={g.part} />
-                  </span>
-                  {editing ? (
-                    <input
-                      className="sched-input sched-group-in"
-                      value={g.label}
-                      onChange={(e) => updateGroup(g.id, { label: e.target.value })}
-                      aria-label={ui.groupLabel}
-                    />
-                  ) : (
-                    <span className="sched-group-tag">{g.label}</span>
-                  )}
-                  {gMins > 0 && <span className="sched-group-mins">{ui.mins(gMins)}</span>}
-                  <span className="sched-group-count">
-                    {gDone}/{items.length}
-                  </span>
-                  <button
-                    type="button"
-                    className="sched-dot-btn"
-                    style={{ background: h.solid }}
-                    aria-label={`${ui.color} · ${g.label}`}
-                    aria-expanded={palette?.scope === "group" && palette.id === g.id}
-                    onClick={() =>
-                      setPalette((p) =>
-                        p && p.scope === "group" && p.id === g.id ? null : { scope: "group", id: g.id },
-                      )
-                    }
-                  />
-                  {editing && (
-                    <button
-                      type="button"
-                      className="sched-del"
-                      title={ui.delGroup}
-                      aria-label={ui.delGroup}
-                      onClick={() => removeGroup(g.id)}
-                    >
-                      ×
-                    </button>
-                  )}
-                </div>
-
-                {palette && palette.scope === "group" && palette.id === g.id && (
-                  <div className="sched-swatches" role="listbox" aria-label={ui.color}>
-                    {HUE_ORDER.map((hue) => (
-                      <button
-                        key={hue}
-                        type="button"
-                        role="option"
-                        aria-selected={hue === g.color}
-                        className={`sched-swatch${hue === g.color ? " is-on" : ""}`}
-                        style={{ background: HUES[hue].solid }}
-                        title={hueNames[hue]}
-                        aria-label={hueNames[hue]}
-                        onClick={() => applyColor("group", g.id, hue)}
+        {/* 可上下滑动的时段与任务区 */}
+        <div className="sched-scroll" tabIndex={0} role="group" aria-label={ui.aria}>
+          <div className="sched-groups">
+            {data.groups.map((g) => {
+              const h = HUES[g.color];
+              const items = g.items;
+              const gDone = items.filter((it) => it.done).length;
+              const gMins = items.reduce((sum, it) => sum + parseMinutes(it.minutes), 0);
+              return (
+                <section
+                  key={g.id}
+                  className="sched-group"
+                  style={{ "--sc": h.solid, "--sc-tint": h.tint, "--sc-ink": h.ink } as CSSVars}
+                  aria-label={g.label}
+                >
+                  <div className="sched-group-head">
+                    <span className="sched-part-ic">
+                      <PartIcon part={g.part} />
+                    </span>
+                    {editing ? (
+                      <input
+                        className="sched-input sched-group-in"
+                        value={g.label}
+                        onChange={(e) => updateGroup(g.id, { label: e.target.value })}
+                        aria-label={ui.groupLabel}
                       />
-                    ))}
+                    ) : (
+                      <span className="sched-group-tag">{g.label}</span>
+                    )}
+                    {gMins > 0 && <span className="sched-group-mins">{ui.mins(gMins)}</span>}
+                    <span className="sched-group-count">
+                      {gDone}/{items.length}
+                    </span>
                     <button
                       type="button"
-                      className="sched-swatch-close"
-                      aria-label={ui.cancel}
-                      onClick={() => setPalette(null)}
-                    >
-                      ×
-                    </button>
-                  </div>
-                )}
-
-                <ul className="sched-items">
-                  {items.map((it) => {
-                    const ih = HUES[it.color];
-                    const open = palette?.scope === "item" && palette.id === it.id;
-                    return (
-                      <li
-                        key={it.id}
-                        className="sched-item"
-                        style={{ "--sc": ih.solid, "--sc-tint": ih.tint, "--sc-ink": ih.ink } as CSSVars}
+                      className="sched-dot-btn"
+                      style={{ background: h.solid }}
+                      aria-label={`${ui.color} · ${g.label}`}
+                      aria-expanded={palette?.scope === "group" && palette.id === g.id}
+                      onClick={() =>
+                        setPalette((p) =>
+                          p && p.scope === "group" && p.id === g.id ? null : { scope: "group", id: g.id },
+                        )
+                      }
+                    />
+                    {editing && (
+                      <button
+                        type="button"
+                        className="sched-del"
+                        title={ui.delGroup}
+                        aria-label={ui.delGroup}
+                        onClick={() => removeGroup(g.id)}
                       >
-                        <div className="sched-item-row">
-                          <button
-                            type="button"
-                            className={`sched-check${it.done ? " is-done" : ""}`}
-                            aria-pressed={it.done}
-                            aria-label={`${it.title}（${it.done ? ui.done : ui.todo}）`}
-                            onClick={() => toggleItem(g.id, it.id)}
-                          >
-                            {it.done && (
-                              <svg viewBox="0 0 16 16" aria-hidden="true">
-                                <path
-                                  d="m3.4 8.4 3 3 6.2-6.6"
-                                  fill="none"
-                                  stroke="currentColor"
-                                  strokeWidth="2"
-                                  strokeLinecap="round"
-                                  strokeLinejoin="round"
-                                />
-                              </svg>
-                            )}
-                          </button>
+                        ×
+                      </button>
+                    )}
+                  </div>
 
-                          <div className="min-w-0 flex-1">
-                            {editing ? (
-                              <>
+                  {palette && palette.scope === "group" && palette.id === g.id && (
+                    <div className="sched-swatches" role="listbox" aria-label={ui.color}>
+                      {HUE_ORDER.map((hue) => (
+                        <button
+                          key={hue}
+                          type="button"
+                          role="option"
+                          aria-selected={hue === g.color}
+                          className={`sched-swatch${hue === g.color ? " is-on" : ""}`}
+                          style={{ background: HUES[hue].solid }}
+                          title={hueNames[hue]}
+                          aria-label={hueNames[hue]}
+                          onClick={() => applyColor("group", g.id, hue)}
+                        />
+                      ))}
+                      <button
+                        type="button"
+                        className="sched-swatch-close"
+                        aria-label={ui.cancel}
+                        onClick={() => setPalette(null)}
+                      >
+                        ×
+                      </button>
+                    </div>
+                  )}
+
+                  <ul className="sched-items">
+                    {items.map((it) => {
+                      const ih = HUES[it.color];
+                      const open = palette?.scope === "item" && palette.id === it.id;
+                      return (
+                        <li
+                          key={it.id}
+                          className="sched-item"
+                          style={{ "--sc": ih.solid, "--sc-tint": ih.tint, "--sc-ink": ih.ink } as CSSVars}
+                        >
+                          <div className="sched-item-row">
+                            <button
+                              type="button"
+                              className={`sched-check${it.done ? " is-done" : ""}`}
+                              aria-pressed={it.done}
+                              aria-label={`${it.title}（${it.done ? ui.done : ui.todo}）`}
+                              onClick={() => toggleItem(g.id, it.id)}
+                            >
+                              {it.done && (
+                                <svg viewBox="0 0 16 16" aria-hidden="true">
+                                  <path
+                                    d="m3.4 8.4 3 3 6.2-6.6"
+                                    fill="none"
+                                    stroke="currentColor"
+                                    strokeWidth="2"
+                                    strokeLinecap="round"
+                                    strokeLinejoin="round"
+                                  />
+                                </svg>
+                              )}
+                            </button>
+
+                            <div className="min-w-0 flex-1">
+                              {editing ? (
                                 <div className="flex flex-wrap items-center gap-1.5">
                                   <input
                                     className="sched-input sched-item-title-in"
                                     value={it.title}
                                     onChange={(e) => updateItem(g.id, it.id, { title: e.target.value })}
-                                    aria-label={ui.itemTitle}
+                                    aria-label={ui.titleLabel}
                                   />
                                   <input
                                     className="sched-input sched-item-min-in"
                                     value={it.minutes}
                                     onChange={(e) => updateItem(g.id, it.id, { minutes: e.target.value })}
-                                    aria-label={ui.itemMinutes}
+                                    aria-label={ui.minutesLabel}
                                   />
                                   <button
                                     type="button"
@@ -795,16 +740,7 @@ export function HomeSchedule({ lang }: { lang: HomeLang }) {
                                     onClick={() => setPalette(open ? null : { scope: "item", id: it.id })}
                                   />
                                 </div>
-                                <input
-                                  className="sched-input sched-item-note-in"
-                                  placeholder={ui.itemNote}
-                                  value={it.note}
-                                  onChange={(e) => updateItem(g.id, it.id, { note: e.target.value })}
-                                  aria-label={ui.itemNote}
-                                />
-                              </>
-                            ) : (
-                              <>
+                              ) : (
                                 <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
                                   <span className={`sched-item-title${it.done ? " is-done" : ""}`}>
                                     {it.title}
@@ -819,74 +755,73 @@ export function HomeSchedule({ lang }: { lang: HomeLang }) {
                                     onClick={() => setPalette(open ? null : { scope: "item", id: it.id })}
                                   />
                                 </div>
-                                {it.note && <p className="sched-item-note">{it.note}</p>}
-                              </>
+                              )}
+                            </div>
+
+                            {editing && (
+                              <button
+                                type="button"
+                                className="sched-del"
+                                title={ui.delItem}
+                                aria-label={ui.delItem}
+                                onClick={() => removeItem(g.id, it.id)}
+                              >
+                                ×
+                              </button>
                             )}
                           </div>
 
-                          {editing && (
-                            <button
-                              type="button"
-                              className="sched-del"
-                              title={ui.delItem}
-                              aria-label={ui.delItem}
-                              onClick={() => removeItem(g.id, it.id)}
-                            >
-                              ×
-                            </button>
-                          )}
-                        </div>
-
-                        {open && (
-                          <div className="sched-swatches sched-swatches--item" role="listbox" aria-label={ui.color}>
-                            {HUE_ORDER.map((hue) => (
+                          {open && (
+                            <div className="sched-swatches sched-swatches--item" role="listbox" aria-label={ui.color}>
+                              {HUE_ORDER.map((hue) => (
+                                <button
+                                  key={hue}
+                                  type="button"
+                                  role="option"
+                                  aria-selected={hue === it.color}
+                                  className={`sched-swatch${hue === it.color ? " is-on" : ""}`}
+                                  style={{ background: HUES[hue].solid }}
+                                  title={hueNames[hue]}
+                                  aria-label={hueNames[hue]}
+                                  onClick={() => applyColor("item", it.id, hue)}
+                                />
+                              ))}
                               <button
-                                key={hue}
                                 type="button"
-                                role="option"
-                                aria-selected={hue === it.color}
-                                className={`sched-swatch${hue === it.color ? " is-on" : ""}`}
-                                style={{ background: HUES[hue].solid }}
-                                title={hueNames[hue]}
-                                aria-label={hueNames[hue]}
-                                onClick={() => applyColor("item", it.id, hue)}
-                              />
-                            ))}
-                            <button
-                              type="button"
-                              className="sched-swatch-close"
-                              aria-label={ui.cancel}
-                              onClick={() => setPalette(null)}
-                            >
-                              ×
-                            </button>
-                          </div>
-                        )}
-                      </li>
-                    );
-                  })}
-                </ul>
+                                className="sched-swatch-close"
+                                aria-label={ui.cancel}
+                                onClick={() => setPalette(null)}
+                              >
+                                ×
+                              </button>
+                            </div>
+                          )}
+                        </li>
+                      );
+                    })}
+                  </ul>
 
-                {editing && (
-                  <button type="button" className="sched-add" onClick={() => addItem(g.id)}>
-                    + {ui.addItem}
-                  </button>
-                )}
-              </section>
-            );
-          })}
-        </div>
-
-        {editing && (
-          <div className="sched-foot">
-            <button type="button" className="sched-add" onClick={addGroup}>
-              + {ui.addGroup}
-            </button>
-            <button type="button" className="sched-reset" onClick={resetAll}>
-              {ui.reset}
-            </button>
+                  {editing && (
+                    <button type="button" className="sched-add" onClick={() => addItem(g.id)}>
+                      + {ui.addItem}
+                    </button>
+                  )}
+                </section>
+              );
+            })}
           </div>
-        )}
+
+          {editing && (
+            <div className="sched-foot">
+              <button type="button" className="sched-add" onClick={addGroup}>
+                + {ui.addGroup}
+              </button>
+              <button type="button" className="sched-reset" onClick={resetAll}>
+                {ui.reset}
+              </button>
+            </div>
+          )}
+        </div>
       </div>
     </aside>
   );

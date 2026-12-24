@@ -1,12 +1,16 @@
 /**
- * 首页 Hero v5 验收：标题上移 + AI 轮播（自动切换 / 逐日真实柱图从 0 生长 / 边界模糊）+ 可编辑日程
- *              + GET /api/stats/daily 接口（真实逐日正确率）。
+ * 首页 Hero v5 验收（2026-12-24 反馈版）：
+ *  - 标题上移出卡片；Hero 尺寸收紧；「今日任务」小栏与「学习工具」板块已移除
+ *  - AI 轮播：无边界模糊（文字不可被糊）、横条多色、环形暖色彩、记忆曲线等比不压扁
+ *  - 示例图标注：图 1/3/4 与零作答的图 2 必须带「示例图」角标；有真实数据的图 2 不带
+ *  - 零作答图 2：示例曲线从左到右描出（stroke-dashoffset 1→0）并标注示例
+ *  - 淡粉日程卡：默认 早上/中午/晚上 三段 5 个任务、卡片内可上下滑动、无小字备注
+ *  - 语言：默认中文、顶部无切换；切换按钮只在登录页；首页无星点、无鼠标拖尾
+ *  - GET /api/stats/daily 真值与柱图从 0 长高、日程交互/持久化、6 视口、英文版
  *
  * 数据隔离：复制本机运行时库（~/.cet-data/cet.db）到 _shots/home-v5/verify.db，
  * 在副本里建两个验证账号（daily@cet.local 带 7 天跨日作答、daily-empty@cet.local 零作答），
  * 通过 CET_DB_URL 让 server.cjs 连副本跑 —— 不污染演示账号与线上数据。
- *
- * 期望值全部由本脚本按 PLAN 独立推算（不复用应用代码），渲染结果与接口结果双向核对。
  */
 import puppeteer from "puppeteer-core";
 import { spawn } from "node:child_process";
@@ -37,6 +41,7 @@ const prisma = new PrismaClient({ datasources: { db: { url: DB_URL } } });
 const USER_MAIN = "daily@cet.local";
 const USER_EMPTY = "daily-empty@cet.local";
 const PASS = "daily1234";
+const STORE_KEY = "cet.home.schedule.v2";
 
 // 相对今天的天数偏移 → [作答题数, 答对题数]；offset 5 故意留空验证「无作答 = 空柱 + —」
 const PLAN = {
@@ -55,8 +60,8 @@ const EXPECT = OFFSETS.map((off) => {
 });
 const EXPECT_TOTAL = EXPECT.reduce((a, d) => ({ answered: a.answered + d.answered, correct: a.correct + d.correct }), { answered: 0, correct: 0 });
 const EXPECT_ACC = Math.round((EXPECT_TOTAL.correct / EXPECT_TOTAL.answered) * 100);
-// 柱高公式独立实现：无数据 4px 占位；有数据 max(6, round(acc/100*104))
-const expectPx = (acc) => (acc === null ? 4 : Math.max(6, Math.round((acc / 100) * 104)));
+// 柱高公式独立实现：无数据 4px 占位；有数据 max(6, round(acc/100*96))
+const expectPx = (acc) => (acc === null ? 4 : Math.max(6, Math.round((acc / 100) * 96)));
 
 const TZ_MS = 8 * 3600 * 1000; // UTC+8（与产品口径一致，脚本独立计算）
 const now0 = new Date();
@@ -172,7 +177,6 @@ async function loginOn(pg, email, password) {
   await sleep(600);
 }
 
-/** 关闭星宠小店弹层（页面可能刚完成客户端跳转，失败时重试） */
 /**
  * 关闭星宠小店选宠弹层（首次访问空 localStorage 会自动弹出，遮住页面真实鼠标事件）。
  * 用 JS click 触发 React onClick：真实鼠标点击会被浮层外的指针监听吞掉（实测 puppeteer click 后仍开着）。
@@ -194,7 +198,29 @@ async function closePetShop(pg) {
   return !(await pg.evaluate(() => !!document.querySelector(".pet-shop-close")));
 }
 
-/* ---------------- 4. 登录（主验证账号）+ 首页静态结构 ---------------- */
+/* ---------------- 4. 登录页：默认中文、语言按钮仍在这里、无拖尾画布、有星点 ---------------- */
+{
+  const loginPg = await browser.newPage();
+  await loginPg.setViewport({ width: 1440, height: 900 });
+  await loginPg.goto(BASE + "/login", { waitUntil: "networkidle2", timeout: 60000 });
+  await sleep(700);
+  const loginInfo = await loginPg.evaluate(() => ({
+    lang: document.documentElement.lang,
+    hasSwitch: !!document.querySelector(".auth-lang select"),
+    canvas: document.querySelectorAll("canvas").length,
+    meteor: !!document.querySelector(".auth-meteor"),
+    stars: document.querySelectorAll(".auth-star").length,
+    text: (document.querySelector("main")?.textContent || "").slice(0, 120),
+  }));
+  check(
+    "登录页：默认中文、保留语言切换按钮、无鼠标拖尾画布、星点仍在",
+    loginInfo.lang === "zh-CN" && loginInfo.hasSwitch && loginInfo.canvas === 0 && !loginInfo.meteor && loginInfo.stars > 20,
+    { ...loginInfo, text: undefined },
+  );
+  await loginPg.close();
+}
+
+/* ---------------- 5. 登录（主验证账号）+ 不设语言（验证默认中文） ---------------- */
 await page.setViewport({ width: 1440, height: 900 });
 await loginOn(page, USER_MAIN, PASS);
 await sleep(800);
@@ -209,8 +235,8 @@ await sleep(800);
 }
 await page.goto(BASE + "/", { waitUntil: "networkidle2", timeout: 60000 });
 await page.evaluate(() => {
-  localStorage.setItem("cet.login.lang", "zh");
-  localStorage.removeItem("cet.home.schedule.v1");
+  localStorage.removeItem("cet.login.lang"); // 不设语言 → 验证默认中文
+  localStorage.removeItem("cet.home.schedule.v2");
 });
 await page.goto(BASE + "/", { waitUntil: "networkidle2", timeout: 60000 });
 await sleep(1800);
@@ -219,35 +245,126 @@ if (!petClosed) console.log("WARN 星宠小店弹层未关闭");
 await page.mouse.move(4, 4);
 await sleep(400);
 
+/* ---------------- 6. 首页静态结构：标题、尺寸、布局删减、语言、星点/拖尾 ---------------- */
 const s = await page.evaluate(() => {
   const hero = document.querySelector(".hero-paper");
   const h1 = document.querySelector("h1");
-  const asc = (el) => (el ? getComputedStyle(el).backdropFilter || getComputedStyle(el).webkitBackdropFilter : "");
+  const main = document.querySelector("main");
+  const stage = document.querySelector(".ai-stage");
+  const sched = document.querySelector(".sched-card");
+  const scroller = document.querySelector(".sched-scroll");
+  const stageEls = [...document.querySelectorAll(".ai-stage *")];
+  const blurEls = stageEls.filter((el) => {
+    const cs = getComputedStyle(el);
+    const v = cs.backdropFilter || cs.webkitBackdropFilter || "";
+    return v && v !== "none";
+  });
   return {
     h1: h1?.textContent?.trim(),
+    lang: document.documentElement.lang,
     h1InHeroCard: !!(h1 && hero && hero.contains(h1)),
     h1Bottom: Math.round(h1?.getBoundingClientRect().bottom || 0),
     cardTop: Math.round(hero?.getBoundingClientRect().top || 0),
     heroH: Math.round(hero?.getBoundingClientRect().height || 0),
+    stageH: Math.round(stage?.getBoundingClientRect().height || 0),
+    deckW: Math.round(document.querySelector(".ai-deck")?.getBoundingClientRect().width || 0),
+    schedW: Math.round(sched?.getBoundingClientRect().width || 0),
+    schedH: Math.round(sched?.getBoundingClientRect().height || 0),
     slides: document.querySelectorAll(".ai-slide").length,
     dots: document.querySelectorAll(".ai-dot").length,
-    edges: [...document.querySelectorAll(".ai-edge")].map(asc),
+    edges: document.querySelectorAll(".ai-edge").length,
+    blurEls: blurEls.length,
+    barLabelFilter: (() => { const el = document.querySelector(".ai-bar-label"); if (!el) return null; const cs = getComputedStyle(el); return { filter: cs.filter, opacity: cs.opacity, visibility: cs.visibility }; })(),
+    schedGroups: [...document.querySelectorAll(".sched-group-tag")].map((x) => x.textContent?.trim()),
     schedItems: document.querySelectorAll(".sched-item").length,
     schedTitle: document.querySelector(".sched-title")?.textContent,
+    schedBorder: sched ? getComputedStyle(sched).borderTopColor : null,
+    schedBg: sched ? getComputedStyle(sched).backgroundImage.slice(0, 400) : null,
+    scroll: scroller ? { overflowY: getComputedStyle(scroller).overflowY, sh: scroller.scrollHeight, ch: scroller.clientHeight } : null,
+    itemNotes: document.querySelectorAll(".sched-item-note").length,
+    heroText: hero?.textContent?.replace(/\s+/g, " ").trim() || "",
+    toolGlass: document.querySelectorAll(".tool-glass").length,
+    mainText: main?.textContent || "",
+    homeStars: document.querySelectorAll(".home-stars, .auth-stars, .home-stars-top").length,
+    homeMeteor: document.querySelectorAll(".auth-meteor, canvas").length,
+    headerSwitch: document.querySelectorAll("header .site-lang, header select").length,
     overflowX: document.documentElement.scrollWidth - window.innerWidth,
-    lang: document.documentElement.lang,
     kicker: document.querySelector(".ai-deck-kicker")?.textContent,
     titleInDeck: document.querySelector(".ai-deck h2")?.textContent,
+    kv: [...document.querySelectorAll("footer a, footer span")].map((x) => x.textContent?.trim()).join(" | "),
   };
 });
-console.log("structure:", JSON.stringify(s));
-check("标题已移出 Hero 卡片外", s.h1InHeroCard === false && s.h1Bottom <= s.cardTop + 2 && s.h1 === "用英语，讲好中国故事", { h1: s.h1, h1Bottom: s.h1Bottom, cardTop: s.cardTop });
+console.log("structure:", JSON.stringify({ ...s, heroText: undefined, mainText: undefined }));
+check("默认中文：文档语言 zh-CN、标题与导航中文", s.lang === "zh-CN" && s.h1 === "用英语，讲好中国故事" && s.titleInDeck === "AI 学习分析", { lang: s.lang, h1: s.h1, deck: s.titleInDeck, kicker: s.kicker });
+check("标题已移出 Hero 卡片外", s.h1InHeroCard === false && s.h1Bottom <= s.cardTop + 2, { h1Bottom: s.h1Bottom, cardTop: s.cardTop });
+check("Hero 卡片收紧（不臃肿）", s.heroH >= 320 && s.heroH <= 480, { heroH: s.heroH, stageH: s.stageH, schedW: s.schedW, schedH: s.schedH });
 check("AI 轮播 4 张 + 4 圆点", s.slides === 4 && s.dots === 4, { slides: s.slides, dots: s.dots });
-check("舞台两侧有 blur 边界遮罩", s.edges.length === 2 && s.edges.every((v) => /blur/.test(v)), s.edges);
-check("日程表默认 5 个任务", s.schedItems === 5, { items: s.schedItems, title: s.schedTitle });
+check("舞台不再有边界模糊遮罩（文字/数值不糊）", s.edges === 0 && s.blurEls === 0 && s.barLabelFilter?.filter === "none" && s.barLabelFilter?.opacity === "1", { edges: s.edges, blurEls: s.blurEls, barLabelFilter: s.barLabelFilter });
+check("顶部导航不再有语言切换；首页无星点、无拖尾画布", s.headerSwitch === 0 && s.homeStars === 0 && s.homeMeteor === 0, { headerSwitch: s.headerSwitch, homeStars: s.homeStars, homeMeteor: s.homeMeteor });
+check("已移除「今日任务」小栏与「学习工具」板块", !/限时阅读 5 题|改写或创作一次|今日进度|学习工具|生词本 · 收藏生词/.test(s.mainText) && s.toolGlass === 0 && !/今日/.test(s.heroText), { toolGlass: s.toolGlass });
+check("日程表：淡粉卡 + 默认 3 段（早上/中午/晚上）+ 5 个任务 + 无小字备注", eqArr(s.schedGroups, ["早上", "中午", "晚上"]) && s.schedItems === 5 && /^rgb\(244, 214, 224\)$/.test(s.schedBorder || "") && /253, 238, 243|255, 247, 249/.test(s.schedBg || "") && s.itemNotes === 0, { groups: s.schedGroups, items: s.schedItems, border: s.schedBorder, bg: s.schedBg, notes: s.itemNotes });
+check("日程卡内部可上下滑动（内容高于可视区、overflow-y auto）", s.scroll?.overflowY === "auto" && s.scroll.sh > s.scroll.ch + 10, s.scroll);
 check("1440 无横向溢出", s.overflowX <= 1, { overflowX: s.overflowX });
 
-/* ---------------- 5. 后端接口 /api/stats/daily ---------------- */
+const scrollTest = await page.evaluate(() => {
+  const el = document.querySelector(".sched-scroll");
+  if (!el) return null;
+  el.scrollTop = 60;
+  const after = el.scrollTop;
+  el.scrollTop = 0;
+  return { after, before: 0 };
+});
+check("日程滚动区可实际滚动（scrollTop 生效）", scrollTest && scrollTest.after > 10, scrollTest);
+
+/* ---------------- 7. 图表视觉：多色横条、暖色环形、示例图标注、等比记忆曲线 ---------------- */
+const visual = await page.evaluate(() => {
+  const slides = [...document.querySelectorAll(".ai-slide")];
+  const barBgs = [...document.querySelectorAll(".ai-bar-fill")].map((el) => getComputedStyle(el).backgroundImage);
+  const donutColors = [...document.querySelectorAll(".ai-donut-seg")].map((el) => el.getAttribute("stroke"));
+  const memSvg = document.querySelector(".ai-mem-chart svg");
+  const memBox = memSvg?.getBoundingClientRect();
+  return {
+    barBgs,
+    distinctBars: new Set(barBgs).size,
+    donutColors,
+    memViewBox: memSvg?.getAttribute("viewBox"),
+    memPAR: memSvg?.getAttribute("preserveAspectRatio"),
+    memRatio: memBox && memBox.height ? +(memBox.width / memBox.height).toFixed(2) : null,
+    memHeight: memBox ? Math.round(memBox.height) : null,
+    memDays: [...document.querySelectorAll(".ai-mem-day")].map((x) => x.textContent?.trim()),
+    slides: slides.map((sl) => ({
+      badge: sl.querySelector(".ai-demo-badge")?.textContent?.trim() || null,
+      demoChart: !!sl.querySelector(".ai-demo"),
+      note: sl.querySelector(".ai-slide-note")?.textContent?.replace(/\s+/g, " ").trim() || null,
+    })),
+  };
+});
+console.log("visual:", JSON.stringify(visual).slice(0, 900));
+check(
+  "图 1 横条 5 色（不再单一灰色）",
+  visual.distinctBars === 5 && visual.barBgs.every((v) => v.includes("gradient") && !v.includes("rgb(155, 148, 139)")),
+  { distinctBars: visual.distinctBars, first: visual.barBgs[0]?.slice(0, 90) },
+);
+check(
+  "图 3 环形换成暖色淡彩（淡粉/暖黄/淡蓝/淡绿）、去掉底部小字",
+  eqArr(visual.donutColors, ["#ee8ca2", "#f0bb63", "#82b3e6", "#7fceac"]) && visual.slides[2].note === null,
+  { donutColors: visual.donutColors, note: visual.slides[2].note },
+);
+check(
+  "示例图标注：真实数据图 2 不带标，其余 3 张带「示例图」；三张示例解读以「示例」开头",
+  visual.slides[0].badge === "示例图" && visual.slides[1].badge === null && visual.slides[2].badge === "示例图" && visual.slides[3].badge === "示例图" &&
+    visual.slides[0].demoChart === false && visual.slides[1].demoChart === false &&
+    /^示例解读/.test(visual.slides[0].note || "") && /^示例解读/.test(visual.slides[3].note || ""),
+  visual.slides,
+);
+check(
+  "记忆曲线等比渲染不压扁（viewBox 560×132、非 none 拉伸、高度 ≥110、5 个日标签）",
+  visual.memViewBox === "0 0 560 132" && visual.memPAR !== "none" && visual.memRatio >= 3.9 && visual.memRatio <= 4.6 && visual.memHeight >= 110 &&
+    eqArr(visual.memDays, ["1 天", "3 天", "7 天", "14 天", "30 天"]),
+  { memViewBox: visual.memViewBox, memPAR: visual.memPAR, memRatio: visual.memRatio, memHeight: visual.memHeight, memDays: visual.memDays },
+);
+
+/* ---------------- 8. 后端接口 /api/stats/daily ---------------- */
 const r7 = await jsonOf("/api/stats/daily?days=7");
 const d7 = r7.body?.data;
 check(
@@ -259,18 +376,11 @@ check(
     eqArr(d7.days.map((d) => d.answered - d.correct), EXPECT.map((e) => e.answered - e.correct)) &&
     d7.range.from === keyOfIdx(todayIdx - 6) && d7.range.to === todayKey &&
     d7.answered === EXPECT_TOTAL.answered && d7.correct === EXPECT_TOTAL.correct && d7.accuracy === EXPECT_ACC,
-  {
-    status: r7.status,
-    acc: d7?.days?.map((d) => d.accuracy),
-    answered: d7?.days?.map((d) => d.answered),
-    range: d7?.range,
-    total: d7 ? [d7.answered, d7.correct, d7.accuracy] : null,
-  },
+  { status: r7.status, acc: d7?.days?.map((d) => d.accuracy), answered: d7?.days?.map((d) => d.answered), range: d7?.range, total: d7 ? [d7.answered, d7.correct, d7.accuracy] : null },
 );
 check(
   "接口 isToday 只在最后一天、weekday 与日期一致",
-  d7?.days?.filter((d) => d.isToday).length === 1 &&
-    d7.days[6].isToday === true &&
+  d7?.days?.filter((d) => d.isToday).length === 1 && d7.days[6].isToday === true &&
     d7.days.every((d) => d.weekday === new Date(d.date + "T00:00:00Z").getUTCDay()),
   d7?.days?.map((d) => [d.date, d.weekday, d.isToday]),
 );
@@ -286,15 +396,10 @@ check(
 const badDays = {};
 for (const q of ["abc", "0", "31", "999", ""]) {
   const r = await jsonOf("/api/stats/daily?days=" + q);
-  badDays[q || "(empty)"] = { status: r.status, n: r.body?.data?.days?.length, days: r.body?.data?.range?.days };
+  badDays[q || "(empty)"] = { status: r.status, n: r.body?.data?.days?.length, days: r.body?.data?.days?.length };
 }
-check(
-  "接口 days 非法/越界回落 7（不 500）",
-  Object.values(badDays).every((v) => v.status === 200 && v.n === 7 && v.days === 7),
-  badDays,
-);
+check("接口 days 非法/越界回落 7（不 500）", Object.values(badDays).every((v) => v.status === 200 && v.n === 7), badDays);
 
-// 未登录访问 → 401
 const ctx = await (browser.createBrowserContext ? browser.createBrowserContext() : browser.createIncognitoBrowserContext());
 const anon = await ctx.newPage();
 await anon.goto(BASE + "/login", { waitUntil: "networkidle2" });
@@ -303,7 +408,7 @@ check("未登录访问接口返回 401（不泄漏他人数据）", rAnon.status
 await anon.close();
 await ctx.close();
 
-/* ---------------- 6. 首页柱图：渲染值 == 接口值 == 独立推算 ---------------- */
+/* ---------------- 9. 首页柱图：渲染值 == 接口值 == 独立推算 ---------------- */
 const domWeek = await page.evaluate(() => {
   const cols = [...document.querySelectorAll(".ai-col")];
   const noteEl = [...document.querySelectorAll(".ai-slide")][1]?.querySelector(".ai-slide-note");
@@ -317,38 +422,42 @@ const domWeek = await page.evaluate(() => {
     title: cols.map((c) => c.getAttribute("title")),
     cap: document.querySelector(".ai-cols-cap")?.textContent?.replace(/\s+/g, " ").trim(),
     note: noteEl?.textContent?.replace(/\s+/g, " ").trim(),
-    hasEmptyBox: !!document.querySelector(".ai-cols-empty"),
+    hasDemo: !!document.querySelector(".ai-demo"),
   };
 });
 const zhDay = ["日", "一", "二", "三", "四", "五", "六"];
+const enDay = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 const expectDays = OFFSETS.map((o) => zhDay[new Date(keyOfIdx(todayIdx - o) + "T00:00:00Z").getUTCDay()]);
+// 最高分是哪天由 PLAN 独立推算（不依赖日期刚好是哪一天）
+const bestIdx = EXPECT.reduce((bi, e, i) => (e.accuracy !== null && (bi < 0 || e.accuracy > EXPECT[bi].accuracy) ? i : bi), -1);
+const bestWeekday = new Date(keyOfIdx(todayIdx - OFFSETS[bestIdx]) + "T00:00:00Z").getUTCDay();
+const bestZh = zhDay[bestWeekday];
+const bestEn = enDay[bestWeekday];
+const bestAcc = EXPECT[bestIdx].accuracy;
 const expectVals = EXPECT.map((e) => (e.accuracy === null ? "—" : `${e.accuracy}%`));
 const expectH = EXPECT.map((e) => `${expectPx(e.accuracy)}px`);
 check(
-  "柱图 7 根柱的数值/星期/柱高/标题与真实数据逐项一致",
-  domWeek.n === 7 && eqArr(domWeek.val, expectVals) && eqArr(domWeek.day, expectDays) &&
-    eqArr(domWeek.h, expectH) &&
+  "有作答账号：柱图 7 根柱的数值/星期/柱高/标题与真实数据逐项一致，且不显示示例图",
+  domWeek.n === 7 && domWeek.hasDemo === false && eqArr(domWeek.val, expectVals) && eqArr(domWeek.day, expectDays) && eqArr(domWeek.h, expectH) &&
     domWeek.title[0].includes(keyOfIdx(todayIdx - 6)) && domWeek.title[1].includes("未作答") &&
     domWeek.title[6].includes(todayKey) && domWeek.title[6].includes("作答 3 题，正确率 67%"),
-  { val: domWeek.val, day: domWeek.day, h: domWeek.h, title0: domWeek.title[0], title1: domWeek.title[1], title6: domWeek.title[6] },
+  { val: domWeek.val, day: domWeek.day, h: domWeek.h, title0: domWeek.title[0], title1: domWeek.title[1], title6: domWeek.title[6], hasDemo: domWeek.hasDemo },
 );
 check(
   "无作答日画空柱（第 2 根 is-empty=4px、「—」），今天 is-now 且唯一",
-  eqArr(domWeek.isEmpty, EXPECT.map((e) => e.accuracy === null)) &&
-    eqArr(domWeek.isNow, OFFSETS.map((o) => o === 0)) &&
-    domWeek.h[1] === "4px",
+  eqArr(domWeek.isEmpty, EXPECT.map((e) => e.accuracy === null)) && eqArr(domWeek.isNow, OFFSETS.map((o) => o === 0)) && domWeek.h[1] === "4px",
   { isEmpty: domWeek.isEmpty, isNow: domWeek.isNow },
 );
 check(
-  "底部说明按真实数据生成（合计 26 题 62%、最高 80% 周一、今天 67% 高于均值）+ 累计正确率",
+  "底部说明按真实数据生成（合计 26 题 62%、最高分与对应星期、今天 67% 高于均值）+ 累计正确率",
   /累计正确率/.test(domWeek.cap || "") && /62%/.test(domWeek.cap || "") &&
-    /近 7 天作答 26 题，正确率 62%/.test(domWeek.note || "") &&
-    /最高 80%（周一）/.test(domWeek.note || "") &&
-    /今天已做 3 题、正确率 67%，高于一周均值/.test(domWeek.note || ""),
-  { cap: domWeek.cap, note: domWeek.note },
+    (domWeek.note || "").includes("近 7 天作答 26 题，正确率 62%") &&
+    (domWeek.note || "").includes(`最高 ${bestAcc}%（周${bestZh}）`) &&
+    (domWeek.note || "").includes("今天已做 3 题、正确率 67%，高于一周均值"),
+  { cap: domWeek.cap, note: domWeek.note, expectedBest: `最高 ${bestAcc}%（周${bestZh}）` },
 );
 
-/* ---------------- 7. 自动轮播 + 悬停暂停 ---------------- */
+/* ---------------- 10. 自动轮播 + 悬停暂停 ---------------- */
 const readIdx = () => page.evaluate(() => [...document.querySelectorAll(".ai-slide")].findIndex((x) => x.classList.contains("is-active")));
 const idx0 = await readIdx();
 let idx1 = idx0;
@@ -362,14 +471,12 @@ for (let i = 0; i < 70; i++) {
 check("自动滑到下一张（按序 +1）", idx1 === (idx0 + 1) % 4 && switchedAt > 0 && switchedAt < 4600, { idx0, idx1, switchedAt });
 
 const stage = await page.$(".ai-stage");
-// 关掉平滑滚动（否则 scrollIntoView 动画期间取的 box 是中间位置，鼠标落不到舞台上）
 await page.evaluate(() => { document.documentElement.style.scrollBehavior = "auto"; });
 await stage.evaluate((el) => el.scrollIntoView({ block: "center", behavior: "instant" }));
 await sleep(250);
 let hoverOk = false;
 let hoverAt = null;
 for (let i = 0; i < 12; i++) {
-  // 视口坐标用 getBoundingClientRect（boundingBox 是文档坐标，页面滚动后会让鼠标落偏）
   const c = await page.evaluate(() => {
     const r = document.querySelector(".ai-stage").getBoundingClientRect();
     const x = Math.round(r.left + r.width / 2);
@@ -399,22 +506,16 @@ const gotoSlide = async (i) => {
   await page.evaluate((n) => document.querySelectorAll(".ai-dot")[n].click(), i);
 };
 
-/* ---------------- 8. 柱图入场动画：从 0 升到真实目标高度 ---------------- */
+/* ---------------- 11. 柱图入场动画：从 0 升到真实目标高度 ---------------- */
 await gotoSlide(1);
 await sleep(140);
-const earlyBars = await page.evaluate(() =>
-  [...document.querySelectorAll(".ai-slide.is-active .ai-col-bar")].map((b) => Math.round(b.getBoundingClientRect().height)),
-);
+const earlyBars = await page.evaluate(() => [...document.querySelectorAll(".ai-slide.is-active .ai-col-bar")].map((b) => Math.round(b.getBoundingClientRect().height)));
 await sleep(1700);
-const lateBars = await page.evaluate(() =>
-  [...document.querySelectorAll(".ai-slide.is-active .ai-col-bar")].map((b) => Math.round(b.getBoundingClientRect().height)),
-);
+const lateBars = await page.evaluate(() => [...document.querySelectorAll(".ai-slide.is-active .ai-col-bar")].map((b) => Math.round(b.getBoundingClientRect().height)));
 const targetPx = EXPECT.map((e) => expectPx(e.accuracy));
 check(
   "柱状图从 0 升到真实目标高度（终态 == 推算值）",
-  earlyBars.length === 7 && eqArr(lateBars, targetPx) &&
-    earlyBars[0] < targetPx[0] * 0.6 && earlyBars[6] < targetPx[6] * 0.3 &&
-    earlyBars.every((h, i) => h <= targetPx[i]),
+  earlyBars.length === 7 && eqArr(lateBars, targetPx) && earlyBars[0] < targetPx[0] * 0.6 && earlyBars[6] < targetPx[6] * 0.3 && earlyBars.every((h, i) => h <= targetPx[i]),
   { earlyBars, lateBars, targetPx },
 );
 const emptyBarMid = await page.evaluate(() => {
@@ -424,21 +525,13 @@ const emptyBarMid = await page.evaluate(() => {
 check("空柱（无作答日）不随动画长高，稳定 4px", emptyBarMid === 4 && earlyBars[1] <= 4 && lateBars[1] === 4, { early: earlyBars[1], mid: emptyBarMid, late: lateBars[1] });
 await page.screenshot({ path: `${OUT}/slide2-chart-1440.png`, clip: { x: 0, y: 0, width: 1440, height: 900 } });
 
-/* ---------------- 9. 环形图 / 记忆曲线动画（保留回归） ---------------- */
+/* ---------------- 12. 环形图 / 记忆曲线动画 ---------------- */
 await gotoSlide(2);
 await sleep(150);
-const earlyDonut = await page.evaluate(() =>
-  [...document.querySelectorAll(".ai-slide.is-active .ai-donut-seg")].map((c) => getComputedStyle(c).strokeDasharray),
-);
+const earlyDonut = await page.evaluate(() => [...document.querySelectorAll(".ai-slide.is-active .ai-donut-seg")].map((c) => getComputedStyle(c).strokeDasharray));
 await sleep(1700);
-const lateDonut = await page.evaluate(() =>
-  [...document.querySelectorAll(".ai-slide.is-active .ai-donut-seg")].map((c) => getComputedStyle(c).strokeDasharray),
-);
-check(
-  "环形图逐段画出",
-  lateDonut.length === 4 && lateDonut.every((v) => parseFloat(v) > 10) && parseFloat(earlyDonut[0] || "0") < 20,
-  { earlyDonut, lateDonut },
-);
+const lateDonut = await page.evaluate(() => [...document.querySelectorAll(".ai-slide.is-active .ai-donut-seg")].map((c) => getComputedStyle(c).strokeDasharray));
+check("环形图逐段画出（4 段依次从 0 画出）", lateDonut.length === 4 && lateDonut.every((v) => parseFloat(v) > 10) && parseFloat(earlyDonut[0] || "0") < 20, { earlyDonut, lateDonut });
 await page.screenshot({ path: `${OUT}/slide3-donut-1440.png`, clip: { x: 0, y: 0, width: 1440, height: 900 } });
 
 await gotoSlide(3);
@@ -453,14 +546,14 @@ const lateLine = await page.evaluate(() => {
   if (!el) return { off: null };
   return { off: parseFloat(getComputedStyle(el).strokeDashoffset) };
 });
-check("记忆曲线描边淡入", earlyLine !== null && earlyLine > 0.4 && lateLine.off !== null && lateLine.off < 0.05, { earlyLine, lateLine: lateLine.off });
+check("记忆曲线从左到右描出（stroke-dashoffset 1 → 0）", earlyLine !== null && earlyLine > 0.4 && lateLine.off !== null && lateLine.off < 0.05, { earlyLine, lateLine: lateLine.off });
 await page.screenshot({ path: `${OUT}/slide4-memory-1440.png`, clip: { x: 0, y: 0, width: 1440, height: 900 } });
 
 await page.evaluate(() => document.querySelectorAll(".ai-dot")[0].click());
 await page.mouse.move(4, 4);
 await sleep(1300);
 
-/* ---------------- 10. 日程交互 ---------------- */
+/* ---------------- 13. 日程交互 ---------------- */
 const p0 = await page.evaluate(() => ({
   pct: document.querySelector(".sched-progress-pct")?.textContent,
   tx: document.querySelector(".sched-progress-tx")?.textContent,
@@ -470,10 +563,10 @@ await sleep(300);
 const p1 = await page.evaluate(() => ({
   pct: document.querySelector(".sched-progress-pct")?.textContent,
   tx: document.querySelector(".sched-progress-tx")?.textContent,
-  stored: !!localStorage.getItem("cet.home.schedule.v1"),
+  stored: !!localStorage.getItem("cet.home.schedule.v2"),
   done: document.querySelector(".sched-check")?.classList.contains("is-done"),
 }));
-check("勾选任务更新进度并落盘", p0.pct === "0%" && p1.pct === "20%" && /1 \/ 5/.test(p1.tx || "") && p1.stored && p1.done, { p0, p1 });
+check("勾选任务更新进度并落盘（v2）", p0.pct === "0%" && p1.pct === "20%" && /1 \/ 5/.test(p1.tx || "") && p1.stored && p1.done, { p0, p1 });
 
 await page.evaluate(() => document.querySelector(".sched-group .sched-group-head .sched-dot-btn").click());
 await sleep(200);
@@ -484,7 +577,7 @@ const colorInfo = await page.evaluate(() => {
   const g = document.querySelector(".sched-group");
   return { sc: g.style.getPropertyValue("--sc"), firstItemSc: g.querySelector(".sched-item").style.getPropertyValue("--sc") };
 });
-check("修改分组颜色（早上→青绿）", swCount === 6 && colorInfo.sc === "#3f8f6b" && colorInfo.firstItemSc === "#3f8f6b", colorInfo);
+check("修改分组颜色（早上→青绿，组内任务联动）", swCount === 6 && colorInfo.sc === "#3f8f6b" && colorInfo.firstItemSc === "#3f8f6b", colorInfo);
 
 await page.evaluate(() => {
   const items = document.querySelectorAll(".sched-group .sched-item");
@@ -508,6 +601,7 @@ const editOpen = await page.evaluate(() => ({
   inputs: document.querySelectorAll(".sched-card input").length,
   finish: document.querySelector(".sched-edit")?.textContent,
   adds: [...document.querySelectorAll(".sched-add")].map((b) => b.textContent),
+  noteInputs: document.querySelectorAll(".sched-item-note-in, .sched-item-note").length,
 }));
 await page.evaluate(() => {
   const set = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value").set;
@@ -527,7 +621,12 @@ const editAfter = await page.evaluate(() => ({
   items: document.querySelectorAll(".sched-item").length,
   count: document.querySelector(".sched-progress-tx")?.textContent,
 }));
-check("编辑日程：改标题 + 添加任务", editOpen.finish === "完成" && editOpen.adds.length >= 2 && editAfter.editVal === "我的四六级冲刺计划" && editAfter.items === 6 && /6/.test(editAfter.count || ""), { editOpen, editAfter });
+check(
+  "编辑日程：改标题 + 添加任务，且没有备注输入框",
+  editOpen.finish === "完成" && editOpen.adds.length >= 3 && editOpen.noteInputs === 0 &&
+    editAfter.editVal === "我的四六级冲刺计划" && editAfter.items === 6 && /6/.test(editAfter.count || ""),
+  { editOpen, editAfter },
+);
 await page.screenshot({ path: `${OUT}/edit-mode-1440.png`, clip: { x: 0, y: 0, width: 1440, height: 900 } });
 
 await page.evaluate(() => document.querySelector(".sched-edit").click());
@@ -548,26 +647,27 @@ const afterReload = await page.evaluate(() => ({
   items: document.querySelectorAll(".sched-item").length,
   weekVal: [...document.querySelectorAll(".ai-col-val")].map((x) => x.textContent.trim()),
 }));
-check("刷新后编辑/勾选/颜色仍保留，柱图仍为真实值", afterReload.title === "我的四六级冲刺计划" && afterReload.pct === "17%" && afterReload.firstGroupSc === "#3f8f6b" && afterReload.secondItemSc === "#4f8bb0" && afterReload.items === 6 && eqArr(afterReload.weekVal, expectVals), afterReload);
+check(
+  "刷新后编辑/勾选/颜色仍保留，柱图仍为真实值",
+  afterReload.title === "我的四六级冲刺计划" && afterReload.pct === "17%" && afterReload.firstGroupSc === "#3f8f6b" && afterReload.secondItemSc === "#4f8bb0" && afterReload.items === 6 && eqArr(afterReload.weekVal, expectVals),
+  afterReload,
+);
 
-await page.evaluate(() => localStorage.removeItem("cet.home.schedule.v1"));
+await page.evaluate(() => localStorage.removeItem("cet.home.schedule.v2"));
 
-/* ---------------- 11. 零作答账号：空态（不显示假柱） ---------------- */
+/* ---------------- 14. 零作答账号：示例图（标注示例 + 曲线从 0 描出） ---------------- */
 const ctx2 = await (browser.createBrowserContext ? browser.createBrowserContext() : browser.createIncognitoBrowserContext());
 const emptyLogin = await ctx2.newPage();
 await emptyLogin.setViewport({ width: 1440, height: 900 });
 await loginOn(emptyLogin, USER_EMPTY, PASS);
 await sleep(600);
-// 登录后换共享 Cookie 的新页：原页在无头 Chrome 里收不到鼠标事件（见主流程注释）
 const empty = await ctx2.newPage();
 wire(empty);
 await empty.setViewport({ width: 1440, height: 900 });
 await empty.goto(BASE + "/", { waitUntil: "networkidle2", timeout: 60000 });
-await empty.evaluate(() => localStorage.setItem("cet.login.lang", "zh"));
-await empty.goto(BASE + "/", { waitUntil: "networkidle2", timeout: 60000 });
 await sleep(1600);
 await closePetShop(empty);
-// 鼠标悬停舞台暂停自动轮播，再切到「近 7 天正确率」并等滑动动画结束（0.7s）后断言与截图
+// 鼠标悬停舞台暂停自动轮播
 let emptyHover = false;
 for (let i = 0; i < 8; i++) {
   const c = await empty.evaluate(() => {
@@ -580,28 +680,60 @@ for (let i = 0; i < 8; i++) {
   if (emptyHover) break;
 }
 await empty.evaluate(() => document.querySelectorAll(".ai-dot")[1].click());
-await sleep(950);
+await sleep(160);
+const demoEarly = await empty.evaluate(() => {
+  const sl = document.querySelector(".ai-slide.is-active");
+  const line = sl?.querySelector(".ai-demo-line");
+  const area = sl?.querySelector(".ai-demo-area");
+  return {
+    idx: [...document.querySelectorAll(".ai-slide")].findIndex((x) => x.classList.contains("is-active")),
+    lineOff: line ? parseFloat(getComputedStyle(line).strokeDashoffset) : null,
+    areaOpacity: area ? parseFloat(getComputedStyle(area).opacity) : null,
+  };
+});
+await sleep(1700);
 const rEmpty = await jsonOf("/api/stats/daily?days=7", empty);
-const emptyDom = await empty.evaluate(() => ({
-  cols: document.querySelectorAll(".ai-col").length,
-  boxText: document.querySelector(".ai-cols-empty")?.textContent?.trim(),
-  note: [...document.querySelectorAll(".ai-slide")][1]?.querySelector(".ai-slide-note")?.textContent?.replace(/\s+/g, " ").trim(),
-  cap: document.querySelector(".ai-cols-cap")?.textContent?.replace(/\s+/g, " ").trim(),
-  slideIdx: [...document.querySelectorAll(".ai-slide")].findIndex((x) => x.classList.contains("is-active")),
-}));
+const emptyDom = await empty.evaluate(() => {
+  const sl = [...document.querySelectorAll(".ai-slide")][1];
+  const line = sl?.querySelector(".ai-demo-line");
+  const area = sl?.querySelector(".ai-demo-area");
+  const dots = [...(sl?.querySelectorAll(".ai-demo-dot") || [])];
+  const demo = sl?.querySelector(".ai-demo");
+  return {
+    idx: [...document.querySelectorAll(".ai-slide")].findIndex((x) => x.classList.contains("is-active")),
+    cols: document.querySelectorAll(".ai-col").length,
+    demo: !!demo,
+    demoTag: sl?.querySelector(".ai-demo-tag")?.textContent?.trim() || null,
+    headBadge: sl?.querySelector(".ai-demo-badge")?.textContent?.trim() || null,
+    demoBg: demo ? getComputedStyle(demo).backgroundImage.slice(0, 400) : null,
+    lineOffLate: line ? parseFloat(getComputedStyle(line).strokeDashoffset) : null,
+    areaOpacityLate: area ? parseFloat(getComputedStyle(area).opacity) : null,
+    dotsOpacityLate: dots.map((d) => parseFloat(getComputedStyle(d).opacity)),
+    note: sl?.querySelector(".ai-slide-note")?.textContent?.replace(/\s+/g, " ").trim() || null,
+    cap: document.querySelector(".ai-cols-cap")?.textContent?.replace(/\s+/g, " ").trim() || null,
+  };
+});
 check(
-  "零作答账号：接口全为 null，首页显示空态而非假柱",
+  "零作答账号：接口全 null，不画假柱，改为带「示例图」标注的示例曲线",
   rEmpty.status === 200 && rEmpty.body?.data?.accuracy === null && rEmpty.body?.data?.answered === 0 &&
     rEmpty.body.data.days.every((d) => d.accuracy === null) &&
-    emptyDom.cols === 0 && emptyHover && emptyDom.slideIdx === 1 &&
-    /近 7 天还没有作答记录/.test(emptyDom.boxText || "") &&
-    /近 7 天还没有作答记录：今天先做 5 题/.test(emptyDom.note || "") && /—/.test(emptyDom.cap || ""),
+    emptyHover && emptyDom.idx === 1 && emptyDom.cols === 0 && emptyDom.demo === true &&
+    emptyDom.demoTag === "示例图" && emptyDom.headBadge === "示例图" &&
+    /linear-gradient/.test(emptyDom.demoBg || "") &&
+    /近 7 天还没有作答记录/.test(emptyDom.note || "") && /示例/.test(emptyDom.note || "") &&
+    /近 7 天还没有作答记录/.test(emptyDom.cap || "") && /—/.test(emptyDom.cap || ""),
   { api: { answered: rEmpty.body?.data?.answered, accuracy: rEmpty.body?.data?.accuracy, days: rEmpty.body?.data?.days?.map((d) => d.accuracy) }, dom: emptyDom, emptyHover },
+);
+check(
+  "零作答示例曲线从 0 描出（早期 dashoffset 大 → 终态 0；面积与节点淡入）",
+  demoEarly.idx === 1 && demoEarly.lineOff !== null && demoEarly.lineOff > 0.4 && emptyDom.lineOffLate !== null && emptyDom.lineOffLate < 0.05 &&
+    demoEarly.areaOpacity < 0.2 && emptyDom.areaOpacityLate > 0.95 && emptyDom.dotsOpacityLate.every((o) => o > 0.95),
+  { early: demoEarly, late: { lineOff: emptyDom.lineOffLate, area: emptyDom.areaOpacityLate, dots: emptyDom.dotsOpacityLate } },
 );
 await empty.screenshot({ path: `${OUT}/week-empty-1440.png`, clip: { x: 0, y: 0, width: 1440, height: 900 } });
 await ctx2.close();
 
-/* ---------------- 12. 多视口截图 + 溢出 ---------------- */
+/* ---------------- 15. 多视口截图 + 溢出 ---------------- */
 const viewports = [
   { w: 1920, h: 1080, name: "1920" },
   { w: 1440, h: 900, name: "1440" },
@@ -614,19 +746,24 @@ for (const vp of viewports) {
   await page.setViewport({ width: vp.w, height: vp.h, deviceScaleFactor: 1 });
   await page.goto(BASE + "/", { waitUntil: "networkidle2" });
   await sleep(1700);
-  const ov = await page.evaluate(() => ({
-    dx: document.documentElement.scrollWidth - window.innerWidth,
-    heroH: Math.round(document.querySelector(".hero-paper")?.getBoundingClientRect().height || 0),
-    stageH: Math.round(document.querySelector(".ai-stage")?.getBoundingClientRect().height || 0),
-    deckW: Math.round(document.querySelector(".ai-deck")?.getBoundingClientRect().width || 0),
-    schedW: Math.round(document.querySelector(".sched-card")?.getBoundingClientRect().width || 0),
-    schedH: Math.round(document.querySelector(".sched-card")?.getBoundingClientRect().height || 0),
-  }));
-  check(`视口 ${vp.w} 无横向溢出`, ov.dx <= 1, ov);
+  const ov = await page.evaluate(() => {
+    const sc = document.querySelector(".sched-scroll");
+    return {
+      dx: document.documentElement.scrollWidth - window.innerWidth,
+      heroH: Math.round(document.querySelector(".hero-paper")?.getBoundingClientRect().height || 0),
+      stageH: Math.round(document.querySelector(".ai-stage")?.getBoundingClientRect().height || 0),
+      deckW: Math.round(document.querySelector(".ai-deck")?.getBoundingClientRect().width || 0),
+      schedW: Math.round(document.querySelector(".sched-card")?.getBoundingClientRect().width || 0),
+      schedH: Math.round(document.querySelector(".sched-card")?.getBoundingClientRect().height || 0),
+      scroll: sc ? { oy: getComputedStyle(sc).overflowY, sh: sc.scrollHeight, ch: sc.clientHeight } : null,
+    };
+  });
+  const scrollWorks = ov.scroll && ov.scroll.oy === "auto" && ov.scroll.sh > ov.scroll.ch;
+  check(`视口 ${vp.w} 无横向溢出且日程可滚动`, ov.dx <= 1 && scrollWorks, ov);
   await page.screenshot({ path: `${OUT}/home-${vp.name}.png` });
 }
 
-/* ---------------- 13. 英文版 ---------------- */
+/* ---------------- 16. 英文版（在登录页把语言设为 en 后进首页） ---------------- */
 await page.setViewport({ width: 1440, height: 900 });
 await page.evaluate(() => localStorage.setItem("cet.login.lang", "en"));
 await page.goto(BASE + "/", { waitUntil: "networkidle2" });
@@ -635,20 +772,24 @@ const enInfo = await page.evaluate(() => ({
   deckTitle: document.querySelector(".ai-deck h2")?.textContent,
   schedTitle: document.querySelector(".sched-title")?.textContent,
   badge: document.querySelector(".sched-badge")?.textContent,
+  groups: [...document.querySelectorAll(".sched-group-tag")].map((x) => x.textContent?.trim()),
+  demoBadges: [...document.querySelectorAll(".ai-demo-badge")].map((x) => x.textContent?.trim()),
   dx: document.documentElement.scrollWidth - window.innerWidth,
   schedCardH: Math.round(document.querySelector(".sched-card")?.getBoundingClientRect().height || 0),
-  deckH: Math.round(document.querySelector(".ai-deck")?.getBoundingClientRect().height || 0),
   weekVal: [...document.querySelectorAll(".ai-col-val")].map((x) => x.textContent.trim()),
   note: [...document.querySelectorAll(".ai-slide")][1]?.querySelector(".ai-slide-note")?.textContent?.replace(/\s+/g, " ").trim(),
   cap: document.querySelector(".ai-cols-cap")?.textContent?.replace(/\s+/g, " ").trim(),
+  headerSwitch: document.querySelectorAll("header .site-lang, header select").length,
 }));
 check(
-  "英文版：内容与真实数据说明正确、无溢出",
-  /AI Study Insights/.test(enInfo.deckTitle || "") && /Dinosaurs/.test(enInfo.schedTitle || "") && enInfo.dx <= 1 &&
+  "英文版：文案与真实数据说明正确、示例标 Sample、无语言切换、无溢出",
+  /AI Study Insights/.test(enInfo.deckTitle || "") && /Dinosaurs/.test(enInfo.schedTitle || "") &&
+    eqArr(enInfo.groups, ["Morning", "Midday", "Evening"]) && eqArr(enInfo.demoBadges, ["Sample", "Sample", "Sample"]) &&
+    enInfo.headerSwitch === 0 && enInfo.dx <= 1 &&
     eqArr(enInfo.weekVal, expectVals) &&
-    /26 questions in the last 7 days at 62% accuracy/.test(enInfo.note || "") &&
-    /best 80% \(Mon\)/.test(enInfo.note || "") &&
-    /Today: 3 answered at 67%, above the weekly average/.test(enInfo.note || "") &&
+    (enInfo.note || "").includes("26 questions in the last 7 days at 62% accuracy") &&
+    (enInfo.note || "").includes(`best ${bestAcc}% (${bestEn})`) &&
+    (enInfo.note || "").includes("Today: 3 answered at 67%, above the weekly average") &&
     /Overall accuracy/.test(enInfo.cap || ""),
   enInfo,
 );

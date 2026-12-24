@@ -3,7 +3,7 @@
 import { Fragment } from "react";
 import Link from "next/link";
 import { SignInCenter } from "./sign-in-center";
-import { SiteLangSwitch, useSiteLang } from "./site-lang";
+import { useSiteLang } from "./site-lang";
 import { HOME_COPY } from "./home/home-copy";
 import {
   IconHome,
@@ -116,9 +116,6 @@ export function SiteHeaderBar({
               {t.signIn}
             </Link>
           )}
-          {/* 首页右上角的语言切换（与登录页同一偏好）；只在首页出现，
-              其它页面尚未翻译，不放一个切了没反应的开关。 */}
-          {active === "home" && <SiteLangSwitch />}
         </div>
 
         {/* 小屏：10 个入口保持单行，横向滑动选择，不再折成两行。

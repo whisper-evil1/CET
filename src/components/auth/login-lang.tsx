@@ -7,7 +7,7 @@ import { SITE_LANG_KEY } from "@/components/site-lang";
 /**
  * 登录页语言上下文：简体中文 / English (UK)。
  *
- * - 选择只作用于登录页及其子视图（不翻译站内其它页面），写入 localStorage 记忆。
+ * - 默认简体中文；右上角下拉是站内唯一的语言切换入口，选择会写入 localStorage 记忆。
  * - 主标语（HeroTagline）保留「默认英文，点一下切中文」的独立交互；只有用户在
  *   语言下拉里主动切换语言时，才把标语同步到对应语言。
  */
@@ -23,8 +23,8 @@ const STORAGE_KEY = SITE_LANG_KEY;
 const LoginLangContext = createContext<Ctx | null>(null);
 
 export function LoginLangProvider({ children }: { children: React.ReactNode }) {
-  const [lang, setLangState] = useState<LoginLang>("en");
-  const [tagLang, setTagLang] = useState<"en" | "zh">("en");
+  const [lang, setLangState] = useState<LoginLang>("zh");
+  const [tagLang, setTagLang] = useState<"en" | "zh">("zh");
   const [ready, setReady] = useState(false);
 
   useEffect(() => {
@@ -35,7 +35,7 @@ export function LoginLangProvider({ children }: { children: React.ReactNode }) {
         setTagLang(saved === "zh" ? "zh" : "en");
       }
     } catch {
-      /* 隐私模式读不了 localStorage，就用默认英文 */
+      /* 隐私模式读不了 localStorage，就用默认中文 */
     }
     setReady(true);
   }, []);
@@ -68,10 +68,10 @@ export function LoginLangProvider({ children }: { children: React.ReactNode }) {
 }
 
 const FALLBACK: Ctx = {
-  lang: "en",
-  copy: LOGIN_COPY.en,
+  lang: "zh",
+  copy: LOGIN_COPY.zh,
   setLang: () => {},
-  tagLang: "en",
+  tagLang: "zh",
   toggleTagLang: () => {},
 };
 

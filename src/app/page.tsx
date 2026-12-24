@@ -5,7 +5,6 @@ import { getAdminEmails } from "@/lib/admin";
 import { SiteHeader } from "@/components/site-header";
 import { SiteLangProvider } from "@/components/site-lang";
 import { HomeBody } from "@/components/home/home-body";
-import { StarTrail } from "@/components/auth/star-trail";
 import { buildDailyAccuracy, HOME_TREND_DAYS } from "@/lib/daily-accuracy";
 
 export const dynamic = "force-dynamic";
@@ -117,8 +116,6 @@ export default async function HomePage({
   return (
     <SiteLangProvider>
       <div className="min-h-screen">
-        {/* 与登录页同款的全屏闪烁星点（背景层） */}
-        <StarTrail variant="home" />
         <SiteHeader active="home" />
         <HomeBody
           stats={{

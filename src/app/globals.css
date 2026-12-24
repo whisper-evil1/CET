@@ -4301,11 +4301,11 @@ html.page-turning body {
    ------------------------------------------------------------
    1) .home-masthead：原在 Hero 卡片里的「用英语，讲好中国故事」上移到
       卡片外与副标题并排，卡片里只留 AI 板块与日程表；
-   2) .ai-*：AI 数据分析轮播。四张手写 SVG/CSS 图表，.active 时重播入场
-      动画（柱状图从 0 升起、条形从 0 展开、环形逐段画出、曲线描边）；
-      舞台两侧 .ai-edge 用 backdrop-filter 做边界模糊；
-   3) .sched-*：日程表卡片（参考学习手账：Day 标签 / 进度条 / 分段任务），
-      颜色全部走 --sc（主色）/--sc-tint（浅底）/--sc-ink（文字）。
+   2) .ai-*：AI 数据分析轮播。四张手写 SVG/CSS 图表，.is-active 时重播入场
+      动画（柱状图从 0 升起、条形从 0 展开、环形逐段画出、曲线与示例曲线描边）；
+      舞台不再做边界模糊（会糊住两侧文字），零作答的 7 天图用 .ai-demo 示例曲线；
+   3) .sched-*：淡粉色学习手账日程卡（Day 标签 / 进度条 / 早晚午分段任务 /
+      卡片内部可上下滑动），颜色全部走 --sc（主色）/--sc-tint（浅底）/--sc-ink（文字）。
    ============================================================ */
 
 /* ---------- 顶部标题区 ---------- */
@@ -4346,7 +4346,7 @@ html.page-turning body {
 }
 .ai-stage {
   position: relative;
-  height: 288px;
+  height: 252px;
   overflow: hidden;
   border-radius: 14px;
 }
@@ -4363,7 +4363,7 @@ html.page-turning body {
   min-width: 0;
   flex-direction: column;
   overflow: hidden;
-  padding: 14px 16px 12px;
+  padding: 12px 16px 10px;
   border: 1px solid rgba(227, 221, 208, 0.9);
   border-radius: 14px;
   background:
@@ -4391,6 +4391,12 @@ html.page-turning body {
   width: 17px;
   height: 17px;
 }
+.ai-slide-tags {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 5px;
+}
 .ai-chip {
   flex: none;
   padding: 3px 8px;
@@ -4403,11 +4409,25 @@ html.page-turning body {
   letter-spacing: 0.02em;
   white-space: nowrap;
 }
+/* 「示例图」角标：示意数据必须在图上就能看出来，不冒充用户真实数据 */
+.ai-demo-badge {
+  flex: none;
+  padding: 2px 7px;
+  border: 1px solid #efc98f;
+  border-radius: 999px;
+  background: #fff5e3;
+  color: #96631a;
+  font-size: 10px;
+  font-weight: 700;
+  line-height: 1.3;
+  letter-spacing: 0.02em;
+  white-space: nowrap;
+}
 .ai-slide-body {
   display: flex;
   flex: 1 1 auto;
   min-height: 0;
-  margin-top: 10px;
+  margin-top: 8px;
   flex-direction: column;
   justify-content: center;
   overflow: hidden;
@@ -4418,7 +4438,7 @@ html.page-turning body {
   align-items: flex-start;
   gap: 6px;
   min-height: 34px;
-  margin: 8px 0 0;
+  margin: 6px 0 0;
   color: #43454a;
   font-size: 11px;
   line-height: 1.55;
@@ -4435,30 +4455,6 @@ html.page-turning body {
   overflow: hidden;
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 2;
-}
-
-/* 卡片边界模糊：舞台左右两侧的 backdrop-blur 渐隐遮罩 */
-.ai-edge {
-  position: absolute;
-  top: 0;
-  bottom: 0;
-  z-index: 3;
-  width: 44px;
-  pointer-events: none;
-  -webkit-backdrop-filter: blur(9px);
-  backdrop-filter: blur(9px);
-}
-.ai-edge--l {
-  left: 0;
-  background: linear-gradient(90deg, rgba(250, 248, 243, 0.94) 0%, rgba(250, 248, 243, 0.45) 55%, rgba(250, 248, 243, 0) 100%);
-  -webkit-mask-image: linear-gradient(90deg, #000 0%, rgba(0, 0, 0, 0.65) 50%, transparent 100%);
-  mask-image: linear-gradient(90deg, #000 0%, rgba(0, 0, 0, 0.65) 50%, transparent 100%);
-}
-.ai-edge--r {
-  right: 0;
-  background: linear-gradient(270deg, rgba(250, 248, 243, 0.94) 0%, rgba(250, 248, 243, 0.45) 55%, rgba(250, 248, 243, 0) 100%);
-  -webkit-mask-image: linear-gradient(270deg, #000 0%, rgba(0, 0, 0, 0.65) 50%, transparent 100%);
-  mask-image: linear-gradient(270deg, #000 0%, rgba(0, 0, 0, 0.65) 50%, transparent 100%);
 }
 
 /* 底部圆点与左右箭头 */
@@ -4539,22 +4535,26 @@ html.page-turning body {
 }
 .ai-bar-track {
   display: block;
-  height: 11px;
+  height: 12px;
   overflow: hidden;
   border-radius: 999px;
-  background: #f0eadc;
+  background: #f5ece6;
 }
 .ai-bar-fill {
   display: block;
   height: 100%;
   border-radius: 999px;
-  background: linear-gradient(90deg, #9b948b, #6a6c71);
+  background: linear-gradient(90deg, #f7a8bc, #ec7d9b);
   transform: scaleX(0);
   transform-origin: 0 50%;
 }
-.ai-bar-fill.is-low {
-  background: linear-gradient(90deg, #c65a48, #a6392b);
-}
+/* 五项能力各给一个明亮但仍温和的颜色，不再一片灰 */
+.ai-bar-row:nth-child(1) .ai-bar-fill { background: linear-gradient(90deg, #f8aec0, #ea7d9c); }
+.ai-bar-row:nth-child(2) .ai-bar-fill,
+.ai-bar-fill.is-low { background: linear-gradient(90deg, #ff937c, #e2553c); box-shadow: 0 0 10px -3px rgba(226, 85, 60, 0.55); }
+.ai-bar-row:nth-child(3) .ai-bar-fill { background: linear-gradient(90deg, #9ccbf5, #63a4e6); }
+.ai-bar-row:nth-child(4) .ai-bar-fill { background: linear-gradient(90deg, #96dfbf, #55bd92); }
+.ai-bar-row:nth-child(5) .ai-bar-fill { background: linear-gradient(90deg, #f9d38c, #e9ac44); }
 .ai-slide.is-active .ai-bar-fill {
   animation: aiBarGrow 0.85s cubic-bezier(0.22, 0.8, 0.24, 1) both;
   animation-delay: calc(var(--i) * 90ms + 100ms);
@@ -4589,14 +4589,14 @@ html.page-turning body {
 .ai-cols-wrap {
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: 6px;
 }
 .ai-cols {
   display: grid;
   grid-template-columns: repeat(7, minmax(0, 1fr));
   align-items: end;
   gap: 8px;
-  height: 140px;
+  height: 126px;
   padding: 0 2px;
 }
 .ai-col {
@@ -4637,20 +4637,6 @@ html.page-turning body {
 .ai-col.is-empty .ai-col-val {
   color: #b6af9f;
   font-weight: 400;
-}
-.ai-cols-empty {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  height: 140px;
-  padding: 0 18px;
-  border: 1px dashed #e2d8c2;
-  border-radius: 10px;
-  background: rgba(255, 253, 248, 0.55);
-  color: #8a8375;
-  font-size: 11.5px;
-  line-height: 1.65;
-  text-align: center;
 }
 .ai-col-day {
   color: #6a6c71;
@@ -4693,6 +4679,80 @@ html.page-turning body {
   font-weight: 700;
 }
 
+/* 图 2 空态示例图：模仿深色 AI 仪表盘（橙色发光面积线 + 青色远山），曲线从左到右描出 */
+.ai-demo {
+  position: relative;
+  height: 126px;
+  overflow: hidden;
+  border-radius: 12px;
+  background:
+    radial-gradient(120% 100% at 84% 0%, rgba(255, 150, 84, 0.26) 0%, rgba(255, 150, 84, 0) 56%),
+    radial-gradient(80% 90% at 6% 100%, rgba(80, 210, 190, 0.16) 0%, rgba(80, 210, 190, 0) 60%),
+    linear-gradient(150deg, #222a3b 0%, #171c29 55%, #11141d 100%);
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.06), 0 10px 22px -18px rgba(20, 24, 40, 0.75);
+}
+.ai-demo::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background:
+    repeating-linear-gradient(0deg, rgba(255, 255, 255, 0.045) 0 1px, transparent 1px 24px),
+    repeating-linear-gradient(90deg, rgba(255, 255, 255, 0.03) 0 1px, transparent 1px 44px);
+  pointer-events: none;
+}
+.ai-demo svg {
+  position: relative;
+  z-index: 1;
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+.ai-demo-tag {
+  position: absolute;
+  left: 10px;
+  top: 8px;
+  z-index: 2;
+  padding: 2px 7px;
+  border: 1px solid rgba(255, 214, 160, 0.45);
+  border-radius: 999px;
+  background: rgba(20, 24, 36, 0.62);
+  color: #ffe3bd;
+  font-size: 9.5px;
+  font-weight: 700;
+  line-height: 1.3;
+  letter-spacing: 0.04em;
+  pointer-events: none;
+}
+.ai-demo-teal {
+  opacity: 0.85;
+}
+.ai-demo-line {
+  stroke-dasharray: 1;
+  stroke-dashoffset: 1;
+  filter: drop-shadow(0 0 6px rgba(255, 150, 84, 0.75));
+}
+.ai-demo-area,
+.ai-demo-dot {
+  opacity: 0;
+}
+.ai-demo-dot {
+  transform: scale(0.4);
+  transform-box: fill-box;
+  transform-origin: center;
+}
+.ai-slide.is-active .ai-demo-line {
+  animation: aiLineDraw 1.25s cubic-bezier(0.35, 0.1, 0.25, 1) both;
+  animation-delay: 120ms;
+}
+.ai-slide.is-active .ai-demo-area {
+  animation: aiFadeIn 0.85s ease both;
+  animation-delay: 620ms;
+}
+.ai-slide.is-active .ai-demo-dot {
+  animation: aiDotPop 0.4s cubic-bezier(0.22, 1.4, 0.4, 1) both;
+  animation-delay: calc(420ms + var(--i) * 130ms);
+}
+
 /* 图 3：错题归因环形图 —— 每段从 0 逐段画出 */
 .ai-donut-wrap {
   display: flex;
@@ -4703,8 +4763,8 @@ html.page-turning body {
 .ai-donut {
   position: relative;
   flex: none;
-  width: 148px;
-  height: 148px;
+  width: 140px;
+  height: 140px;
 }
 .ai-donut svg {
   display: block;
@@ -4782,28 +4842,28 @@ html.page-turning body {
   font-variant-numeric: tabular-nums;
 }
 
-/* 图 4：词汇记忆曲线 —— 描边 + 面积淡入 + 数据点弹出 */
+/* 图 4：词汇记忆曲线 —— 比例视图 560×132（preserveAspectRatio 默认等比，不压扁） */
 .ai-mem {
   display: flex;
   align-items: center;
-  gap: 18px;
+  gap: 16px;
 }
 .ai-mem-side {
-  flex: 0 0 128px;
+  flex: 0 0 122px;
   min-width: 0;
 }
 .ai-mem-rate {
   margin: 0;
   color: var(--color-accent);
   font-family: var(--font-serif);
-  font-size: 30px;
+  font-size: 28px;
   font-weight: 600;
   line-height: 1;
   letter-spacing: -0.01em;
 }
 .ai-mem-rate span {
   margin-left: 1px;
-  font-size: 15px;
+  font-size: 14px;
 }
 .ai-mem-rate-lbl {
   margin: 4px 0 0;
@@ -4819,20 +4879,13 @@ html.page-turning body {
 .ai-mem-chart {
   flex: 1 1 auto;
   min-width: 0;
+  max-width: 560px;
 }
 .ai-mem-chart svg {
   display: block;
   width: 100%;
-  height: 108px;
+  height: auto;
   overflow: visible;
-}
-.ai-mem-days {
-  display: flex;
-  justify-content: space-between;
-  margin-top: 2px;
-  padding: 0 2px;
-  color: #6a6c71;
-  font-size: 9.5px;
 }
 .ai-mem-line {
   stroke-dasharray: 1;
@@ -4881,19 +4934,19 @@ html.page-turning body {
   animation-delay: 900ms;
 }
 
-/* ---------- 右侧：可编辑学习日程 ---------- */
+/* ---------- 右侧：可编辑学习日程（淡粉学习手账，内部可上下滑动） ---------- */
 .sched-card {
   position: relative;
   height: 100%;
   overflow: hidden;
-  padding: 15px 16px;
-  border: 1px solid #ecdfbf;
+  padding: 14px 12px 12px 16px;
+  border: 1px solid #f4d6e0;
   border-radius: 18px;
   background:
-    radial-gradient(120% 90% at 100% 0%, rgba(246, 222, 160, 0.55) 0%, rgba(246, 222, 160, 0) 58%),
-    linear-gradient(165deg, #fdf9ec 0%, #fbf4df 52%, #fcf7ea 100%);
-  box-shadow: 0 1px 2px rgba(40, 32, 20, 0.04), 0 14px 34px -26px rgba(40, 32, 20, 0.32);
-  color: #2a2418;
+    radial-gradient(120% 90% at 100% 0%, rgba(247, 198, 215, 0.55) 0%, rgba(247, 198, 215, 0) 58%),
+    linear-gradient(165deg, #fff7f9 0%, #fdeef3 52%, #fff6f8 100%);
+  box-shadow: 0 1px 2px rgba(120, 50, 75, 0.04), 0 14px 34px -26px rgba(150, 70, 100, 0.34);
+  color: #3a2830;
 }
 .sched-deco {
   position: absolute;
@@ -4906,7 +4959,7 @@ html.page-turning body {
   width: 120px;
   height: 120px;
   border-radius: 50%;
-  background: rgba(247, 214, 128, 0.38);
+  background: rgba(246, 190, 210, 0.42);
 }
 .sched-deco--dot {
   top: 56px;
@@ -4914,15 +4967,15 @@ html.page-turning body {
   width: 8px;
   height: 8px;
   border-radius: 50%;
-  background: rgba(233, 166, 186, 0.55);
+  background: rgba(236, 150, 174, 0.55);
 }
 .sched-deco--star {
-  right: 12px;
+  right: 10px;
   bottom: 8px;
   width: 42px;
   height: 42px;
-  color: #d9a441;
-  opacity: 0.2;
+  color: #ea9ab0;
+  opacity: 0.28;
   transform: rotate(14deg);
 }
 .sched-deco--heart {
@@ -4931,8 +4984,45 @@ html.page-turning body {
   width: 11px;
   height: 11px;
   border-radius: 50% 50% 50% 0;
-  background: rgba(226, 145, 168, 0.28);
+  background: rgba(236, 150, 174, 0.3);
   transform: rotate(-45deg);
+}
+.sched-inner {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  height: 100%;
+  min-height: 0;
+  flex-direction: column;
+}
+.sched-top {
+  flex: none;
+}
+/* 时段列表滚动区：头部 / 进度固定，列表在卡片内上下滑动 */
+.sched-scroll {
+  flex: 1 1 auto;
+  min-height: 0;
+  margin: 0 -4px 0 0;
+  padding-right: 4px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: #eebccb transparent;
+}
+.sched-scroll::-webkit-scrollbar {
+  width: 6px;
+}
+.sched-scroll::-webkit-scrollbar-thumb {
+  border-radius: 999px;
+  background: #eebccb;
+}
+.sched-scroll::-webkit-scrollbar-track {
+  background: transparent;
+}
+.sched-scroll:focus-visible {
+  border-radius: 8px;
+  outline: 2px solid rgba(225, 119, 149, 0.5);
+  outline-offset: 2px;
 }
 .sched-badge {
   display: inline-flex;
@@ -4940,22 +5030,22 @@ html.page-turning body {
   height: 25px;
   padding: 0 11px;
   border-radius: 999px;
-  background: linear-gradient(180deg, #e694a7 0%, #dc7f95 100%);
+  background: linear-gradient(180deg, #ef96ad 0%, #e07895 100%);
   color: #fff;
   font-size: 12.5px;
   font-weight: 700;
   letter-spacing: 0.02em;
   line-height: 1;
   white-space: nowrap;
-  box-shadow: 0 2px 5px -2px rgba(190, 70, 100, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.35);
+  box-shadow: 0 2px 5px -2px rgba(200, 90, 125, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.35);
 }
 .sched-edit {
   flex: none;
   padding: 3px 10px;
-  border: 1px solid rgba(160, 130, 80, 0.35);
+  border: 1px solid rgba(214, 140, 165, 0.5);
   border-radius: 999px;
-  background: rgba(255, 255, 255, 0.72);
-  color: #6d5a2f;
+  background: rgba(255, 255, 255, 0.78);
+  color: #8c4a61;
   font-size: 10.5px;
   line-height: 1.4;
   white-space: nowrap;
@@ -4963,13 +5053,13 @@ html.page-turning body {
   transition: background 0.15s ease, border-color 0.15s ease, color 0.15s ease;
 }
 .sched-edit:hover {
-  border-color: #c49332;
+  border-color: #e17c99;
   background: #fff;
-  color: #8a5f17;
+  color: #b04a67;
 }
 .sched-edit.is-on {
-  border-color: #d9687e;
-  background: #d9687e;
+  border-color: #e17c99;
+  background: #e17c99;
   color: #fff;
 }
 .sched-meta {
@@ -4982,7 +5072,7 @@ html.page-turning body {
 .sched-date {
   min-width: 0;
   overflow: hidden;
-  color: #7a6f58;
+  color: #93707f;
   font-size: 10.5px;
   line-height: 1.4;
   white-space: nowrap;
@@ -4995,10 +5085,10 @@ html.page-turning body {
   gap: 3px;
   height: 21px;
   padding: 0 8px;
-  border: 1px solid rgba(196, 147, 50, 0.38);
+  border: 1px solid rgba(226, 132, 158, 0.45);
   border-radius: 999px;
-  background: rgba(255, 255, 255, 0.72);
-  color: #8a5f17;
+  background: rgba(255, 255, 255, 0.78);
+  color: #b0526c;
   font-size: 10px;
   font-weight: 700;
   line-height: 1;
@@ -5007,11 +5097,11 @@ html.page-turning body {
 .sched-streak-ic {
   width: 11px;
   height: 11px;
-  color: #e08a3c;
+  color: #e8819b;
 }
 .sched-title {
   margin: 10px 0 0;
-  color: #2b2418;
+  color: #3a2830;
   font-family: var(--font-sans);
   font-size: 17.5px;
   font-weight: 800;
@@ -5020,20 +5110,21 @@ html.page-turning body {
 }
 .sched-sub {
   margin: 4px 0 0;
-  color: #7b6f58;
+  color: #8f6d7b;
   font-size: 10.8px;
   line-height: 1.55;
 }
 .sched-progress {
+  flex: none;
   margin-top: 10px;
 }
 .sched-progress-tx {
-  color: #4b4232;
+  color: #5c3f4b;
   font-size: 11px;
   font-weight: 600;
 }
 .sched-progress-pct {
-  color: #d2687f;
+  color: #d96485;
   font-size: 12px;
   font-weight: 800;
 }
@@ -5042,25 +5133,24 @@ html.page-turning body {
   margin-top: 5px;
   overflow: hidden;
   border-radius: 999px;
-  background: #eee2c6;
+  background: #f8dee6;
 }
 .sched-bar > span {
   display: block;
   height: 100%;
   border-radius: 999px;
-  background: linear-gradient(90deg, #e9b04a, #d9687e);
+  background: linear-gradient(90deg, #f3a3b9, #e17392);
   transition: width 0.35s ease;
 }
 .sched-groups {
   display: flex;
-  flex: 1 1 auto;
   flex-direction: column;
-  gap: 10px;
-  margin-top: 12px;
+  gap: 9px;
+  margin-top: 10px;
 }
 .sched-group {
-  padding-top: 10px;
-  border-top: 1px dashed rgba(165, 143, 99, 0.35);
+  padding-top: 9px;
+  border-top: 1px dashed rgba(216, 160, 178, 0.42);
 }
 .sched-group:first-child {
   padding-top: 0;
@@ -5099,13 +5189,13 @@ html.page-turning body {
 }
 .sched-group-mins {
   margin-left: 1px;
-  color: #8a7d64;
+  color: #9b7c88;
   font-size: 10px;
   white-space: nowrap;
 }
 .sched-group-count {
   margin-left: auto;
-  color: #8a7d64;
+  color: #9b7c88;
   font-family: var(--font-mono);
   font-size: 10px;
 }
@@ -5117,8 +5207,8 @@ html.page-turning body {
   border: 0;
   border-radius: 50%;
   cursor: pointer;
-  opacity: 0.84;
-  box-shadow: 0 0 0 2px #fdf9ec, 0 0 0 3.2px rgba(120, 100, 70, 0.22);
+  opacity: 0.86;
+  box-shadow: 0 0 0 2px #fff6f8, 0 0 0 3.2px rgba(170, 110, 130, 0.25);
   transition: transform 0.15s ease, box-shadow 0.15s ease, opacity 0.15s ease;
 }
 .sched-dot-btn--sm {
@@ -5129,7 +5219,7 @@ html.page-turning body {
 .sched-dot-btn[aria-expanded="true"] {
   opacity: 1;
   transform: scale(1.12);
-  box-shadow: 0 0 0 2px #fdf9ec, 0 0 0 3.4px var(--sc, #a6392b);
+  box-shadow: 0 0 0 2px #fff6f8, 0 0 0 3.4px var(--sc, #e17c99);
 }
 .sched-del {
   display: inline-flex;
@@ -5141,14 +5231,14 @@ html.page-turning body {
   padding: 0;
   border: 0;
   border-radius: 50%;
-  background: rgba(166, 57, 43, 0.08);
-  color: var(--color-accent);
+  background: rgba(200, 70, 100, 0.09);
+  color: #c24564;
   font-size: 14px;
   line-height: 1;
   cursor: pointer;
 }
 .sched-del:hover {
-  background: rgba(166, 57, 43, 0.16);
+  background: rgba(200, 70, 100, 0.18);
 }
 .sched-items {
   display: flex;
@@ -5174,7 +5264,7 @@ html.page-turning body {
   padding: 0;
   border: 2.5px solid var(--sc);
   border-radius: 8px;
-  background: rgba(255, 255, 255, 0.78);
+  background: rgba(255, 255, 255, 0.8);
   color: #fff;
   cursor: pointer;
   transition: background 0.18s ease, border-color 0.18s ease, transform 0.12s ease;
@@ -5193,14 +5283,14 @@ html.page-turning body {
   height: 14px;
 }
 .sched-item-title {
-  color: #2e2719;
+  color: #3a2830;
   font-size: 12.8px;
   font-weight: 700;
   line-height: 1.45;
   overflow-wrap: anywhere;
 }
 .sched-item-title.is-done {
-  color: #9a8e77;
+  color: #a58b97;
   font-weight: 600;
   text-decoration: line-through;
 }
@@ -5217,23 +5307,16 @@ html.page-turning body {
   line-height: 1;
   white-space: nowrap;
 }
-.sched-item-note {
-  margin: 2px 0 0;
-  color: #8b7e66;
-  font-size: 10.6px;
-  line-height: 1.55;
-  overflow-wrap: anywhere;
-}
 .sched-swatches {
   display: inline-flex;
   align-items: center;
   gap: 6px;
   margin-top: 6px;
   padding: 5px 8px;
-  border: 1px solid rgba(165, 143, 99, 0.3);
+  border: 1px solid rgba(214, 150, 170, 0.36);
   border-radius: 999px;
-  background: rgba(255, 255, 255, 0.9);
-  box-shadow: 0 6px 16px -12px rgba(40, 32, 20, 0.4);
+  background: rgba(255, 255, 255, 0.92);
+  box-shadow: 0 6px 16px -12px rgba(120, 50, 75, 0.45);
 }
 .sched-swatches--item {
   margin-left: 33px;
@@ -5251,7 +5334,7 @@ html.page-turning body {
   transform: scale(1.14);
 }
 .sched-swatch.is-on {
-  box-shadow: 0 0 0 2px #fdf9ec, 0 0 0 3.5px rgba(43, 36, 24, 0.55);
+  box-shadow: 0 0 0 2px #fff6f8, 0 0 0 3.5px rgba(170, 100, 125, 0.6);
 }
 .sched-swatch-close {
   display: inline-flex;
@@ -5262,8 +5345,8 @@ html.page-turning body {
   padding: 0;
   border: 0;
   border-radius: 50%;
-  background: rgba(43, 36, 24, 0.08);
-  color: #7a6f58;
+  background: rgba(90, 50, 65, 0.08);
+  color: #8f6d7b;
   font-size: 12px;
   line-height: 1;
   cursor: pointer;
@@ -5271,18 +5354,18 @@ html.page-turning body {
 .sched-add {
   margin-top: 7px;
   padding: 3px 9px;
-  border: 1px dashed rgba(140, 116, 70, 0.45);
+  border: 1px dashed rgba(206, 140, 162, 0.55);
   border-radius: 999px;
   background: transparent;
-  color: #8a6a2c;
+  color: #b0526c;
   font-size: 10.5px;
   line-height: 1.4;
   cursor: pointer;
   transition: background 0.15s ease, border-color 0.15s ease;
 }
 .sched-add:hover {
-  border-color: #b68a35;
-  background: rgba(255, 255, 255, 0.7);
+  border-color: #e17c99;
+  background: rgba(255, 255, 255, 0.78);
 }
 .sched-foot {
   display: flex;
@@ -5291,13 +5374,13 @@ html.page-turning body {
   gap: 8px;
   margin-top: 10px;
   padding-top: 10px;
-  border-top: 1px dashed rgba(165, 143, 99, 0.35);
+  border-top: 1px dashed rgba(216, 160, 178, 0.42);
 }
 .sched-reset {
   padding: 0;
   border: 0;
   background: transparent;
-  color: #9a6a5a;
+  color: #b0687f;
   font-size: 10.5px;
   text-decoration: underline;
   text-underline-offset: 2px;
@@ -5307,21 +5390,21 @@ html.page-turning body {
   min-width: 0;
   padding: 2px 4px;
   border: 0;
-  border-bottom: 1px dashed rgba(160, 130, 80, 0.55);
+  border-bottom: 1px dashed rgba(206, 140, 162, 0.6);
   border-radius: 4px 4px 0 0;
-  background: rgba(255, 255, 255, 0.58);
-  color: #2b2418;
+  background: rgba(255, 255, 255, 0.66);
+  color: #3a2830;
   font-family: inherit;
   outline: none;
 }
 .sched-input:focus {
-  border-bottom-color: #c49332;
+  border-bottom-color: #e17c99;
   border-bottom-style: solid;
   background: #fff;
 }
 .sched-badge-in {
   width: 82px;
-  color: #a33d57;
+  color: #b04a67;
   font-size: 11.5px;
   font-weight: 700;
 }
@@ -5359,18 +5442,24 @@ html.page-turning body {
   font-size: 10px;
   text-align: center;
 }
-.sched-item-note-in {
-  width: 100%;
-  margin-top: 3px;
-  font-size: 10px;
-  line-height: 1.45;
-}
 
 /* ---------- Hero v5 响应式 ---------- */
-@media (max-width: 1023px) {
-  .sched-card {
-    height: auto;
+/* 桌面端：日程卡绝对铺满右栏，行高由左栏 AI 板块决定（卡片不被内容撑高，列表在内部滚动） */
+@media (min-width: 1024px) {
+  .hero-sched-col {
+    position: relative;
     min-height: 0;
+  }
+  .hero-sched-col .sched-card {
+    position: absolute;
+    inset: 0;
+    height: auto;
+  }
+}
+@media (max-width: 1023px) {
+  /* 单列时卡片固定高度，时段列表依然在卡片内上下滑动 */
+  .sched-card {
+    height: 420px;
   }
 }
 @media (max-width: 640px) {
@@ -5378,16 +5467,13 @@ html.page-turning body {
     flex-basis: 100%;
   }
   .ai-stage {
-    height: 312px;
+    height: 300px;
   }
   .ai-slide {
     padding: 12px 13px 10px;
   }
   .ai-chip {
     display: none;
-  }
-  .ai-edge {
-    width: 26px;
   }
   .ai-bar-row {
     grid-template-columns: 70px minmax(0, 1fr) 24px 30px;
@@ -5397,21 +5483,34 @@ html.page-turning body {
     gap: 12px;
   }
   .ai-donut {
-    width: 124px;
-    height: 124px;
+    width: 122px;
+    height: 122px;
   }
   .ai-legend li {
     font-size: 10.5px;
     gap: 5px;
   }
   .ai-mem {
-    gap: 10px;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 4px;
   }
   .ai-mem-side {
-    flex-basis: 104px;
+    display: flex;
+    flex: none;
+    align-items: baseline;
+    flex-wrap: wrap;
+    gap: 4px 8px;
   }
   .ai-mem-rate {
-    font-size: 26px;
+    font-size: 24px;
+  }
+  .ai-mem-rate-lbl,
+  .ai-mem-sub {
+    margin: 0;
+  }
+  .sched-card {
+    height: 400px;
   }
 }
 
@@ -5427,7 +5526,10 @@ html.page-turning body {
   .ai-slide.is-active .ai-mem-line,
   .ai-slide.is-active .ai-mem-dot,
   .ai-slide.is-active .ai-mem-tag,
-  .ai-slide.is-active .ai-donut-seg {
+  .ai-slide.is-active .ai-donut-seg,
+  .ai-slide.is-active .ai-demo-line,
+  .ai-slide.is-active .ai-demo-area,
+  .ai-slide.is-active .ai-demo-dot {
     animation: none;
   }
   .ai-slide.is-active .ai-bar-fill {
@@ -5439,11 +5541,14 @@ html.page-turning body {
   .ai-slide.is-active .ai-col-val,
   .ai-slide.is-active .ai-mem-area,
   .ai-slide.is-active .ai-mem-dot,
-  .ai-slide.is-active .ai-mem-tag {
+  .ai-slide.is-active .ai-mem-tag,
+  .ai-slide.is-active .ai-demo-area,
+  .ai-slide.is-active .ai-demo-dot {
     opacity: 1;
     transform: none;
   }
-  .ai-slide.is-active .ai-mem-line {
+  .ai-slide.is-active .ai-mem-line,
+  .ai-slide.is-active .ai-demo-line {
     stroke-dashoffset: 0;
   }
   .ai-slide.is-active .ai-donut-seg {
