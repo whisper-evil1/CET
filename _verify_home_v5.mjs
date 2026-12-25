@@ -322,6 +322,9 @@ const s = await page.evaluate(() => {
         cssH: Math.round(cb.height),
         mainBefore: main ? getComputedStyle(main, "::before").display : null,
         glow: !!g,
+        glowInAmbient: !!g && !!g.closest(".home-ambient"),
+        glowZ: g ? getComputedStyle(g).zIndex : null,
+        ambientBeforeMain: !!(a && main && a.compareDocumentPosition(main) & Node.DOCUMENT_POSITION_FOLLOWING),
       };
     })(),
     schedBorder: sched ? getComputedStyle(sched).borderTopColor : null,
@@ -334,6 +337,34 @@ const s = await page.evaluate(() => {
     homeStars: document.querySelectorAll(".home-stars, .auth-stars, .home-stars-top").length,
     homeMeteor: [...document.querySelectorAll(".auth-meteor, canvas")].filter((el) => !el.classList.contains("home-ambient-canvas")).length,
     headerSwitch: document.querySelectorAll("header .site-lang, header select").length,
+    homePage: (() => {
+      const h = document.querySelector("header.sticky");
+      if (!hero) return null;
+      const hc = getComputedStyle(hero);
+      const hd = h ? getComputedStyle(h) : null;
+      return {
+        isHomePage: !!document.querySelector(".home-page"),
+        heroBg: hc.backgroundColor,
+        heroBgImg: hc.backgroundImage.slice(0, 300),
+        heroBackdrop: hc.backdropFilter || "none",
+        headerBg: hd ? hd.backgroundColor : null,
+        headerBd: hd ? hd.backdropFilter || "none" : null,
+      };
+    })(),
+    homePage: (() => {
+      const h = document.querySelector("header.sticky");
+      if (!hero) return null;
+      const hc = getComputedStyle(hero);
+      const hd = h ? getComputedStyle(h) : null;
+      return {
+        isHomePage: !!document.querySelector(".home-page"),
+        heroBg: hc.backgroundColor,
+        heroBgImg: hc.backgroundImage.slice(0, 300),
+        heroBackdrop: hc.backdropFilter || "none",
+        headerBg: hd ? hd.backgroundColor : null,
+        headerBd: hd ? hd.backdropFilter || "none" : null,
+      };
+    })(),
     overflowX: document.documentElement.scrollWidth - window.innerWidth,
     kicker: document.querySelector(".ai-deck-kicker")?.textContent,
     titleInDeck: document.querySelector(".ai-deck h2")?.textContent,
@@ -367,6 +398,16 @@ check("连续登录天数为服务端真实数据（历史作答回填 + 今天�
 }
 check("约 N 分钟为任务时长实时合计（默认 10+10+20+15+20 = 75 分钟）", /约 75 分钟/.test(s.schedDate || ""), { date: s.schedDate });
 check("首页环境背景：动态柔光画布铺满视口且不拦截点击，静态纸感光斑已隐藏", s.ambient.exists && s.ambient.pe === "none" && s.ambient.pos === "fixed" && s.ambient.canvasW > 50 && s.ambient.canvasH > 50 && s.ambient.cssW >= 1440 && s.ambient.cssH >= 900 && s.ambient.mainBefore === "none" && s.ambient.glow, s.ambient);
+check("光晕在背景层（与画布同在 .home-ambient、DOM 在 main 之前、无 z-index 抬起），不盖在组件上", s.ambient.glowInAmbient && s.ambient.glowZ === "auto" && s.ambient.ambientBeforeMain === true, { glowInAmbient: s.ambient.glowInAmbient, glowZ: s.ambient.glowZ, ambientBeforeMain: s.ambient.ambientBeforeMain });
+check(
+  "首页组件不透出背景动效：hero 卡为不透明实底且无 backdrop 取样，页头为实色纸底",
+  !!s.homePage && s.homePage.isHomePage &&
+    /^rgb\(/.test(s.homePage.heroBg || "") && !/rgba/.test(s.homePage.heroBg || "") &&
+    /rgb\(255, 254, 251\).*rgb\(251, 247, 239\)/.test(s.homePage.heroBgImg || "") &&
+    s.homePage.heroBackdrop === "none" &&
+    /^rgb\(250, 248, 243\)$/.test(s.homePage.headerBg || "") && s.homePage.headerBd === "none",
+  s.homePage,
+);
 check("日程卡内部可上下滑动（内容高于可视区、overflow-y auto）", s.scroll?.overflowY === "auto" && s.scroll.sh > s.scroll.ch + 10, s.scroll);
 check("1440 无横向溢出", s.overflowX <= 1, { overflowX: s.overflowX });
 
@@ -432,11 +473,11 @@ await page.mouse.move(980, 560, { steps: 6 });
 await sleep(1000);
 const glow2 = await readGlow();
 check(
-  "鼠标光晕：400px 小一圈、饱和暖金黄 multiply（红通道 255 透亮不发灰）、跟随指针",
+  "鼠标光晕：400px 小一圈、浅暖金黄 multiply（红通道 255、比纸底只深一点点）、跟随指针",
   !!glow1 && !!glow2 && glow1.op === "1" && glow2.op === "1" &&
     glow1.size >= 360 && glow1.size <= 460 &&
-    glow1.rgb && glow1.rgb[0] === 255 && glow1.rgb[1] >= 180 && glow1.rgb[1] <= 215 && glow1.rgb[2] >= 80 && glow1.rgb[2] <= 130 &&
-    (glow1.bg || "").includes("rgba(255, 197, 96") && glow1.blend === "multiply" &&
+    glow1.rgb && glow1.rgb[0] === 255 && glow1.rgb[1] >= 195 && glow1.rgb[1] <= 215 && glow1.rgb[2] >= 100 && glow1.rgb[2] <= 125 &&
+    (glow1.bg || "").includes("rgba(255, 200, 108") && glow1.blend === "multiply" &&
     Math.abs(glow1.cx - 500) <= 60 && Math.abs(glow1.cy - 320) <= 60 &&
     Math.abs(glow2.cx - 980) <= 60 && Math.abs(glow2.cy - 560) <= 60 && glow2.cx > glow1.cx + 300,
   { glow1, glow2 },

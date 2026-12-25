@@ -141,6 +141,20 @@ try {
       homeStars: qa(".home-stars, .auth-stars, .home-stars-top").length,
       homeCanvas: qa("canvas").length,
       homeCanvasOther: qa("canvas").filter((c) => !c.classList.contains("home-ambient-canvas")).length,
+      homePage: (() => {
+        const h = q("header.sticky");
+        if (!card) return null;
+        const hc = getComputedStyle(card);
+        const hd = h ? getComputedStyle(h) : null;
+        return {
+          isHomePage: !!q(".home-page"),
+          heroBg: hc.backgroundColor,
+          heroBgImg: hc.backgroundImage.slice(0, 300),
+          heroBackdrop: hc.backdropFilter || "none",
+          headerBg: hd ? hd.backgroundColor : null,
+          headerBd: hd ? hd.backdropFilter || "none" : null,
+        };
+      })(),
       headerLang: qa("header .site-lang, header select").length,
       bodyText: document.body.innerText,
       toolGlass: qa(".tool-glass").length,
@@ -148,7 +162,7 @@ try {
         const a = q(".home-ambient");
         const c = q(".home-ambient-canvas");
         const g = q(".home-ambient-glow");
-        return a && c ? { pe: getComputedStyle(a).pointerEvents, w: c.width, h: c.height, cssW: Math.round(c.getBoundingClientRect().width), glow: !!g, mainBefore: getComputedStyle(q("main"), "::before").display } : { pe: null };
+        return a && c ? { pe: getComputedStyle(a).pointerEvents, w: c.width, h: c.height, cssW: Math.round(c.getBoundingClientRect().width), glow: !!g, glowInAmbient: !!g && g.parentElement === a, glowZ: g ? getComputedStyle(g).zIndex : null, ambientBeforeMain: !!q("main") && !!(a.compareDocumentPosition(q("main")) & Node.DOCUMENT_POSITION_FOLLOWING), mainBefore: getComputedStyle(q("main"), "::before").display } : { pe: null };
       })(),
       sched: {
         title: q(".sched-title")?.textContent?.trim() ?? null,
@@ -188,6 +202,16 @@ try {
   check("日程卡标题为「日程表」，书名/副标题已删", L.sched.title === "日程表" && L.sched.subCount === 0 && L.sched.hasBook === false, { title: L.sched.title, sub: L.sched.subCount, hasBook: L.sched.hasBook });
   check("连续登录为真实天数 + 约 N 分钟为实时合计", /^连续 \d+ 天$/.test(L.sched.streak || "") && /约 \d+ 分钟/.test(L.sched.date || ""), { streak: L.sched.streak, date: L.sched.date });
   check("首页环境背景：柔光画布铺满视口不挡点击、静态光斑隐藏、光晕层存在", L.ambient.pe === "none" && L.ambient.w > 50 && L.ambient.cssW >= 1440 && L.ambient.glow && L.ambient.mainBefore === "none", L.ambient);
+  check("光晕在背景层（同在 .home-ambient、DOM 在 main 之前、无 z-index），不盖组件", L.ambient.glowInAmbient === true && L.ambient.glowZ === "auto" && L.ambient.ambientBeforeMain === true, { glowInAmbient: L.ambient.glowInAmbient, glowZ: L.ambient.glowZ, ambientBeforeMain: L.ambient.ambientBeforeMain });
+  check(
+    "首页组件不透出背景动效：hero 卡不透明实底且无 backdrop 取样，页头实色纸底",
+    !!L.homePage && L.homePage.isHomePage &&
+      /^rgb\(/.test(L.homePage.heroBg || "") && !/rgba/.test(L.homePage.heroBg || "") &&
+      /rgb\(255, 254, 251\).*rgb\(251, 247, 239\)/.test(L.homePage.heroBgImg || "") &&
+      L.homePage.heroBackdrop === "none" &&
+      /^rgb\(250, 248, 243\)$/.test(L.homePage.headerBg || "") && L.homePage.headerBd === "none",
+    L.homePage,
+  );
   const motion = await home.evaluate(async () => {
     const c = document.querySelector(".home-ambient-canvas");
     if (!c || !c.width) return null;
@@ -283,10 +307,10 @@ try {
   await sleep(900);
   const glowB = await readGlowLive();
   check(
-    "鼠标光晕：400px 小一圈、饱和暖金（红通道 255 不发灰）且跟随指针移动",
+    "鼠标光晕：400px 小一圈、浅暖金（红通道 255、只比纸底深一点）且跟随指针移动",
     !!glowA && !!glowB && glowA.op === "1" && glowB.op === "1" &&
       glowA.size === 400 && glowA.blend === "multiply" &&
-      !!glowA.rgb && glowA.rgb[0] === 255 && glowA.rgb[1] >= 180 && glowA.rgb[1] <= 215 && glowA.rgb[2] >= 80 && glowA.rgb[2] <= 130 &&
+      !!glowA.rgb && glowA.rgb[0] === 255 && glowA.rgb[1] >= 195 && glowA.rgb[1] <= 215 && glowA.rgb[2] >= 100 && glowA.rgb[2] <= 125 &&
       Math.abs(glowB.cx - 1100) <= 80 && Math.abs(glowB.cy - 620) <= 80 && glowB.cx !== glowA.cx,
     { glowA, glowB },
   );

@@ -5,12 +5,13 @@ import { useEffect, useRef } from "react";
 /**
  * 首页环境背景（纯装饰，pointer-events: none，不挡任何点击）。
  *
- * 1) 底层 canvas：6 团有机形状的暖色柔光（琥珀/粉/金/淡蓝/杏），每团由 10 个控制点的闭合曲线
+ * 1) 底层 canvas：6 团有机形状的浅暖色柔光（浅杏/浅粉/奶黄/浅桃/蜜金/米黄），每团由 10 个控制点的闭合曲线
  *    围成，半径受多条不同频率的正弦叠加驱动持续变形，位置按 10~25 秒周期漂移并带横向风摆，
  *    整幅画面像被风吹动的画布在流动；低分辨率作画再拉满全屏，每帧只是 6 次模糊填充，
  *    几乎不占 GPU（不支持 ctx.filter 的内核退化为同节奏的径向渐变椭圆）。
- * 2) 独立一层的暖黄光晕：跟着鼠标走（约 400px），用饱和金黄做 multiply —— 红色通道保持 255、
- *    只压绿蓝通道，白卡上是透亮的暖金而不是灰调；缓动跟随，鼠标离开窗口淡出；触屏不显示。
+ * 2) 暖黄光晕：跟着鼠标走（约 400px），和画布同处 .home-ambient 这一背景层（z-index:0，
+ *    在正文/卡片之下，不会盖在组件上形成阴影）；饱和金黄 multiply 只轻压背景的绿蓝通道，
+ *    纸底上是比背景略深一点的暖黄；缓动跟随，鼠标离开窗口淡出；触屏不显示。
  * 减少动态偏好时只画一帧静态柔光，不跑动画循环；标签页隐藏时停表。
  */
 
@@ -34,12 +35,12 @@ type Blob = {
 };
 
 const BLOBS: Blob[] = [
-  { rgb: [242, 196, 130], alpha: 0.42, baseX: 0.2, baseY: 0.26, ampX: 0.2, ampY: 0.16, rad: 0.42, sx: 1.2, sy: 0.82, speed: 1.2, phase: 0.3 },
-  { rgb: [240, 176, 186], alpha: 0.34, baseX: 0.8, baseY: 0.2, ampX: 0.18, ampY: 0.18, rad: 0.36, sx: 0.9, sy: 1.12, speed: 1.0, phase: 1.7 },
-  { rgb: [247, 214, 134], alpha: 0.4, baseX: 0.62, baseY: 0.72, ampX: 0.2, ampY: 0.15, rad: 0.44, sx: 1.18, sy: 0.8, speed: 0.9, phase: 3.1 },
-  { rgb: [176, 206, 228], alpha: 0.3, baseX: 0.15, baseY: 0.82, ampX: 0.16, ampY: 0.12, rad: 0.35, sx: 1.05, sy: 0.9, speed: 1.15, phase: 4.4 },
-  { rgb: [240, 184, 136], alpha: 0.36, baseX: 0.5, baseY: 0.05, ampX: 0.24, ampY: 0.07, rad: 0.34, sx: 1.35, sy: 0.72, speed: 1.4, phase: 5.6 },
-  { rgb: [248, 228, 180], alpha: 0.38, baseX: 0.9, baseY: 0.68, ampX: 0.1, ampY: 0.18, rad: 0.31, sx: 0.92, sy: 1.14, speed: 1.5, phase: 2.4 },
+  { rgb: [252, 230, 204], alpha: 0.24, baseX: 0.2, baseY: 0.26, ampX: 0.2, ampY: 0.16, rad: 0.42, sx: 1.2, sy: 0.82, speed: 1.2, phase: 0.3 },
+  { rgb: [251, 226, 226], alpha: 0.2, baseX: 0.8, baseY: 0.2, ampX: 0.18, ampY: 0.18, rad: 0.36, sx: 0.9, sy: 1.12, speed: 1.0, phase: 1.7 },
+  { rgb: [253, 241, 214], alpha: 0.24, baseX: 0.62, baseY: 0.72, ampX: 0.2, ampY: 0.15, rad: 0.44, sx: 1.18, sy: 0.8, speed: 0.9, phase: 3.1 },
+  { rgb: [252, 231, 217], alpha: 0.2, baseX: 0.15, baseY: 0.82, ampX: 0.16, ampY: 0.12, rad: 0.35, sx: 1.05, sy: 0.9, speed: 1.15, phase: 4.4 },
+  { rgb: [252, 233, 206], alpha: 0.2, baseX: 0.5, baseY: 0.05, ampX: 0.24, ampY: 0.07, rad: 0.34, sx: 1.35, sy: 0.72, speed: 1.4, phase: 5.6 },
+  { rgb: [253, 244, 228], alpha: 0.22, baseX: 0.9, baseY: 0.68, ampX: 0.1, ampY: 0.18, rad: 0.31, sx: 0.92, sy: 1.14, speed: 1.5, phase: 2.4 },
 ];
 
 /** 位置：主漂移 + 反向慢摆 + 横向风摆（快一档的细波），周期 10~25 秒，肉眼能清楚看到在流 */
@@ -47,13 +48,13 @@ function centerOf(b: Blob, w: number, h: number, t: number) {
   const s = b.speed;
   const cx =
     (b.baseX +
-      Math.sin(t * 0.42 * s + b.phase) * b.ampX * 0.7 +
-      Math.sin(t * 0.21 * s + b.phase * 1.9) * b.ampX * 0.4 +
-      Math.sin(t * 0.9 * s + b.phase * 0.6) * b.ampX * 0.06) * w;
+      Math.sin(t * 0.52 * s + b.phase) * b.ampX * 0.72 +
+      Math.sin(t * 0.27 * s + b.phase * 1.9) * b.ampX * 0.42 +
+      Math.sin(t * 1.05 * s + b.phase * 0.6) * b.ampX * 0.09) * w;
   const cy =
     (b.baseY +
-      Math.cos(t * 0.34 * s + b.phase * 1.3) * b.ampY * 0.7 +
-      Math.sin(t * 0.17 * s + b.phase) * b.ampY * 0.4) * h;
+      Math.cos(t * 0.42 * s + b.phase * 1.3) * b.ampY * 0.72 +
+      Math.sin(t * 0.22 * s + b.phase) * b.ampY * 0.42) * h;
   return { cx, cy };
 }
 
@@ -68,9 +69,9 @@ function outline(b: Blob, t: number, w: number, h: number): Array<[number, numbe
     const a = (i / MORPH_POINTS) * Math.PI * 2;
     const wob =
       1 +
-      0.24 * Math.sin(t * 0.62 * s + b.phase + i * 1.7) +
-      0.17 * Math.sin(t * 0.95 * s + b.phase * 1.9 + i * 0.9) +
-      0.1 * Math.sin(t * 0.31 * s + b.phase * 0.4 + i * 2.4);
+      0.3 * Math.sin(t * 0.74 * s + b.phase + i * 1.7) +
+      0.22 * Math.sin(t * 1.08 * s + b.phase * 1.9 + i * 0.9) +
+      0.12 * Math.sin(t * 0.37 * s + b.phase * 0.4 + i * 2.4);
     const r = base * wob;
     pts.push([cx + Math.cos(a) * r * b.sx, cy + Math.sin(a) * r * b.sy]);
   }
@@ -232,13 +233,11 @@ export function HomeAmbient() {
   }, []);
 
   return (
-    <>
-      <div className="home-ambient" aria-hidden="true" data-home-ambient>
-        <canvas ref={canvasRef} className="home-ambient-canvas" />
-      </div>
-      {/* 光晕单独一层（z-index 5）：压在内容之上、页头之下；饱和金黄 multiply 只把白底/纸底
-          染成透亮暖金（红色通道保持 255，不是灰调），指针事件穿透，文字仍清晰。 */}
+    <div className="home-ambient" aria-hidden="true" data-home-ambient>
+      <canvas ref={canvasRef} className="home-ambient-canvas" />
+      {/* 光晕放在同一背景层（容器 z-index:0，DOM 在 main 之前）：永远在卡片/文字下面，
+          只染背景纸底，不会盖在组件上压出阴影；饱和金黄 multiply 让纸底略深一点、偏暖不透灰。 */}
       <span ref={glowRef} className="home-ambient-glow" aria-hidden="true" />
-    </>
+    </div>
   );
 }

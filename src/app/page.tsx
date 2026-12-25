@@ -123,7 +123,7 @@ export default async function HomePage({
 
   return (
     <SiteLangProvider>
-      <div className="min-h-screen relative">
+      <div className="home-page min-h-screen relative">
         <HomeAmbient />
         <SiteHeader active="home" />
         <HomeBody

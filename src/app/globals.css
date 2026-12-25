@@ -4934,9 +4934,10 @@ html.page-turning body {
   animation-delay: 900ms;
 }
 
-/* ---------- 首页环境背景：随风改形状的柔光画布 + 跟随鼠标的暖黄光晕 ----------
+/* ---------- 首页环境背景：随风改形状的浅暖色柔光画布 + 跟随鼠标的暖黄光晕 ----------
    canvas 低分辨率作画再拉满全屏（见 home-ambient.tsx），z-index:0 压在正文之下、纸底之上；
-   首页的静态纸感光斑（.glass-scope--paper::before）改由这层画布承担，其它纸感页不受影响。 */
+   首页的静态纸感光斑（.glass-scope--paper::before）改由这层画布承担，其它纸感页不受影响。
+   画布与光晕整层都在卡片下面：光晕只染背景，不压组件。 */
 .home-ambient {
   position: fixed;
   inset: 0;
@@ -4951,26 +4952,43 @@ html.page-turning body {
   width: 100%;
   height: 100%;
 }
-/* 光晕收小到 400px（原 660px 一大坨）；颜色改为饱和金黄并保持 multiply：
-   rgb(255,203,104) 的红色通道是 255，叠在近白卡片/纸底上只压绿蓝通道，
-   得到透亮的暖金（约 #ffe2ad）而不是发灰的米色；透明过渡 74% 就收完，边缘不拖泥带水。 */
+/* 光晕和画布同在 .home-ambient（z-index:0、DOM 在正文之前）里，所以永远在卡片/文字下面，
+   只影响背景纸底，不会再盖到组件上压出一片阴影。
+   尺寸 400px；饱和金黄 multiply（红通道 255 只轻压绿蓝通道）让纸底比周围略深一点点、偏暖不发灰；
+   透明过渡 74% 就收完，边缘利落。 */
 .home-ambient-glow {
   position: fixed;
   left: 0;
   top: 0;
-  z-index: 5;
   width: 400px;
   height: 400px;
   border-radius: 50%;
   opacity: 0;
   pointer-events: none;
-  background: radial-gradient(circle, rgba(255, 203, 104, 0.52) 0%, rgba(255, 197, 96, 0.26) 38%, rgba(255, 197, 96, 0) 74%);
+  background: radial-gradient(circle, rgba(255, 206, 118, 0.46) 0%, rgba(255, 200, 108, 0.22) 38%, rgba(255, 200, 108, 0) 74%);
   mix-blend-mode: multiply;
   transition: opacity 0.4s ease;
   will-change: transform;
 }
 .home-main.glass-scope--paper::before {
   display: none;
+}
+/* 首页：背景动效（柔光画布 + 鼠标光晕）整层都在组件下面，组件自身也不透出下层——
+   hero 玻璃卡改成不透明暖纸底并关掉 backdrop 取样，页头用实色纸底；
+   其它页面仍是原来的半透明玻璃 / 毛玻璃，不受影响。 */
+.home-page > header.sticky {
+  background-color: var(--color-paper);
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+.home-main .hero-paper.glass-card {
+  background-color: #fffdf9;
+  background-image:
+    radial-gradient(120% 90% at 8% 0%, rgba(166, 57, 43, 0.07) 0%, transparent 55%),
+    radial-gradient(90% 80% at 100% 10%, rgba(58, 95, 120, 0.08) 0%, transparent 60%),
+    linear-gradient(155deg, #fffefb 0%, #fbf7ef 52%, #fdfaf5 100%);
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
 }
 @media (max-width: 640px), (pointer: coarse) {
   .home-ambient-glow {
