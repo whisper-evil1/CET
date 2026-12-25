@@ -188,6 +188,28 @@ try {
   check("日程卡标题为「日程表」，书名/副标题已删", L.sched.title === "日程表" && L.sched.subCount === 0 && L.sched.hasBook === false, { title: L.sched.title, sub: L.sched.subCount, hasBook: L.sched.hasBook });
   check("连续登录为真实天数 + 约 N 分钟为实时合计", /^连续 \d+ 天$/.test(L.sched.streak || "") && /约 \d+ 分钟/.test(L.sched.date || ""), { streak: L.sched.streak, date: L.sched.date });
   check("首页环境背景：柔光画布铺满视口不挡点击、静态光斑隐藏、光晕层存在", L.ambient.pe === "none" && L.ambient.w > 50 && L.ambient.cssW >= 1440 && L.ambient.glow && L.ambient.mainBefore === "none", L.ambient);
+  const motion = await home.evaluate(async () => {
+    const c = document.querySelector(".home-ambient-canvas");
+    if (!c || !c.width) return null;
+    const snap = () => {
+      const o = document.createElement("canvas");
+      o.width = c.width; o.height = c.height;
+      const x = o.getContext("2d");
+      x.drawImage(c, 0, 0);
+      return x.getImageData(0, 0, c.width, c.height).data;
+    };
+    const a = snap();
+    await new Promise((r) => setTimeout(r, 1200));
+    const b = snap();
+    let changed = 0, sum = 0, n = 0;
+    for (let i = 0; i < a.length; i += 4) {
+      const d = Math.abs(a[i] - b[i]) + Math.abs(a[i + 1] - b[i + 1]) + Math.abs(a[i + 2] - b[i + 2]) + Math.abs(a[i + 3] - b[i + 3]);
+      if (d > 24) changed++;
+      sum += d; n++;
+    }
+    return { w: c.width, h: c.height, changedRatio: +(changed / n).toFixed(3), meanDiff: +(sum / n / 4).toFixed(2) };
+  });
+  check("线上背景风吹画布动态明显（1.2s 内 ≥30% 像素显著变化）", !!motion && motion.changedRatio >= 0.3 && motion.meanDiff >= 3, motion);
   check("日程时段为 早上/中午/晚上 三段", JSON.stringify(L.sched.parts) === JSON.stringify(["早上", "中午", "晚上"]), L.sched.parts);
   check("日程 5 项任务且无备注小字", L.sched.items === 5 && L.sched.notes === 0, { items: L.sched.items, notes: L.sched.notes });
   const scrolled = await home.evaluate(() => {
@@ -241,21 +263,33 @@ try {
   check("悬停舞台暂停自动轮播", hoverA === hoverB, { hoverA, hoverB });
 
   // 鼠标光晕跟随：移到舞台中心后光晕出现并落在指针附近
-  const glowA = await home.evaluate(() => {
+  const readGlowLive = () => home.evaluate(() => {
     const g = document.querySelector(".home-ambient-glow");
     if (!g) return null;
     const r = g.getBoundingClientRect();
-    return { op: getComputedStyle(g).opacity, cx: Math.round(r.left + r.width / 2), cy: Math.round(r.top + r.height / 2) };
+    const cs = getComputedStyle(g);
+    const m = (cs.backgroundImage || "").match(/rgba?\((\d+),\s*(\d+),\s*(\d+)/);
+    return {
+      op: cs.opacity,
+      cx: Math.round(r.left + r.width / 2),
+      cy: Math.round(r.top + r.height / 2),
+      size: Math.round(r.width),
+      blend: cs.mixBlendMode,
+      rgb: m ? [Number(m[1]), Number(m[2]), Number(m[3])] : null,
+    };
   });
+  const glowA = await readGlowLive();
   await home.mouse.move(1100, 620, { steps: 6 });
   await sleep(900);
-  const glowB = await home.evaluate(() => {
-    const g = document.querySelector(".home-ambient-glow");
-    if (!g) return null;
-    const r = g.getBoundingClientRect();
-    return { op: getComputedStyle(g).opacity, cx: Math.round(r.left + r.width / 2), cy: Math.round(r.top + r.height / 2) };
-  });
-  check("鼠标光晕出现并跟随指针移动", !!glowA && !!glowB && glowA.op === "1" && glowB.op === "1" && Math.abs(glowB.cx - 1100) <= 80 && Math.abs(glowB.cy - 620) <= 80 && glowB.cx !== glowA.cx, { glowA, glowB });
+  const glowB = await readGlowLive();
+  check(
+    "鼠标光晕：400px 小一圈、饱和暖金（红通道 255 不发灰）且跟随指针移动",
+    !!glowA && !!glowB && glowA.op === "1" && glowB.op === "1" &&
+      glowA.size === 400 && glowA.blend === "multiply" &&
+      !!glowA.rgb && glowA.rgb[0] === 255 && glowA.rgb[1] >= 180 && glowA.rgb[1] <= 215 && glowA.rgb[2] >= 80 && glowA.rgb[2] <= 130 &&
+      Math.abs(glowB.cx - 1100) <= 80 && Math.abs(glowB.cy - 620) <= 80 && glowB.cx !== glowA.cx,
+    { glowA, glowB },
+  );
 
   // 后面逐张点圆点验入场动画：先把鼠标移回舞台中心，让悬停暂停重新生效（否则 4.6s 自动轮播可能在采样中途切走当前图）
   {

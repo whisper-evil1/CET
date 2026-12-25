@@ -5,15 +5,17 @@ import { useEffect, useRef } from "react";
 /**
  * 首页环境背景（纯装饰，pointer-events: none，不挡任何点击）。
  *
- * 1) 底层 canvas：几团很大的柔光，位置与椭圆长短轴由多条不同频率的正弦叠加驱动，
- *    像一块画布被风慢慢吹着、形状一直在变；只在 1/5 分辨率上作画再拉满全屏，
- *    每帧只是 5 个径向渐变，几乎不占 GPU。
- * 2) 独立一层的暖黄光晕：跟着鼠标走（比米白纸底略深一点点），缓动跟随，鼠标离开窗口淡出；
- *    压在内容之上用 multiply 混合，玻璃卡上也能看到；触屏设备不显示。
+ * 1) 底层 canvas：6 团有机形状的暖色柔光（琥珀/粉/金/淡蓝/杏），每团由 10 个控制点的闭合曲线
+ *    围成，半径受多条不同频率的正弦叠加驱动持续变形，位置按 10~25 秒周期漂移并带横向风摆，
+ *    整幅画面像被风吹动的画布在流动；低分辨率作画再拉满全屏，每帧只是 6 次模糊填充，
+ *    几乎不占 GPU（不支持 ctx.filter 的内核退化为同节奏的径向渐变椭圆）。
+ * 2) 独立一层的暖黄光晕：跟着鼠标走（约 400px），用饱和金黄做 multiply —— 红色通道保持 255、
+ *    只压绿蓝通道，白卡上是透亮的暖金而不是灰调；缓动跟随，鼠标离开窗口淡出；触屏不显示。
  * 减少动态偏好时只画一帧静态柔光，不跑动画循环；标签页隐藏时停表。
  */
 
-const SCALE = 0.2;
+const SCALE = 0.25;
+const MORPH_POINTS = 10;
 
 type Blob = {
   rgb: [number, number, number];
@@ -23,39 +25,99 @@ type Blob = {
   baseY: number;
   ampX: number;
   ampY: number;
-  /** 半径（相对视口长边） */
+  /** 基准半径（相对视口长边）与横纵拉扁系数 */
   rad: number;
+  sx: number;
+  sy: number;
   speed: number;
   phase: number;
 };
 
 const BLOBS: Blob[] = [
-  { rgb: [246, 205, 150], alpha: 0.5, baseX: 0.24, baseY: 0.3, ampX: 0.16, ampY: 0.12, rad: 0.52, speed: 1.0, phase: 0.3 },
-  { rgb: [244, 196, 204], alpha: 0.44, baseX: 0.78, baseY: 0.22, ampX: 0.14, ampY: 0.14, rad: 0.48, speed: 0.8, phase: 1.7 },
-  { rgb: [247, 228, 170], alpha: 0.5, baseX: 0.62, baseY: 0.72, ampX: 0.18, ampY: 0.12, rad: 0.55, speed: 0.6, phase: 3.1 },
-  { rgb: [198, 217, 231], alpha: 0.38, baseX: 0.16, baseY: 0.82, ampX: 0.12, ampY: 0.1, rad: 0.45, speed: 0.7, phase: 4.4 },
-  { rgb: [232, 210, 180], alpha: 0.32, baseX: 0.5, baseY: 0.05, ampX: 0.2, ampY: 0.06, rad: 0.4, speed: 0.5, phase: 5.6 },
+  { rgb: [242, 196, 130], alpha: 0.42, baseX: 0.2, baseY: 0.26, ampX: 0.2, ampY: 0.16, rad: 0.42, sx: 1.2, sy: 0.82, speed: 1.2, phase: 0.3 },
+  { rgb: [240, 176, 186], alpha: 0.34, baseX: 0.8, baseY: 0.2, ampX: 0.18, ampY: 0.18, rad: 0.36, sx: 0.9, sy: 1.12, speed: 1.0, phase: 1.7 },
+  { rgb: [247, 214, 134], alpha: 0.4, baseX: 0.62, baseY: 0.72, ampX: 0.2, ampY: 0.15, rad: 0.44, sx: 1.18, sy: 0.8, speed: 0.9, phase: 3.1 },
+  { rgb: [176, 206, 228], alpha: 0.3, baseX: 0.15, baseY: 0.82, ampX: 0.16, ampY: 0.12, rad: 0.35, sx: 1.05, sy: 0.9, speed: 1.15, phase: 4.4 },
+  { rgb: [240, 184, 136], alpha: 0.36, baseX: 0.5, baseY: 0.05, ampX: 0.24, ampY: 0.07, rad: 0.34, sx: 1.35, sy: 0.72, speed: 1.4, phase: 5.6 },
+  { rgb: [248, 228, 180], alpha: 0.38, baseX: 0.9, baseY: 0.68, ampX: 0.1, ampY: 0.18, rad: 0.31, sx: 0.92, sy: 1.14, speed: 1.5, phase: 2.4 },
 ];
 
-function drawBlob(ctx: CanvasRenderingContext2D, w: number, h: number, b: Blob, t: number) {
-  const maxR = Math.max(w, h);
-  const sp = b.speed;
-  // 位置：两条慢波 + 一条快一点的细波，路径不会循环得一眼看出来
-  const cx = (b.baseX + Math.sin(t * 0.09 * sp + b.phase) * b.ampX + Math.sin(t * 0.21 * sp + b.phase * 2) * b.ampX * 0.35) * w;
-  const cy = (b.baseY + Math.cos(t * 0.07 * sp + b.phase * 1.3) * b.ampY + Math.sin(t * 0.17 * sp + b.phase) * b.ampY * 0.35) * h;
-  // 形状：长短轴各自呼吸 + 整体缓慢旋转，像布面被风推着改形状
-  const rx = b.rad * maxR * (0.88 + 0.16 * Math.sin(t * 0.11 * sp + b.phase * 0.7));
-  const ry = b.rad * maxR * (0.72 + 0.22 * Math.cos(t * 0.13 * sp + b.phase * 1.1));
-  const rot = 0.5 * Math.sin(t * 0.05 * sp + b.phase);
-  const [r, g, bl] = b.rgb;
+/** 位置：主漂移 + 反向慢摆 + 横向风摆（快一档的细波），周期 10~25 秒，肉眼能清楚看到在流 */
+function centerOf(b: Blob, w: number, h: number, t: number) {
+  const s = b.speed;
+  const cx =
+    (b.baseX +
+      Math.sin(t * 0.42 * s + b.phase) * b.ampX * 0.7 +
+      Math.sin(t * 0.21 * s + b.phase * 1.9) * b.ampX * 0.4 +
+      Math.sin(t * 0.9 * s + b.phase * 0.6) * b.ampX * 0.06) * w;
+  const cy =
+    (b.baseY +
+      Math.cos(t * 0.34 * s + b.phase * 1.3) * b.ampY * 0.7 +
+      Math.sin(t * 0.17 * s + b.phase) * b.ampY * 0.4) * h;
+  return { cx, cy };
+}
 
+/** 有机轮廓：半径绕一圈受 3 条不同频率的正弦驱动，边界持续推拉，像布面被风顶着改形状 */
+function outline(b: Blob, t: number, w: number, h: number): Array<[number, number]> {
+  const maxR = Math.max(w, h);
+  const s = b.speed;
+  const { cx, cy } = centerOf(b, w, h, t);
+  const base = b.rad * maxR;
+  const pts: Array<[number, number]> = [];
+  for (let i = 0; i < MORPH_POINTS; i++) {
+    const a = (i / MORPH_POINTS) * Math.PI * 2;
+    const wob =
+      1 +
+      0.24 * Math.sin(t * 0.62 * s + b.phase + i * 1.7) +
+      0.17 * Math.sin(t * 0.95 * s + b.phase * 1.9 + i * 0.9) +
+      0.1 * Math.sin(t * 0.31 * s + b.phase * 0.4 + i * 2.4);
+    const r = base * wob;
+    pts.push([cx + Math.cos(a) * r * b.sx, cy + Math.sin(a) * r * b.sy]);
+  }
+  return pts;
+}
+
+/** 相邻点取中点作锚点、原点作控制点的二次曲线，闭合后没有尖角 */
+function tracePath(ctx: CanvasRenderingContext2D, pts: Array<[number, number]>) {
+  const n = pts.length;
+  const mid = (a: [number, number], b: [number, number]): [number, number] => [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
+  ctx.beginPath();
+  const start = mid(pts[n - 1], pts[0]);
+  ctx.moveTo(start[0], start[1]);
+  for (let i = 0; i < n; i++) {
+    const p = pts[i];
+    const m = mid(p, pts[(i + 1) % n]);
+    ctx.quadraticCurveTo(p[0], p[1], m[0], m[1]);
+  }
+  ctx.closePath();
+}
+
+function drawBlob(ctx: CanvasRenderingContext2D, w: number, h: number, b: Blob, t: number, canBlur: boolean) {
+  const [r, g, bl] = b.rgb;
+  if (canBlur) {
+    const pts = outline(b, t, w, h);
+    const maxR = Math.max(w, h);
+    ctx.save();
+    // 低分辨率画布上 blur 12~20px ≈ 屏幕上 50~80px 的柔边：轮廓形状看得清，交叠处又有水墨过渡
+    ctx.filter = `blur(${Math.max(4, maxR * 0.045).toFixed(1)}px)`;
+    ctx.fillStyle = `rgba(${r},${g},${bl},${b.alpha})`;
+    tracePath(ctx, pts);
+    ctx.fill();
+    ctx.restore();
+    return;
+  }
+  // 不支持 ctx.filter 的内核：同中心/同节奏的径向渐变椭圆，动态不丢、只是边缘更圆润
+  const { cx, cy } = centerOf(b, w, h, t);
+  const s = b.speed;
+  const base = b.rad * Math.max(w, h);
+  const rx = base * b.sx * (1 + 0.2 * Math.sin(t * 0.62 * s + b.phase));
+  const ry = base * b.sy * (1 + 0.2 * Math.cos(t * 0.71 * s + b.phase));
   ctx.save();
   ctx.translate(cx, cy);
-  ctx.rotate(rot);
   ctx.scale(rx, ry);
   const grad = ctx.createRadialGradient(0, 0, 0, 0, 0, 1);
   grad.addColorStop(0, `rgba(${r},${g},${bl},${b.alpha})`);
-  grad.addColorStop(0.5, `rgba(${r},${g},${bl},${b.alpha * 0.55})`);
+  grad.addColorStop(0.55, `rgba(${r},${g},${bl},${b.alpha * 0.6})`);
   grad.addColorStop(1, `rgba(${r},${g},${bl},0)`);
   ctx.fillStyle = grad;
   ctx.beginPath();
@@ -75,6 +137,7 @@ export function HomeAmbient() {
     const ctx = canvas.getContext("2d");
     if (!ctx) return;
     const reduce = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false;
+    const canBlur = typeof ctx.filter === "string";
 
     let w = 2;
     let h = 2;
@@ -100,11 +163,11 @@ export function HomeAmbient() {
     const paint = (now: number) => {
       const t = (now - t0) / 1000;
       ctx.clearRect(0, 0, w, h);
-      for (const b of BLOBS) drawBlob(ctx, w, h, b, t);
+      for (const b of BLOBS) drawBlob(ctx, w, h, b, t, canBlur);
       if (glow) {
         if (!reduce) {
-          gx += (tx - gx) * 0.12;
-          gy += (ty - gy) * 0.12;
+          gx += (tx - gx) * 0.14;
+          gy += (ty - gy) * 0.14;
         }
         glow.style.transform = `translate3d(${gx.toFixed(1)}px, ${gy.toFixed(1)}px, 0) translate(-50%, -50%)`;
         glow.style.opacity = glowOn ? "1" : "0";
@@ -173,8 +236,8 @@ export function HomeAmbient() {
       <div className="home-ambient" aria-hidden="true" data-home-ambient>
         <canvas ref={canvasRef} className="home-ambient-canvas" />
       </div>
-      {/* 光晕单独一层（z-index 5）：压在内容之上、页头之下，用 multiply 只把底色与卡片压暖一点，
-          指针事件穿透，文字对比几乎不变；这样鼠标移到玻璃卡上也能看到光晕跟着走。 */}
+      {/* 光晕单独一层（z-index 5）：压在内容之上、页头之下；饱和金黄 multiply 只把白底/纸底
+          染成透亮暖金（红色通道保持 255，不是灰调），指针事件穿透，文字仍清晰。 */}
       <span ref={glowRef} className="home-ambient-glow" aria-hidden="true" />
     </>
   );

@@ -380,19 +380,50 @@ const scrollTest = await page.evaluate(() => {
 });
 check("日程滚动区可实际滚动（scrollTop 生效）", scrollTest && scrollTest.after > 10, scrollTest);
 
-/* 背景柔光持续改变形状：隔 700ms 两帧画面不同 */
-const frameA = await page.evaluate(() => document.querySelector(".home-ambient-canvas").toDataURL());
-await sleep(700);
-const frameB = await page.evaluate(() => document.querySelector(".home-ambient-canvas").toDataURL());
-check("背景柔光持续变形（两帧画面不同）", frameA.length > 1000 && frameB.length > 1000 && frameA !== frameB, { lenA: frameA.length, lenB: frameB.length });
+/* 背景风吹画布：隔 1.2s 抽两帧算像素差——变形足够明显时大面积像素都在变，而不是只有边缘一点点 */
+const motion = await page.evaluate(async () => {
+  const c = document.querySelector(".home-ambient-canvas");
+  if (!c || !c.width) return null;
+  const snap = () => {
+    const o = document.createElement("canvas");
+    o.width = c.width;
+    o.height = c.height;
+    const x = o.getContext("2d");
+    x.drawImage(c, 0, 0);
+    return x.getImageData(0, 0, c.width, c.height).data;
+  };
+  const a = snap();
+  await new Promise((r) => setTimeout(r, 1200));
+  const b = snap();
+  let changed = 0;
+  let sum = 0;
+  let n = 0;
+  for (let i = 0; i < a.length; i += 4) {
+    const d = Math.abs(a[i] - b[i]) + Math.abs(a[i + 1] - b[i + 1]) + Math.abs(a[i + 2] - b[i + 2]) + Math.abs(a[i + 3] - b[i + 3]);
+    if (d > 24) changed++;
+    sum += d;
+    n++;
+  }
+  return { w: c.width, h: c.height, changedRatio: +(changed / n).toFixed(3), meanDiff: +(sum / n / 4).toFixed(2) };
+});
+check("背景风吹画布动态明显（1.2s 内 ≥30% 像素显著变化、平均通道差 ≥3）", !!motion && motion.changedRatio >= 0.3 && motion.meanDiff >= 3, motion);
 
-/* 鼠标光晕：移到两处，光晕出现并跟过去 */
+/* 鼠标光晕：小一圈的透亮暖金（400px、饱和金黄 multiply、红色通道 255 不发灰），移到哪跟到哪 */
 const readGlow = () => page.evaluate(() => {
   const g = document.querySelector(".home-ambient-glow");
   if (!g) return null;
   const r = g.getBoundingClientRect();
-  const bg = getComputedStyle(g).backgroundImage;
-  return { op: getComputedStyle(g).opacity, cx: Math.round(r.left + r.width / 2), cy: Math.round(r.top + r.height / 2), bg: bg.slice(0, 160), size: Math.round(r.width) };
+  const cs = getComputedStyle(g);
+  const m = (cs.backgroundImage || "").match(/rgba?\((\d+),\s*(\d+),\s*(\d+)/);
+  return {
+    op: cs.opacity,
+    cx: Math.round(r.left + r.width / 2),
+    cy: Math.round(r.top + r.height / 2),
+    bg: (cs.backgroundImage || "").slice(0, 160),
+    rgb: m ? [Number(m[1]), Number(m[2]), Number(m[3])] : null,
+    blend: cs.mixBlendMode,
+    size: Math.round(r.width),
+  };
 });
 await page.mouse.move(500, 320, { steps: 4 });
 await sleep(700);
@@ -401,9 +432,11 @@ await page.mouse.move(980, 560, { steps: 6 });
 await sleep(1000);
 const glow2 = await readGlow();
 check(
-  "鼠标光晕跟随指针（暖黄、比纸底略深；移到哪跟到哪）",
-  !!glow1 && !!glow2 && glow1.op === "1" && glow2.op === "1" && glow1.size >= 400 &&
-    /rgba\(226, 197, 138/.test(glow1.bg || "") &&
+  "鼠标光晕：400px 小一圈、饱和暖金黄 multiply（红通道 255 透亮不发灰）、跟随指针",
+  !!glow1 && !!glow2 && glow1.op === "1" && glow2.op === "1" &&
+    glow1.size >= 360 && glow1.size <= 460 &&
+    glow1.rgb && glow1.rgb[0] === 255 && glow1.rgb[1] >= 180 && glow1.rgb[1] <= 215 && glow1.rgb[2] >= 80 && glow1.rgb[2] <= 130 &&
+    (glow1.bg || "").includes("rgba(255, 197, 96") && glow1.blend === "multiply" &&
     Math.abs(glow1.cx - 500) <= 60 && Math.abs(glow1.cy - 320) <= 60 &&
     Math.abs(glow2.cx - 980) <= 60 && Math.abs(glow2.cy - 560) <= 60 && glow2.cx > glow1.cx + 300,
   { glow1, glow2 },
