@@ -4324,7 +4324,7 @@ html.page-turning body {
 }
 
 /* 学习线卡片左上角的大字印（词 / 读 / 写）：去掉原来的方块与描边，只留浅色大字，
-   圆体、从卡片左上角探出一点、默认略倾斜；鼠标移到卡片上时这个字扭动（形变 + 挤压回弹） */
+   圆体、从卡片左上角探出一点、默认略倾斜；鼠标移到卡片上时这个字跳一下（放大回弹一遍） */
 .line-seal {
   position: absolute;
   left: -10px;
@@ -4351,29 +4351,26 @@ html.page-turning body {
 .line-seal.seal-indigo {
   color: #9cc7f0;
 }
+/* 鼠标移到卡片上时这个字只「跳一下」：放大一点 + 小跳回弹，播一遍就停，不循环 */
 .home-frame-card:hover .line-seal,
 .home-frame-card:focus-visible .line-seal {
-  animation: line-seal-wobble 1.15s ease-in-out infinite;
+  animation: line-seal-pop 0.62s cubic-bezier(0.22, 1.2, 0.36, 1) 1 both;
 }
-@keyframes line-seal-wobble {
-  0%,
+@keyframes line-seal-pop {
+  0% {
+    transform: rotate(-7deg) scale(1) translateY(0);
+  }
+  28% {
+    transform: rotate(-2deg) scale(1.18) translateY(-10px);
+  }
+  52% {
+    transform: rotate(-9deg) scale(0.96) translateY(2px);
+  }
+  74% {
+    transform: rotate(-5deg) scale(1.06) translateY(-3px);
+  }
   100% {
-    transform: rotate(-7deg) skewX(0deg) scale(1, 1);
-  }
-  16% {
-    transform: rotate(2deg) skewX(-8deg) scale(1.07, 0.95);
-  }
-  33% {
-    transform: rotate(-15deg) skewX(7deg) scale(0.95, 1.07);
-  }
-  50% {
-    transform: rotate(3deg) skewX(-6deg) scale(1.06, 0.96);
-  }
-  66% {
-    transform: rotate(-13deg) skewX(5deg) scale(0.96, 1.05);
-  }
-  83% {
-    transform: rotate(-2deg) skewX(-3deg) scale(1.03, 0.98);
+    transform: rotate(-7deg) scale(1) translateY(0);
   }
 }
 @media (prefers-reduced-motion: reduce) {

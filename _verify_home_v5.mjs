@@ -575,26 +575,30 @@ const cardCenters = await page.evaluate(() =>
     return { x: r.x + r.width / 2, y: r.y + r.height / 2 };
   }),
 );
+const readSeals = () =>
+  page.evaluate(() =>
+    [...document.querySelectorAll(".line-seal")].map((el) => {
+      const cs = getComputedStyle(el);
+      return { anim: cs.animationName, iter: cs.animationIterationCount, tf: cs.transform };
+    }),
+  );
 await page.mouse.move(cardCenters[0].x, cardCenters[0].y, { steps: 5 });
-await sleep(150);
-const wobA = await page.evaluate(() =>
-  [...document.querySelectorAll(".line-seal")].map((el) => ({ anim: getComputedStyle(el).animationName, tf: getComputedStyle(el).transform })),
-);
-await sleep(360);
-const wobB = await page.evaluate(() =>
-  [...document.querySelectorAll(".line-seal")].map((el) => ({ anim: getComputedStyle(el).animationName, tf: getComputedStyle(el).transform })),
-);
+await sleep(100);
+const wobA = await readSeals();
+await sleep(180);
+const wobB = await readSeals();
+await sleep(750);
+const wobD = await readSeals();
 await page.mouse.move(4, 4);
-await sleep(350);
-const wobC = await page.evaluate(() =>
-  [...document.querySelectorAll(".line-seal")].map((el) => ({ anim: getComputedStyle(el).animationName, tf: getComputedStyle(el).transform })),
-);
+await sleep(200);
+const wobC = await readSeals();
 check(
-  "鼠标移到卡片板块上：对应大字扭动（line-seal-wobble 动画运行、形变随时间变化），未悬停的两张静止，移开后停止",
-  wobA[0].anim === "line-seal-wobble" && wobA[1].anim === "none" && wobA[2].anim === "none" &&
+  "鼠标移到卡片板块上：对应大字只跳一下（line-seal-pop 放大回弹、播放 1 次不循环），未悬停的两张静止，播完回到原位，移开后不残留动画",
+  wobA[0].anim === "line-seal-pop" && wobA[0].iter === "1" && wobA[1].anim === "none" && wobB[1].anim === "none" && wobB[2].anim === "none" &&
     wobA[0].tf !== wobB[0].tf && wobB[1].tf === wobA[1].tf && wobB[2].tf === wobA[2].tf &&
+    wobD[0].tf === wobA[1].tf &&
     wobC.every((s) => s.anim === "none"),
-  { hovered: [wobA[0], wobB[0], wobC[0]], idle: [wobA[1], wobB[1]] },
+  { hovered: [wobA[0], wobB[0], wobD[0], wobC[0]], idle: [wobA[1], wobB[1]] },
 );
 
 /* ---------------- 7. 图表视觉：多色横条、暖色环形、示例图标注、等比记忆曲线 ---------------- */
