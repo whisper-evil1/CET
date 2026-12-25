@@ -71,6 +71,7 @@ const TZ_MS = 8 * 3600 * 1000; // UTC+8（与产品口径一致，脚本独立�
 const now0 = new Date();
 const todayIdx = Math.floor((now0.getTime() + TZ_MS) / 86400000);
 const keyOfIdx = (idx) => new Date(idx * 86400000).toISOString().slice(0, 10);
+const keyOfOff = (off) => keyOfIdx(todayIdx - off); // todayIdx 往前 off 天的 UTC+8 日键
 const todayKey = keyOfIdx(todayIdx);
 const atLocal = (idx, hour, minute = 0) => new Date(idx * 86400000 - TZ_MS + hour * 3600000 + minute * 60000);
 
@@ -78,8 +79,9 @@ const hash = bcrypt.hashSync(PASS, 10);
 await prisma.user.deleteMany({ where: { email: { in: [USER_MAIN, USER_EMPTY] } } });
 const qs = await prisma.question.findMany({ take: 80, select: { id: true }, orderBy: { id: "asc" } });
 if (qs.length < 30) throw new Error(`题库题目不足（${qs.length}），无法种 26 条作答`);
-await prisma.user.create({ data: { id: "user-daily-verify", email: USER_MAIN, password: hash, name: "逐日验证" } });
-await prisma.user.create({ data: { id: "user-daily-empty", email: USER_EMPTY, password: hash, name: "空记录验证" } });
+// 注册日设到 30 天前：模拟老用户（当天注册的账号没有更早的历史可回填，测不到回填路径）
+await prisma.user.create({ data: { id: "user-daily-verify", email: USER_MAIN, password: hash, name: "逐日验证", createdAt: atLocal(todayIdx - 30, 9, 0) } });
+await prisma.user.create({ data: { id: "user-daily-empty", email: USER_EMPTY, password: hash, name: "空记录验证", createdAt: atLocal(todayIdx - 30, 9, 0) } });
 let cursor = 0;
 for (const off of OFFSETS) {
   const p = PLAN[off];
@@ -125,7 +127,11 @@ if (!ready) { console.log(log.slice(-1500)); throw new Error("server not ready")
 console.log("server ready");
 
 /* Windows 本机 server.cjs 里的 `npm exec prisma db push` 会因 spawn EINVAL 被吞掉（Linux 线上正常），
-   副本库还没建 LoginDay 表；这里对副本显式补一次 db push，再种连续登录日。 */
+   副本库还没建 LoginDay 表；这里对副本显式补一次 db push。
+   不再手种 LoginDay：连续登录日走真实回填路径 —— 主账号的 26 条作答分布在 offset 0/1/2/3/4/6
+   （offset 5 故意留空），回填后 LoginDay 应为 今天+前 4 天+6 天前+注册日 = 7 行，连续 5 天。
+   Linux 上 server.cjs 启动时 backfill-login-days 脚本已先补好；Windows 上 db push 被吞、启动脚本跳过，
+   由用户首次进首页时 getLoginStreak 的按需回填补上 —— 两条路径的断言一致。 */
 {
   const out = spawnSync(process.platform === "win32" ? "npx.cmd" : "npx", ["prisma", "db", "push", "--skip-generate"], {
     env: { ...process.env, DATABASE_URL: DB_URL },
@@ -134,17 +140,7 @@ console.log("server ready");
   });
   if (out.status !== 0) console.log("verify db push failed:", (out.stderr || out.stdout || "").slice(-400));
 }
-
-/* 连续登录天数种子：昨天 / 前天 / 五天前（前两轮之外故意留断档：预期 今天(自动补记)+昨天+前天 = 3 天） */
-{
-  const seed = new PrismaClient({ datasources: { db: { url: DB_URL } } });
-  const keyAt = (off) => keyOfIdx(todayIdx - off);
-  for (const off of [1, 2, 5]) {
-    await seed.loginDay.create({ data: { userId: "user-daily-verify", day: keyAt(off) } });
-  }
-  await seed.$disconnect();
-  console.log("seeded login days:", [1, 2, 5].map(keyAt).join(","));
-}
+console.log("expected backfilled login days:", [0, 1, 2, 3, 4, 6].map(keyOfOff).join(","));
 
 /* ---------------- 3. 浏览器 ---------------- */
 const browser = await puppeteer.launch({
@@ -354,7 +350,21 @@ check("顶部导航不再有语言切换；首页无星点、无拖尾画布", s
 check("已移除「今日任务」小栏与「学习工具」板块", !/限时阅读 5 题|改写或创作一次|今日进度|学习工具|生词本 · 收藏生词/.test(s.mainText) && s.toolGlass === 0 && !/今日/.test(s.heroText), { toolGlass: s.toolGlass });
 check("日程表：更浅的粉卡 + 默认 3 段（早上/中午/晚上）+ 5 个任务 + 无小字备注", eqArr(s.schedGroups, ["早上", "中午", "晚上"]) && s.schedItems === 5 && /^rgb\(249, 228, 235\)$/.test(s.schedBorder || "") && /255, 252, 253|254, 246, 249/.test(s.schedBg || "") && s.itemNotes === 0, { groups: s.schedGroups, items: s.schedItems, border: s.schedBorder, bg: s.schedBg, notes: s.itemNotes });
 check("日程卡标题改为「日程表」，书名与副标题区已删（卡内无 Dinosaurs/启航日/三天精读）", s.schedTitle === "日程表" && s.schedSubCount === 0 && s.schedHasBook === false, { title: s.schedTitle, sub: s.schedSubCount, hasBook: s.schedHasBook });
-check("连续登录天数为服务端真实数据（今天自动补记 + 昨天 + 前天 → 连续 3 天）", s.schedStreak === "连续 3 天", { streak: s.schedStreak });
+check("连续登录天数为服务端真实数据（历史作答回填 + 今天自动补记 → 连续 5 天）", s.schedStreak === "连续 5 天", { streak: s.schedStreak });
+{
+  // 历史登录日回填落库核对：LoginDay 里应恰好是 作答日（offset 0/1/2/3/4/6）+ 注册日（30 天前），
+  // 不存在的第 5 天不能被凭空补出来，且每天只有一行。
+  const probe = new PrismaClient({ datasources: { db: { url: DB_URL } } });
+  const rows = await probe.loginDay.findMany({
+    where: { userId: "user-daily-verify" },
+    select: { day: true },
+    orderBy: { day: "desc" },
+  });
+  await probe.$disconnect();
+  const days = rows.map((r) => r.day);
+  const expectDays = [0, 1, 2, 3, 4, 6, 30].map(keyOfOff).sort().reverse();
+  check("历史登录日回填：作答日 + 注册日写入 LoginDay，断档那天不补、无重复行", eqArr(days, expectDays), { got: days, expect: expectDays });
+}
 check("约 N 分钟为任务时长实时合计（默认 10+10+20+15+20 = 75 分钟）", /约 75 分钟/.test(s.schedDate || ""), { date: s.schedDate });
 check("首页环境背景：动态柔光画布铺满视口且不拦截点击，静态纸感光斑已隐藏", s.ambient.exists && s.ambient.pe === "none" && s.ambient.pos === "fixed" && s.ambient.canvasW > 50 && s.ambient.canvasH > 50 && s.ambient.cssW >= 1440 && s.ambient.cssH >= 900 && s.ambient.mainBefore === "none" && s.ambient.glow, s.ambient);
 check("日程卡内部可上下滑动（内容高于可视区、overflow-y auto）", s.scroll?.overflowY === "auto" && s.scroll.sh > s.scroll.ch + 10, s.scroll);
@@ -746,7 +756,7 @@ const finished = await page.evaluate(() => ({
   streak: document.querySelector(".sched-streak")?.textContent?.replace(/\s+/g, " ").trim(),
   stillEdit: !!document.querySelector(".sched-badge-in"),
 }));
-check("退出编辑：标题仍是「日程表」，显示新 Day 标签 / 实时合计分钟 / 真实连续登录天数", finished.title === "日程表" && finished.badge === "Day 108" && !finished.stillEdit && /约 100 分钟/.test(finished.date || "") && finished.streak === "连续 3 天", finished);
+check("退出编辑：标题仍是「日程表」，显示新 Day 标签 / 实时合计分钟 / 真实连续登录天数", finished.title === "日程表" && finished.badge === "Day 108" && !finished.stillEdit && /约 100 分钟/.test(finished.date || "") && finished.streak === "连续 5 天", finished);
 
 await page.reload({ waitUntil: "networkidle2" });
 await sleep(1800);
@@ -773,7 +783,7 @@ check(
   "刷新后勾选/颜色/Day 标签/时长仍保留；连续登录与分钟合计仍是实时值且不存 localStorage",
   afterReload.title === "日程表" && afterReload.badge === "Day 108" && afterReload.pct === "17%" &&
     afterReload.firstGroupSc === "#3f8f6b" && afterReload.secondItemSc === "#4f8bb0" && afterReload.items === 6 &&
-    /约 100 分钟/.test(afterReload.date || "") && afterReload.streak === "连续 3 天" &&
+    /约 100 分钟/.test(afterReload.date || "") && afterReload.streak === "连续 5 天" &&
     !!afterReload.stored && eqArr(afterReload.stored.keys, ["badge", "groups"]) && !afterReload.stored.hasStreak && !afterReload.stored.hasTitle &&
     eqArr(afterReload.weekVal, expectVals),
   afterReload,
@@ -857,7 +867,7 @@ check(
   { api: { answered: rEmpty.body?.data?.answered, accuracy: rEmpty.body?.data?.accuracy, days: rEmpty.body?.data?.days?.map((d) => d.accuracy) }, dom: emptyDom, emptyHover },
 );
 check("零作答示例图为暖棕配色（黄棕→红褐渐变底 + 金线 + 暖赭远山，非深蓝黑）", /linear-gradient\(150deg, rgb\(125, 90, 58\)/.test(emptyDom.demoBg || "") && !/17, 28, 41|34, 42, 59/.test(emptyDom.demoBg || "") && emptyDom.lineStop === "rgb(255, 204, 133)" && emptyDom.ridgeStop === "rgb(232, 178, 108)", { bg: emptyDom.demoBg, lineStop: emptyDom.lineStop, areaStop: emptyDom.areaStop, ridgeStop: emptyDom.ridgeStop });
-check("零作答账号连续登录 1 天（真实登录日只有今天，无历史种子）", emptyDom.streak === "连续 1 天", { streak: emptyDom.streak });
+check("零作答账号连续登录 1 天（回填只补了注册日与今天，昨天无记录）", emptyDom.streak === "连续 1 天", { streak: emptyDom.streak });
 check(
   "零作答示例曲线从 0 描出（早期 dashoffset 大 → 终态 0；面积与节点淡入）",
   demoEarly.idx === 1 && demoEarly.lineOff !== null && demoEarly.lineOff > 0.4 && emptyDom.lineOffLate !== null && emptyDom.lineOffLate < 0.05 &&
@@ -921,7 +931,7 @@ const enInfo = await page.evaluate(() => ({
 check(
   "英文版：文案与真实数据说明正确、日程标题 Schedule、英语连续天数与合计分钟、示例标 Sample、无语言切换、无溢出",
   /AI Study Insights/.test(enInfo.deckTitle || "") && enInfo.schedTitle === "Schedule" && enInfo.schedSubCount === 0 &&
-    !/Dinosaurs/.test(enInfo.schedTitle || "") && enInfo.schedStreak === "Streak 3 days" && /about 75 min/.test(enInfo.schedDate || "") &&
+    !/Dinosaurs/.test(enInfo.schedTitle || "") && enInfo.schedStreak === "Streak 5 days" && /about 75 min/.test(enInfo.schedDate || "") &&
     eqArr(enInfo.groups, ["Morning", "Midday", "Evening"]) && eqArr(enInfo.demoBadges, ["Sample", "Sample", "Sample"]) &&
     enInfo.headerSwitch === 0 && enInfo.dx <= 1 &&
     eqArr(enInfo.weekVal, expectVals) &&

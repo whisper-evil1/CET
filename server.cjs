@@ -512,6 +512,26 @@ async function provision(env) {
     log("题库补全跳过:", e.message);
   }
 
+  /**
+   * 历史登录日回填：LoginDay 表是「首页日程卡 · 连续登录天数」这一版才加的，
+   * 线上存量用户在表里没有任何历史行；不回填的话他们第一次打开首页只被记上「今天」，
+   * 一律显示「连续 1 天」，真实来过的历史全被抹掉。
+   *
+   * 这里在每次启动时按真实历史记录（注册日/签到/作答/每日一练/评论/生词/复习/收藏/创作）
+   * 把缺的登录日补进 LoginDay：幂等（已有行不删不改，补过的再跑 0 行），用户量级下毫秒级。
+   * 放在 db push 的 try 之外、独立 try/catch：表没建成或脚本失败都不阻塞启动；
+   * 首页取数时 getLoginStreak 还有一层按用户的按需回填补救。
+   */
+  try {
+    await run(process.execPath, ["scripts/backfill-login-days.mjs"], "backfill login days", {
+      env,
+      timeoutMs: 120000,
+      capture: true,
+    });
+  } catch (e) {
+    log("登录日补记跳过:", e.message);
+  }
+
   return installed;
 }
 
