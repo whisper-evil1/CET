@@ -1,7 +1,8 @@
 /**
  * 线上验收：首页 v5 第二轮改版 + /api/stats/daily。
  * 覆盖：登录页默认中文且保留语言切换、星点无 canvas 拖尾；首页默认中文无语言切换、无星点、无模糊遮罩、
- * 无「今日任务 / 学习工具」、淡粉可滚动日程（早/中/晚三段）、多彩横条、暖色环形且无底部小字、
+ * 无「今日任务 / 学习工具」、浅粉可滚动日程表（早/中/晚三段，标题「日程表」，真实连续登录天数，实时合计分钟）、
+ * 动态柔光画布背景 + 鼠标暖黄光晕、多彩横条、暖色环形且无底部小字、
  * 示例图标注、真实逐日柱图（或零作答示例曲线）、等比记忆曲线、入场动画、390 手机端、/vocab 深链。
  * 只读访问 + 只改 localStorage，不动线上用户数据。
  *
@@ -142,7 +143,18 @@ try {
       headerLang: qa("header .site-lang, header select").length,
       bodyText: document.body.innerText,
       toolGlass: qa(".tool-glass").length,
+      ambient: (() => {
+        const a = q(".home-ambient");
+        const c = q(".home-ambient-canvas");
+        const g = q(".home-ambient-glow");
+        return a && c ? { pe: getComputedStyle(a).pointerEvents, w: c.width, h: c.height, cssW: Math.round(c.getBoundingClientRect().width), glow: !!g, mainBefore: getComputedStyle(q("main"), "::before").display } : { pe: null };
+      })(),
       sched: {
+        title: q(".sched-title")?.textContent?.trim() ?? null,
+        subCount: qa(".sched-sub, .sched-sub-in").length,
+        streak: q(".sched-streak")?.textContent?.replace(/\s+/g, " ").trim() ?? null,
+        date: q(".sched-date")?.textContent?.replace(/\s+/g, " ").trim() ?? null,
+        hasBook: /Dinosaurs|启航日|三天精读/.test(sched?.textContent || ""),
         border: cs(sched, "borderTopColor"),
         bg: (cs(sched, "backgroundImage") || "").slice(0, 400),
         parts: qa(".sched-group-tag").map((e) => (e.textContent || "").trim()),
@@ -170,7 +182,10 @@ try {
   check("首页无星点背景、无 canvas", L.homeStars === 0 && L.homeCanvas === 0, { homeStars: L.homeStars, homeCanvas: L.homeCanvas });
   check("顶部导航无语言切换", L.headerLang === 0, { headerLang: L.headerLang });
   check("已删除「今日任务」「学习工具」板块", L.toolGlass === 0 && !/今日任务|学习工具/.test(L.bodyText), { toolGlass: L.toolGlass });
-  check("日程卡淡粉主题（边框 + 渐变底色）", L.sched.border === "rgb(244, 214, 224)" && /255, 247, 249|253, 238, 243/.test(L.sched.bg), { border: L.sched.border, bg: L.sched.bg.slice(0, 160) });
+  check("日程卡更浅粉主题（边框 + 渐变底色）", L.sched.border === "rgb(249, 228, 235)" && /255, 252, 253|254, 246, 249/.test(L.sched.bg), { border: L.sched.border, bg: L.sched.bg.slice(0, 160) });
+  check("日程卡标题为「日程表」，书名/副标题已删", L.sched.title === "日程表" && L.sched.subCount === 0 && L.sched.hasBook === false, { title: L.sched.title, sub: L.sched.subCount, hasBook: L.sched.hasBook });
+  check("连续登录为真实天数 + 约 N 分钟为实时合计", /^连续 \d+ 天$/.test(L.sched.streak || "") && /约 \d+ 分钟/.test(L.sched.date || ""), { streak: L.sched.streak, date: L.sched.date });
+  check("首页环境背景：柔光画布铺满视口不挡点击、静态光斑隐藏、光晕层存在", L.ambient.pe === "none" && L.ambient.w > 50 && L.ambient.cssW >= 1440 && L.ambient.glow && L.ambient.mainBefore === "none", L.ambient);
   check("日程时段为 早上/中午/晚上 三段", JSON.stringify(L.sched.parts) === JSON.stringify(["早上", "中午", "晚上"]), L.sched.parts);
   check("日程 5 项任务且无备注小字", L.sched.items === 5 && L.sched.notes === 0, { items: L.sched.items, notes: L.sched.notes });
   const scrolled = await home.evaluate(() => {
@@ -222,6 +237,23 @@ try {
   await sleep(5200);
   const hoverB = await readIdx();
   check("悬停舞台暂停自动轮播", hoverA === hoverB, { hoverA, hoverB });
+
+  // 鼠标光晕跟随：移到舞台中心后光晕出现并落在指针附近
+  const glowA = await home.evaluate(() => {
+    const g = document.querySelector(".home-ambient-glow");
+    if (!g) return null;
+    const r = g.getBoundingClientRect();
+    return { op: getComputedStyle(g).opacity, cx: Math.round(r.left + r.width / 2), cy: Math.round(r.top + r.height / 2) };
+  });
+  await home.mouse.move(1100, 620, { steps: 6 });
+  await sleep(900);
+  const glowB = await home.evaluate(() => {
+    const g = document.querySelector(".home-ambient-glow");
+    if (!g) return null;
+    const r = g.getBoundingClientRect();
+    return { op: getComputedStyle(g).opacity, cx: Math.round(r.left + r.width / 2), cy: Math.round(r.top + r.height / 2) };
+  });
+  check("鼠标光晕出现并跟随指针移动", !!glowA && !!glowB && glowA.op === "1" && glowB.op === "1" && Math.abs(glowB.cx - 1100) <= 80 && Math.abs(glowB.cy - 620) <= 80 && glowB.cx !== glowA.cx, { glowA, glowB });
 
   // 切到第 2 张（柱图 / 示例曲线）
   if ((await readIdx()) !== 1) {

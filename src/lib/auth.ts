@@ -10,6 +10,7 @@ import { logOtpEvent } from "./otp-log";
 import { loadAccountFromVault, saveAccountToVault, type VaultRecord } from "./account-vault";
 import { findUserByIdentifier, phoneEmail, resolveOtpAccount } from "./account-link";
 import { normalizePhone } from "./phone";
+import { recordLoginDay } from "./login-streak";
 
 const credentialsSchema = z.object({
   email: z.string().trim().toLowerCase().min(3),
@@ -100,6 +101,9 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
           passwordHash: user.password,
         });
 
+        // 真实登录日：首页日程卡「连续 N 天」的数据来源（同一天重复登录只记一次）
+        void recordLoginDay(user.id);
+
         return { id: user.id, email: user.email, name: user.name ?? null };
       },
     }),
@@ -179,6 +183,9 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
           passwordHash: user.password,
           source: "login",
         });
+
+        // 同上：验证码登录也记一个真实登录日
+        void recordLoginDay(user.id);
 
         return { id: user.id, email: user.email, name: user.name ?? null };
       },

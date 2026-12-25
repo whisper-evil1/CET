@@ -5,7 +5,9 @@ import { getAdminEmails } from "@/lib/admin";
 import { SiteHeader } from "@/components/site-header";
 import { SiteLangProvider } from "@/components/site-lang";
 import { HomeBody } from "@/components/home/home-body";
+import { HomeAmbient } from "@/components/home/home-ambient";
 import { buildDailyAccuracy, HOME_TREND_DAYS } from "@/lib/daily-accuracy";
+import { getLoginStreak } from "@/lib/login-streak";
 
 export const dynamic = "force-dynamic";
 
@@ -113,9 +115,16 @@ export default async function HomePage({
 
   const vocabRatio = vocabTotal ? Math.round((vocabMastered / vocabTotal) * 100) : 0;
 
+  /**
+   * 连续登录天数：服务端按 LoginDay 表实时算（并把今天补记为登录日），
+   * 日程卡只展示它，不再用客户端可改的 localStorage。
+   */
+  const loginStreak = userId ? await getLoginStreak(userId) : 1;
+
   return (
     <SiteLangProvider>
-      <div className="min-h-screen">
+      <div className="min-h-screen relative">
+        <HomeAmbient />
         <SiteHeader active="home" />
         <HomeBody
           stats={{
@@ -133,6 +142,7 @@ export default async function HomePage({
             favoriteCount,
             vocabRatio,
             daily,
+            loginStreak,
           }}
         />
       </div>

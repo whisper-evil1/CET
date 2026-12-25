@@ -23,6 +23,8 @@ export type HomeStats = {
   vocabRatio: number;
   /** 近 7 天逐日正确率（服务端按 buildDailyAccuracy 算好；无作答的日子 accuracy=null） */
   daily: DailyAccuracySummary;
+  /** 连续登录天数（服务端按 LoginDay 表实时算，真实数据，不读 localStorage） */
+  loginStreak: number;
 };
 
 /**
@@ -46,6 +48,7 @@ export function HomeBody({ stats }: { stats: HomeStats }) {
     creationCount,
     favoriteCount,
     daily,
+    loginStreak,
   } = stats;
 
   const cardHover =
@@ -79,10 +82,9 @@ export function HomeBody({ stats }: { stats: HomeStats }) {
   ];
 
   return (
-    /* glass-scope 铺在 main 上而不是单给工具区：::before 是 fixed + z-index:-1，
-       挂在后置 section 上会把光斑盖到上面的 Hero 文字上；挂在 main 上才是「整页背后」，
-       Hero 自己的 paper 渐变照旧压在上面，只有玻璃卡会把这些光斑折射出来。 */
-    <main className="glass-scope glass-scope--paper mx-auto max-w-[1180px] px-4 pb-16 sm:px-5">
+    /* home-main：首页的静态纸感光斑改由 page.tsx 里的 <HomeAmbient />（动态柔光画布 + 鼠标光晕）承担，
+       CSS 里 .home-main.glass-scope--paper::before 已隐藏；glass-scope 仍保留给玻璃卡建层叠上下文。 */
+    <main className="home-main glass-scope glass-scope--paper mx-auto max-w-[1180px] px-4 pb-16 sm:px-5">
       {/* ============ 顶部标题区：原来在卡片里的主张与副标题，上移到卡片外 ============ */}
       <header className="home-masthead mt-5 sm:mt-6">
         <div className="home-masthead-l">
@@ -122,9 +124,10 @@ export function HomeBody({ stats }: { stats: HomeStats }) {
 
           </div>
 
-          {/* 右：今日学习日程（可勾选、改色、编辑；桌面端高度跟随左栏并由卡片内部滚动） */}
+          {/* 右：今日日程表（可勾选、改色、编辑；桌面端高度跟随左栏并由卡片内部滚动；
+              连续登录天数由服务端传入，约 N 分钟由下方任务时长实时相加） */}
           <div className="hero-sched-col min-w-0">
-            <HomeSchedule lang={lang} />
+            <HomeSchedule lang={lang} loginStreak={loginStreak} />
           </div>
         </div>
       </section>

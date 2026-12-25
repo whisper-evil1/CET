@@ -15,7 +15,7 @@ import { barHeightPx, type DailyAccuracySummary } from "@/lib/daily-accuracy";
  * 数据口径（首页数据要看得出哪些是真实数据）：
  * - 图 2「近 7 天正确率」：有作答时为真实逐日作答（stats.daily，由服务端
  *   buildDailyAccuracy 算好，与 GET /api/stats/daily 同口径）；整窗无作答时
- *   改画一张带「示例图」标注的示例趋势图（深色渐变 + 从 0 描出的橙色曲线），
+ *   改画一张带「示例图」标注的示例趋势图（暖棕渐变 + 从 0 描出的金色曲线，贴合首页黄棕 / 红褐配色），
  *   不冒充用户数据。
  * - 图 1 薄弱项横条 / 图 3 错题归因 / 图 4 记忆曲线：产品示意数据，右上角
  *   统一挂「示例图」角标，解读文案以「示例解读」开头；图 4 左侧的
@@ -191,7 +191,7 @@ const MEM_POINTS = [
 const MEM_LINE = "M40 28 C 80 36, 120 50, 160 57 S 240 69, 280 73 S 360 84, 400 88 S 480 96, 520 98";
 const MEM_AREA = `${MEM_LINE} L520 112 L40 112 Z`;
 
-/** 零作答时的示例曲线（模仿参考图：深色仪表盘 + 橙色发光面积线 + 青色远山） */
+/** 零作答时的示例曲线（暖棕仪表盘：黄棕到红褐渐变底 + 金色发光面积线 + 暖赭远山，与首页配色一致） */
 const DEMO_LINE =
   "M0 104 C 28 98, 60 96, 90 100 S 140 84, 170 90 S 230 74, 260 82 S 320 62, 350 56 S 408 54, 440 36 S 500 34, 530 20 S 552 22, 560 28";
 const DEMO_AREA = `${DEMO_LINE} L560 128 L0 128 Z`;
@@ -248,7 +248,7 @@ function SlideIcon({ index }: { index: number }) {
   );
 }
 
-/** 零作答账号的示例趋势图：深色卡片里橙色曲线从左到右描出（带「示例图」水印） */
+/** 零作答账号的示例趋势图：暖棕卡片里金色曲线从左到右描出（带「示例图」水印） */
 function WeekDemoChart({ label, watermark }: { label: string; watermark: string }) {
   return (
     <div className="ai-demo" role="img" aria-label={label}>
@@ -256,17 +256,17 @@ function WeekDemoChart({ label, watermark }: { label: string; watermark: string 
       <svg viewBox="0 0 560 128" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
         <defs>
           <linearGradient id="aiDemoOrange" x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0%" stopColor="#ffd08f" stopOpacity="0.95" />
-            <stop offset="52%" stopColor="#ff9150" stopOpacity="0.55" />
-            <stop offset="100%" stopColor="#ff7a3c" stopOpacity="0" />
+            <stop offset="0%" stopColor="#ffe2a6" stopOpacity="0.92" />
+            <stop offset="52%" stopColor="#f3af5c" stopOpacity="0.5" />
+            <stop offset="100%" stopColor="#d98b3c" stopOpacity="0" />
           </linearGradient>
           <linearGradient id="aiDemoLine" x1="0" y1="0" x2="1" y2="0">
-            <stop offset="0%" stopColor="#ffb36b" />
-            <stop offset="100%" stopColor="#ffe0ad" />
+            <stop offset="0%" stopColor="#ffcc85" />
+            <stop offset="100%" stopColor="#fff2d8" />
           </linearGradient>
           <linearGradient id="aiDemoTeal" x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0%" stopColor="#5fe0c2" stopOpacity="0.5" />
-            <stop offset="100%" stopColor="#3fb9a5" stopOpacity="0.02" />
+            <stop offset="0%" stopColor="#e8b26c" stopOpacity="0.36" />
+            <stop offset="100%" stopColor="#a86d3a" stopOpacity="0.02" />
           </linearGradient>
         </defs>
         <path className="ai-demo-teal" d={DEMO_TEAL} fill="url(#aiDemoTeal)" />
@@ -288,8 +288,8 @@ function WeekDemoChart({ label, watermark }: { label: string; watermark: string 
             cx={x}
             cy={y}
             r={i === DEMO_DOTS.length - 1 ? 3.8 : 2.6}
-            fill="#fff1d8"
-            stroke="#ff9d5c"
+            fill="#fff4de"
+            stroke="#f0a04e"
             strokeWidth="1.4"
             style={{ "--i": i } as CSSProperties}
           />

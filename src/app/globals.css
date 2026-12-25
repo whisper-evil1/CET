@@ -4679,25 +4679,25 @@ html.page-turning body {
   font-weight: 700;
 }
 
-/* 图 2 空态示例图：模仿深色 AI 仪表盘（橙色发光面积线 + 青色远山），曲线从左到右描出 */
+/* 图 2 空态示例图：暖棕仪表盘（黄棕→红褐渐变底 + 金色发光面积线 + 暖赭远山），贴合首页配色，曲线从左到右描出 */
 .ai-demo {
   position: relative;
   height: 126px;
   overflow: hidden;
   border-radius: 12px;
   background:
-    radial-gradient(120% 100% at 84% 0%, rgba(255, 150, 84, 0.26) 0%, rgba(255, 150, 84, 0) 56%),
-    radial-gradient(80% 90% at 6% 100%, rgba(80, 210, 190, 0.16) 0%, rgba(80, 210, 190, 0) 60%),
-    linear-gradient(150deg, #222a3b 0%, #171c29 55%, #11141d 100%);
-  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.06), 0 10px 22px -18px rgba(20, 24, 40, 0.75);
+    radial-gradient(120% 100% at 84% 0%, rgba(255, 196, 122, 0.34) 0%, rgba(255, 196, 122, 0) 58%),
+    radial-gradient(80% 90% at 6% 100%, rgba(184, 108, 62, 0.26) 0%, rgba(184, 108, 62, 0) 62%),
+    linear-gradient(150deg, #7d5a3a 0%, #5f3d29 55%, #4a2c1e 100%);
+  box-shadow: inset 0 0 0 1px rgba(255, 232, 200, 0.14), 0 10px 22px -18px rgba(74, 44, 26, 0.72);
 }
 .ai-demo::before {
   content: "";
   position: absolute;
   inset: 0;
   background:
-    repeating-linear-gradient(0deg, rgba(255, 255, 255, 0.045) 0 1px, transparent 1px 24px),
-    repeating-linear-gradient(90deg, rgba(255, 255, 255, 0.03) 0 1px, transparent 1px 44px);
+    repeating-linear-gradient(0deg, rgba(255, 236, 208, 0.055) 0 1px, transparent 1px 24px),
+    repeating-linear-gradient(90deg, rgba(255, 236, 208, 0.035) 0 1px, transparent 1px 44px);
   pointer-events: none;
 }
 .ai-demo svg {
@@ -4713,10 +4713,10 @@ html.page-turning body {
   top: 8px;
   z-index: 2;
   padding: 2px 7px;
-  border: 1px solid rgba(255, 214, 160, 0.45);
+  border: 1px solid rgba(255, 224, 178, 0.5);
   border-radius: 999px;
-  background: rgba(20, 24, 36, 0.62);
-  color: #ffe3bd;
+  background: rgba(58, 36, 22, 0.62);
+  color: #ffe9c8;
   font-size: 9.5px;
   font-weight: 700;
   line-height: 1.3;
@@ -4729,7 +4729,7 @@ html.page-turning body {
 .ai-demo-line {
   stroke-dasharray: 1;
   stroke-dashoffset: 1;
-  filter: drop-shadow(0 0 6px rgba(255, 150, 84, 0.75));
+  filter: drop-shadow(0 0 6px rgba(255, 176, 96, 0.7));
 }
 .ai-demo-area,
 .ai-demo-dot {
@@ -4934,18 +4934,61 @@ html.page-turning body {
   animation-delay: 900ms;
 }
 
-/* ---------- 右侧：可编辑学习日程（淡粉学习手账，内部可上下滑动） ---------- */
+/* ---------- 首页环境背景：随风改形状的柔光画布 + 跟随鼠标的暖黄光晕 ----------
+   canvas 低分辨率作画再拉满全屏（见 home-ambient.tsx），z-index:0 压在正文之下、纸底之上；
+   首页的静态纸感光斑（.glass-scope--paper::before）改由这层画布承担，其它纸感页不受影响。 */
+.home-ambient {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+.home-ambient-canvas {
+  position: absolute;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+.home-ambient-glow {
+  position: fixed;
+  left: 0;
+  top: 0;
+  z-index: 5;
+  width: 660px;
+  height: 660px;
+  border-radius: 50%;
+  opacity: 0;
+  pointer-events: none;
+  background: radial-gradient(circle, rgba(226, 197, 138, 0.58) 0%, rgba(231, 206, 154, 0.3) 40%, rgba(231, 206, 154, 0) 70%);
+  mix-blend-mode: multiply;
+  transition: opacity 0.45s ease;
+  will-change: transform;
+}
+.home-main.glass-scope--paper::before {
+  display: none;
+}
+@media (max-width: 640px), (pointer: coarse) {
+  .home-ambient-glow {
+    display: none;
+  }
+}
+
+/* ---------- 右侧：可编辑日程表（浅粉学习手账，内部可上下滑动） ----------
+   粉度比上一版收浅一档：卡片底几乎回到纸白、只留一点粉调，装饰与徽标同步减淡，
+   正文墨色不动，文字对比不降。 */
 .sched-card {
   position: relative;
   height: 100%;
   overflow: hidden;
   padding: 14px 12px 12px 16px;
-  border: 1px solid #f4d6e0;
+  border: 1px solid #f9e4eb;
   border-radius: 18px;
   background:
-    radial-gradient(120% 90% at 100% 0%, rgba(247, 198, 215, 0.55) 0%, rgba(247, 198, 215, 0) 58%),
-    linear-gradient(165deg, #fff7f9 0%, #fdeef3 52%, #fff6f8 100%);
-  box-shadow: 0 1px 2px rgba(120, 50, 75, 0.04), 0 14px 34px -26px rgba(150, 70, 100, 0.34);
+    radial-gradient(120% 90% at 100% 0%, rgba(250, 216, 228, 0.36) 0%, rgba(250, 216, 228, 0) 58%),
+    linear-gradient(165deg, #fffcfd 0%, #fef6f9 52%, #fffbfc 100%);
+  box-shadow: 0 1px 2px rgba(120, 50, 75, 0.03), 0 14px 34px -28px rgba(150, 70, 100, 0.24);
   color: #3a2830;
 }
 .sched-deco {
@@ -4959,7 +5002,7 @@ html.page-turning body {
   width: 120px;
   height: 120px;
   border-radius: 50%;
-  background: rgba(246, 190, 210, 0.42);
+  background: rgba(250, 214, 226, 0.3);
 }
 .sched-deco--dot {
   top: 56px;
@@ -4967,15 +5010,15 @@ html.page-turning body {
   width: 8px;
   height: 8px;
   border-radius: 50%;
-  background: rgba(236, 150, 174, 0.55);
+  background: rgba(240, 176, 194, 0.42);
 }
 .sched-deco--star {
   right: 10px;
   bottom: 8px;
   width: 42px;
   height: 42px;
-  color: #ea9ab0;
-  opacity: 0.28;
+  color: #f0b3c4;
+  opacity: 0.24;
   transform: rotate(14deg);
 }
 .sched-deco--heart {
@@ -4984,7 +5027,7 @@ html.page-turning body {
   width: 11px;
   height: 11px;
   border-radius: 50% 50% 50% 0;
-  background: rgba(236, 150, 174, 0.3);
+  background: rgba(240, 176, 194, 0.24);
   transform: rotate(-45deg);
 }
 .sched-inner {
@@ -5007,21 +5050,21 @@ html.page-turning body {
   overflow-y: auto;
   overscroll-behavior: contain;
   scrollbar-width: thin;
-  scrollbar-color: #eebccb transparent;
+  scrollbar-color: #f4d3dc transparent;
 }
 .sched-scroll::-webkit-scrollbar {
   width: 6px;
 }
 .sched-scroll::-webkit-scrollbar-thumb {
   border-radius: 999px;
-  background: #eebccb;
+  background: #f4d3dc;
 }
 .sched-scroll::-webkit-scrollbar-track {
   background: transparent;
 }
 .sched-scroll:focus-visible {
   border-radius: 8px;
-  outline: 2px solid rgba(225, 119, 149, 0.5);
+  outline: 2px solid rgba(233, 150, 172, 0.45);
   outline-offset: 2px;
 }
 .sched-badge {
@@ -5030,22 +5073,22 @@ html.page-turning body {
   height: 25px;
   padding: 0 11px;
   border-radius: 999px;
-  background: linear-gradient(180deg, #ef96ad 0%, #e07895 100%);
+  background: linear-gradient(180deg, #f7b6c7 0%, #ee9ab0 100%);
   color: #fff;
   font-size: 12.5px;
   font-weight: 700;
   letter-spacing: 0.02em;
   line-height: 1;
   white-space: nowrap;
-  box-shadow: 0 2px 5px -2px rgba(200, 90, 125, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.35);
+  box-shadow: 0 2px 5px -2px rgba(200, 110, 140, 0.34), inset 0 1px 0 rgba(255, 255, 255, 0.4);
 }
 .sched-edit {
   flex: none;
   padding: 3px 10px;
-  border: 1px solid rgba(214, 140, 165, 0.5);
+  border: 1px solid rgba(226, 168, 188, 0.5);
   border-radius: 999px;
-  background: rgba(255, 255, 255, 0.78);
-  color: #8c4a61;
+  background: rgba(255, 255, 255, 0.82);
+  color: #96566b;
   font-size: 10.5px;
   line-height: 1.4;
   white-space: nowrap;
@@ -5053,13 +5096,13 @@ html.page-turning body {
   transition: background 0.15s ease, border-color 0.15s ease, color 0.15s ease;
 }
 .sched-edit:hover {
-  border-color: #e17c99;
+  border-color: #eba6b9;
   background: #fff;
-  color: #b04a67;
+  color: #ac4f6b;
 }
 .sched-edit.is-on {
-  border-color: #e17c99;
-  background: #e17c99;
+  border-color: #ec9fb4;
+  background: #ec9fb4;
   color: #fff;
 }
 .sched-meta {
@@ -5072,7 +5115,7 @@ html.page-turning body {
 .sched-date {
   min-width: 0;
   overflow: hidden;
-  color: #93707f;
+  color: #9a7886;
   font-size: 10.5px;
   line-height: 1.4;
   white-space: nowrap;
@@ -5085,10 +5128,10 @@ html.page-turning body {
   gap: 3px;
   height: 21px;
   padding: 0 8px;
-  border: 1px solid rgba(226, 132, 158, 0.45);
+  border: 1px solid rgba(234, 158, 178, 0.45);
   border-radius: 999px;
-  background: rgba(255, 255, 255, 0.78);
-  color: #b0526c;
+  background: rgba(255, 255, 255, 0.82);
+  color: #b25d76;
   font-size: 10px;
   font-weight: 700;
   line-height: 1;
@@ -5097,22 +5140,16 @@ html.page-turning body {
 .sched-streak-ic {
   width: 11px;
   height: 11px;
-  color: #e8819b;
+  color: #ee9ab0;
 }
 .sched-title {
-  margin: 10px 0 0;
+  margin: 9px 0 0;
   color: #3a2830;
   font-family: var(--font-sans);
-  font-size: 17.5px;
+  font-size: 15px;
   font-weight: 800;
-  line-height: 1.34;
-  letter-spacing: -0.005em;
-}
-.sched-sub {
-  margin: 4px 0 0;
-  color: #8f6d7b;
-  font-size: 10.8px;
-  line-height: 1.55;
+  line-height: 1.3;
+  letter-spacing: 0.01em;
 }
 .sched-progress {
   flex: none;
@@ -5124,7 +5161,7 @@ html.page-turning body {
   font-weight: 600;
 }
 .sched-progress-pct {
-  color: #d96485;
+  color: #de7a95;
   font-size: 12px;
   font-weight: 800;
 }
@@ -5133,13 +5170,13 @@ html.page-turning body {
   margin-top: 5px;
   overflow: hidden;
   border-radius: 999px;
-  background: #f8dee6;
+  background: #fbe8ee;
 }
 .sched-bar > span {
   display: block;
   height: 100%;
   border-radius: 999px;
-  background: linear-gradient(90deg, #f3a3b9, #e17392);
+  background: linear-gradient(90deg, #f7b7c8, #e98ea6);
   transition: width 0.35s ease;
 }
 .sched-groups {
@@ -5150,7 +5187,7 @@ html.page-turning body {
 }
 .sched-group {
   padding-top: 9px;
-  border-top: 1px dashed rgba(216, 160, 178, 0.42);
+  border-top: 1px dashed rgba(226, 178, 193, 0.4);
 }
 .sched-group:first-child {
   padding-top: 0;
@@ -5189,13 +5226,13 @@ html.page-turning body {
 }
 .sched-group-mins {
   margin-left: 1px;
-  color: #9b7c88;
+  color: #a38894;
   font-size: 10px;
   white-space: nowrap;
 }
 .sched-group-count {
   margin-left: auto;
-  color: #9b7c88;
+  color: #a38894;
   font-family: var(--font-mono);
   font-size: 10px;
 }
@@ -5208,7 +5245,7 @@ html.page-turning body {
   border-radius: 50%;
   cursor: pointer;
   opacity: 0.86;
-  box-shadow: 0 0 0 2px #fff6f8, 0 0 0 3.2px rgba(170, 110, 130, 0.25);
+  box-shadow: 0 0 0 2px #fffbfc, 0 0 0 3.2px rgba(180, 124, 144, 0.24);
   transition: transform 0.15s ease, box-shadow 0.15s ease, opacity 0.15s ease;
 }
 .sched-dot-btn--sm {
@@ -5219,7 +5256,7 @@ html.page-turning body {
 .sched-dot-btn[aria-expanded="true"] {
   opacity: 1;
   transform: scale(1.12);
-  box-shadow: 0 0 0 2px #fff6f8, 0 0 0 3.4px var(--sc, #e17c99);
+  box-shadow: 0 0 0 2px #fffbfc, 0 0 0 3.4px var(--sc, #e998ad);
 }
 .sched-del {
   display: inline-flex;
@@ -5334,7 +5371,7 @@ html.page-turning body {
   transform: scale(1.14);
 }
 .sched-swatch.is-on {
-  box-shadow: 0 0 0 2px #fff6f8, 0 0 0 3.5px rgba(170, 100, 125, 0.6);
+  box-shadow: 0 0 0 2px #fffbfc, 0 0 0 3.5px rgba(180, 114, 136, 0.55);
 }
 .sched-swatch-close {
   display: inline-flex;
@@ -5354,18 +5391,18 @@ html.page-turning body {
 .sched-add {
   margin-top: 7px;
   padding: 3px 9px;
-  border: 1px dashed rgba(206, 140, 162, 0.55);
+  border: 1px dashed rgba(216, 158, 178, 0.52);
   border-radius: 999px;
   background: transparent;
-  color: #b0526c;
+  color: #b25d76;
   font-size: 10.5px;
   line-height: 1.4;
   cursor: pointer;
   transition: background 0.15s ease, border-color 0.15s ease;
 }
 .sched-add:hover {
-  border-color: #e17c99;
-  background: rgba(255, 255, 255, 0.78);
+  border-color: #eba6b9;
+  background: rgba(255, 255, 255, 0.82);
 }
 .sched-foot {
   display: flex;
@@ -5374,7 +5411,7 @@ html.page-turning body {
   gap: 8px;
   margin-top: 10px;
   padding-top: 10px;
-  border-top: 1px dashed rgba(216, 160, 178, 0.42);
+  border-top: 1px dashed rgba(226, 178, 193, 0.4);
 }
 .sched-reset {
   padding: 0;
@@ -5390,7 +5427,7 @@ html.page-turning body {
   min-width: 0;
   padding: 2px 4px;
   border: 0;
-  border-bottom: 1px dashed rgba(206, 140, 162, 0.6);
+  border-bottom: 1px dashed rgba(216, 158, 178, 0.55);
   border-radius: 4px 4px 0 0;
   background: rgba(255, 255, 255, 0.66);
   color: #3a2830;
@@ -5398,7 +5435,7 @@ html.page-turning body {
   outline: none;
 }
 .sched-input:focus {
-  border-bottom-color: #e17c99;
+  border-bottom-color: #eb9db2;
   border-bottom-style: solid;
   background: #fff;
 }
@@ -5407,23 +5444,6 @@ html.page-turning body {
   color: #b04a67;
   font-size: 11.5px;
   font-weight: 700;
-}
-.sched-streak-in {
-  width: 30px;
-  padding: 1px 0;
-  font-size: 10px;
-  text-align: center;
-}
-.sched-title-in {
-  width: 100%;
-  font-size: 14px;
-  font-weight: 700;
-  line-height: 1.4;
-}
-.sched-sub-in {
-  width: 100%;
-  font-size: 10.5px;
-  line-height: 1.5;
 }
 .sched-group-in {
   width: 66px;

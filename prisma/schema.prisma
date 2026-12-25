@@ -38,6 +38,7 @@ model User {
   creations Creation[]
   vocabLogs VocabReview[]
   signIns   SignIn[]
+  loginDays LoginDay[]
   books     WordBook[]
 }
 
@@ -356,6 +357,20 @@ model SignIn {
   day       String
   /// 当天彩蛋编号，用于同一天重复打开时展示同一句
   egg       Int      @default(0)
+  createdAt DateTime @default(now())
+
+  @@unique([userId, day])
+  @@index([userId, day])
+}
+
+/// 登录日记录：成功登录、或带登录态打开首页时按 UTC+8 本地日写一行（一天一行），
+/// 首页日程卡的「连续 N 天」由它实时计算，不读客户端可改的本地存储。
+model LoginDay {
+  id        String   @id @default(cuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  /// 本地日期 YYYY-MM-DD（UTC+8）
+  day       String
   createdAt DateTime @default(now())
 
   @@unique([userId, day])

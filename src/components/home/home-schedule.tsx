@@ -4,15 +4,17 @@ import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties }
 import type { HomeLang } from "./home-copy";
 
 /**
- * 首页 Hero 右栏：可编辑的今日学习日程（淡粉学习手账卡）。
+ * 首页 Hero 右栏：可编辑的今日日程表（浅粉学习手账卡）。
  *
- * 设计参考学习手账：Day 标签 + 日期 + 连续天数、进度条、按「早上 / 中午 / 晚上」
- * 分段的勾选任务；每个时段和任务都能改颜色，编辑模式可改标题、时长、
- * 增删任务与时段。卡片内部可上下滑动（头部与进度固定，时段列表滚动）。
- * 改动实时写入 localStorage，下次打开还在。
+ * 结构：Day 标签 + 编辑按钮 → 日期 · 约 N 分钟 / 连续登录 N 天 → 「日程表」标题 →
+ * 进度条 → 按「早上 / 中午 / 晚上」分段、可在卡片内上下滑动的勾选任务。
+ * 每个时段和任务都能改颜色；编辑模式可改 Day 标签、任务名称与时长、增删任务与时段。
  *
- * 数据只在客户端持久化：SSR 首屏渲染当前语言的默认日程，挂载后若有本地记录
- * 再替换，不会出现服务端 / 客户端 HTML 不一致。
+ * 真实数据（不存 localStorage，全部来自服务端 / 实时计算）：
+ * - 连续 N 天：props.loginStreak，由服务端按 LoginDay 表算（真实登录日，见 lib/login-streak.ts）；
+ * - 约 N 分钟：当前任务时长的实时合计（parseMinutes 逐条解析后求和，增删改任务立即变化）。
+ * 日程内容本身（任务清单、完成勾选、颜色、Day 标签）仍只存客户端 localStorage，
+ * 挂载后若有本地记录再替换默认日程，不会出现服务端 / 客户端 HTML 不一致。
  */
 
 type Hue = "rose" | "amber" | "jade" | "sky" | "indigo" | "plum";
@@ -56,9 +58,6 @@ type ScheduleGroup = {
 
 type ScheduleData = {
   badge: string;
-  streak: number;
-  title: string;
-  subtitle: string;
   groups: ScheduleGroup[];
 };
 
@@ -68,9 +67,9 @@ const UI = {
     today: "今天",
     about: (m: number) => `约 ${m} 分钟`,
     mins: (m: number) => (m > 0 ? `${m} 分钟` : ""),
-    streakPre: "连续 ",
-    streakUnit: " 天",
+    boardTitle: "日程表",
     streak: (n: number) => `连续 ${n} 天`,
+    streakHint: "连续登录天数（按真实登录日统计）",
     doneOf: (d: number, t: number) => `已完成 ${d} / ${t} 项`,
     edit: "编辑日程",
     finish: "完成",
@@ -89,9 +88,7 @@ const UI = {
     todo: "未完成",
     done: "已完成",
     badgeLabel: "Day 标签",
-    streakLabel: "连续天数",
-    titleLabel: "日程标题",
-    subLabel: "日程说明",
+    itemTitle: "任务名称",
     partNames: { morning: "早上", noon: "中午", evening: "晚上" } as Record<Part, string>,
     partColors: { morning: "rose", noon: "amber", evening: "indigo" } as Record<Part, Hue>,
   },
@@ -100,9 +97,9 @@ const UI = {
     today: "Today",
     about: (m: number) => `about ${m} min`,
     mins: (m: number) => (m > 0 ? `${m} min` : ""),
-    streakPre: "Streak ",
-    streakUnit: " days",
+    boardTitle: "Schedule",
     streak: (n: number) => `Streak ${n} day${n === 1 ? "" : "s"}`,
+    streakHint: "Consecutive days you signed in",
     doneOf: (d: number, t: number) => `${d} of ${t} done`,
     edit: "Edit plan",
     finish: "Done",
@@ -121,9 +118,7 @@ const UI = {
     todo: "not done",
     done: "done",
     badgeLabel: "Day badge",
-    streakLabel: "Streak days",
-    titleLabel: "Plan title",
-    subLabel: "Plan summary",
+    itemTitle: "Task name",
     partNames: { morning: "Morning", noon: "Midday", evening: "Evening" } as Record<Part, string>,
     partColors: { morning: "rose", noon: "amber", evening: "indigo" } as Record<Part, Hue>,
   },
@@ -133,9 +128,6 @@ function makeDefault(lang: HomeLang): ScheduleData {
   if (lang === "en") {
     return {
       badge: "Day 107",
-      streak: 1,
-      title: "《The Dinosaurs Next Door》Day 1 of 3",
-      subtitle: "Three days, one book (1/3 a day) · Grammar Unit 47: What / Which / How",
       groups: [
         {
           id: "g-morning",
@@ -172,9 +164,6 @@ function makeDefault(lang: HomeLang): ScheduleData {
 
   return {
     badge: "Day 107",
-    streak: 1,
-    title: "《The Dinosaurs Next Door》前 1/3 启航日",
-    subtitle: "三天精读一本（每天 1/3）· 语法 Unit 47：What / Which / How",
     groups: [
       {
         id: "g-morning",
@@ -229,13 +218,7 @@ function formatToday(lang: HomeLang): string {
 function isValidData(v: unknown): v is ScheduleData {
   if (!v || typeof v !== "object") return false;
   const d = v as Partial<ScheduleData>;
-  return (
-    typeof d.badge === "string" &&
-    typeof d.title === "string" &&
-    typeof d.subtitle === "string" &&
-    typeof d.streak === "number" &&
-    Array.isArray(d.groups)
-  );
+  return typeof d.badge === "string" && Array.isArray(d.groups);
 }
 
 function sanitizeColor(v: unknown): Hue {
@@ -252,9 +235,6 @@ function sanitizePart(v: unknown): Part {
 function normalize(raw: ScheduleData): ScheduleData {
   return {
     badge: String(raw.badge ?? ""),
-    streak: Number.isFinite(raw.streak) ? Math.max(0, Math.floor(raw.streak)) : 0,
-    title: String(raw.title ?? ""),
-    subtitle: String(raw.subtitle ?? ""),
     groups: raw.groups.map((g, gi) => ({
       id: String(g?.id ?? `g-${gi}`),
       part: sanitizePart(g?.part),
@@ -318,7 +298,7 @@ function FlameIcon() {
   );
 }
 
-export function HomeSchedule({ lang }: { lang: HomeLang }) {
+export function HomeSchedule({ lang, loginStreak }: { lang: HomeLang; loginStreak: number }) {
   const ui = UI[lang];
   const [data, setData] = useState<ScheduleData>(() => makeDefault(lang));
   const [editing, setEditing] = useState(false);
@@ -368,8 +348,7 @@ export function HomeSchedule({ lang }: { lang: HomeLang }) {
     [commit, data],
   );
 
-  const updateRoot = (fields: Partial<Pick<ScheduleData, "badge" | "streak" | "title" | "subtitle">>) =>
-    patch((d) => ({ ...d, ...fields }));
+  const updateBadge = (badge: string) => patch((d) => ({ ...d, badge }));
 
   const toggleItem = (gid: string, iid: string) =>
     patch((d) => ({
@@ -509,14 +488,14 @@ export function HomeSchedule({ lang }: { lang: HomeLang }) {
       </svg>
 
       <div className="sched-inner">
-        {/* 固定头部：Day 标签 / 日期 / 连续天数 / 标题 */}
+        {/* 固定头部：Day 标签 / 编辑按钮 / 日期 · 约 N 分钟 / 连续登录天数 / 日程表标题 */}
         <div className="sched-top">
           <div className="flex items-center justify-between gap-2">
             {editing ? (
               <input
                 className="sched-input sched-badge-in"
                 value={data.badge}
-                onChange={(e) => updateRoot({ badge: e.target.value })}
+                onChange={(e) => updateBadge(e.target.value)}
                 aria-label={ui.badgeLabel}
                 placeholder="Day 1"
               />
@@ -538,49 +517,12 @@ export function HomeSchedule({ lang }: { lang: HomeLang }) {
             <span className="sched-date">
               {(todayText || ui.today) + (stats.minutes > 0 ? ` · ${ui.about(stats.minutes)}` : "")}
             </span>
-            <span className="sched-streak">
+            <span className="sched-streak" title={ui.streakHint}>
               <FlameIcon />
-              {editing ? (
-                <>
-                  {ui.streakPre}
-                  <input
-                    className="sched-input sched-streak-in"
-                    inputMode="numeric"
-                    value={data.streak}
-                    onChange={(e) =>
-                      updateRoot({ streak: Math.max(0, parseInt(e.target.value.replace(/\D/g, ""), 10) || 0) })
-                    }
-                    aria-label={ui.streakLabel}
-                  />
-                  {ui.streakUnit}
-                </>
-              ) : (
-                ui.streak(data.streak)
-              )}
+              {ui.streak(loginStreak)}
             </span>
           </div>
-
-          {editing ? (
-            <div className="mt-2.5 space-y-1.5">
-              <input
-                className="sched-input sched-title-in"
-                value={data.title}
-                onChange={(e) => updateRoot({ title: e.target.value })}
-                aria-label={ui.titleLabel}
-              />
-              <input
-                className="sched-input sched-sub-in"
-                value={data.subtitle}
-                onChange={(e) => updateRoot({ subtitle: e.target.value })}
-                aria-label={ui.subLabel}
-              />
-            </div>
-          ) : (
-            <>
-              <h3 className="sched-title">{data.title}</h3>
-              {data.subtitle && <p className="sched-sub">{data.subtitle}</p>}
-            </>
-          )}
+          <h3 className="sched-title">{ui.boardTitle}</h3>
         </div>
 
         {/* 总进度 */}
@@ -723,7 +665,7 @@ export function HomeSchedule({ lang }: { lang: HomeLang }) {
                                     className="sched-input sched-item-title-in"
                                     value={it.title}
                                     onChange={(e) => updateItem(g.id, it.id, { title: e.target.value })}
-                                    aria-label={ui.titleLabel}
+                                    aria-label={ui.itemTitle}
                                   />
                                   <input
                                     className="sched-input sched-item-min-in"

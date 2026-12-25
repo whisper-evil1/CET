@@ -4,7 +4,11 @@
  *  - AI 轮播：无边界模糊（文字不可被糊）、横条多色、环形暖色彩、记忆曲线等比不压扁
  *  - 示例图标注：图 1/3/4 与零作答的图 2 必须带「示例图」角标；有真实数据的图 2 不带
  *  - 零作答图 2：示例曲线从左到右描出（stroke-dashoffset 1→0）并标注示例
- *  - 淡粉日程卡：默认 早上/中午/晚上 三段 5 个任务、卡片内可上下滑动、无小字备注
+ *  - 浅粉日程卡：默认 早上/中午/晚上 三段 5 个任务、卡片内可上下滑动、无小字备注；
+ *    标题改为「日程表」并删掉书名/副标题；连续登录天数为服务端真实数据（LoginDay 表）；
+ *    约 N 分钟 = 任务时长实时合计
+ *  - 首页环境背景：动态柔光画布（持续变形）+ 跟随鼠标的暖黄光晕；静态纸感光斑已隐藏
+ *  - 零作答示例图改为暖棕（黄棕→红褐）配色，不再用深蓝黑
  *  - 语言：默认中文、顶部无切换；切换按钮只在登录页；首页无星点、无鼠标拖尾
  *  - GET /api/stats/daily 真值与柱图从 0 长高、日程交互/持久化、6 视口、英文版
  *
@@ -13,7 +17,7 @@
  * 通过 CET_DB_URL 让 server.cjs 连副本跑 —— 不污染演示账号与线上数据。
  */
 import puppeteer from "puppeteer-core";
-import { spawn } from "node:child_process";
+import { spawn, spawnSync } from "node:child_process";
 import { createRequire } from "node:module";
 import fs from "node:fs";
 import os from "node:os";
@@ -120,6 +124,28 @@ for (let i = 0; i < 1500; i++) {
 if (!ready) { console.log(log.slice(-1500)); throw new Error("server not ready"); }
 console.log("server ready");
 
+/* Windows 本机 server.cjs 里的 `npm exec prisma db push` 会因 spawn EINVAL 被吞掉（Linux 线上正常），
+   副本库还没建 LoginDay 表；这里对副本显式补一次 db push，再种连续登录日。 */
+{
+  const out = spawnSync(process.platform === "win32" ? "npx.cmd" : "npx", ["prisma", "db", "push", "--skip-generate"], {
+    env: { ...process.env, DATABASE_URL: DB_URL },
+    encoding: "utf8",
+    shell: process.platform === "win32",
+  });
+  if (out.status !== 0) console.log("verify db push failed:", (out.stderr || out.stdout || "").slice(-400));
+}
+
+/* 连续登录天数种子：昨天 / 前天 / 五天前（前两轮之外故意留断档：预期 今天(自动补记)+昨天+前天 = 3 天） */
+{
+  const seed = new PrismaClient({ datasources: { db: { url: DB_URL } } });
+  const keyAt = (off) => keyOfIdx(todayIdx - off);
+  for (const off of [1, 2, 5]) {
+    await seed.loginDay.create({ data: { userId: "user-daily-verify", day: keyAt(off) } });
+  }
+  await seed.$disconnect();
+  console.log("seeded login days:", [1, 2, 5].map(keyAt).join(","));
+}
+
 /* ---------------- 3. 浏览器 ---------------- */
 const browser = await puppeteer.launch({
   executablePath: CHROME,
@@ -136,8 +162,9 @@ const browser = await puppeteer.launch({
 let page = await browser.newPage();
 const errors = [];
 const wire = (pg) => {
-  pg.on("console", (m) => { if (m.type() === "error") errors.push(m.text().slice(0, 200)); });
+  pg.on("console", (m) => { if (m.type() === "error") errors.push("console:" + m.text().slice(0, 200)); });
   pg.on("pageerror", (e) => errors.push("PAGEERR " + String(e).slice(0, 200)));
+  pg.on("response", (r) => { if (r.status() >= 400) errors.push(`resp ${r.status()} ${r.request().method()} ${r.url().replace(BASE, "")}`); });
 };
 wire(page);
 
@@ -278,6 +305,29 @@ const s = await page.evaluate(() => {
     schedGroups: [...document.querySelectorAll(".sched-group-tag")].map((x) => x.textContent?.trim()),
     schedItems: document.querySelectorAll(".sched-item").length,
     schedTitle: document.querySelector(".sched-title")?.textContent,
+    schedSubCount: document.querySelectorAll(".sched-sub, .sched-sub-in").length,
+    schedStreak: document.querySelector(".sched-streak")?.textContent?.replace(/\s+/g, " ").trim(),
+    schedDate: document.querySelector(".sched-date")?.textContent?.replace(/\s+/g, " ").trim(),
+    schedHasBook: /Dinosaurs|启航日|三天精读|三日精读/.test(sched?.textContent || ""),
+    ambient: (() => {
+      const a = document.querySelector(".home-ambient");
+      const c = document.querySelector(".home-ambient-canvas");
+      const g = document.querySelector(".home-ambient-glow");
+      if (!a || !c) return { exists: false };
+      const cs = getComputedStyle(a);
+      const cb = c.getBoundingClientRect();
+      return {
+        exists: true,
+        pe: cs.pointerEvents,
+        pos: cs.position,
+        canvasW: c.width,
+        canvasH: c.height,
+        cssW: Math.round(cb.width),
+        cssH: Math.round(cb.height),
+        mainBefore: main ? getComputedStyle(main, "::before").display : null,
+        glow: !!g,
+      };
+    })(),
     schedBorder: sched ? getComputedStyle(sched).borderTopColor : null,
     schedBg: sched ? getComputedStyle(sched).backgroundImage.slice(0, 400) : null,
     scroll: scroller ? { overflowY: getComputedStyle(scroller).overflowY, sh: scroller.scrollHeight, ch: scroller.clientHeight } : null,
@@ -286,7 +336,7 @@ const s = await page.evaluate(() => {
     toolGlass: document.querySelectorAll(".tool-glass").length,
     mainText: main?.textContent || "",
     homeStars: document.querySelectorAll(".home-stars, .auth-stars, .home-stars-top").length,
-    homeMeteor: document.querySelectorAll(".auth-meteor, canvas").length,
+    homeMeteor: [...document.querySelectorAll(".auth-meteor, canvas")].filter((el) => !el.classList.contains("home-ambient-canvas")).length,
     headerSwitch: document.querySelectorAll("header .site-lang, header select").length,
     overflowX: document.documentElement.scrollWidth - window.innerWidth,
     kicker: document.querySelector(".ai-deck-kicker")?.textContent,
@@ -302,7 +352,11 @@ check("AI 轮播 4 张 + 4 圆点", s.slides === 4 && s.dots === 4, { slides: s.
 check("舞台不再有边界模糊遮罩（文字/数值不糊）", s.edges === 0 && s.blurEls === 0 && s.barLabelFilter?.filter === "none" && s.barLabelFilter?.opacity === "1", { edges: s.edges, blurEls: s.blurEls, barLabelFilter: s.barLabelFilter });
 check("顶部导航不再有语言切换；首页无星点、无拖尾画布", s.headerSwitch === 0 && s.homeStars === 0 && s.homeMeteor === 0, { headerSwitch: s.headerSwitch, homeStars: s.homeStars, homeMeteor: s.homeMeteor });
 check("已移除「今日任务」小栏与「学习工具」板块", !/限时阅读 5 题|改写或创作一次|今日进度|学习工具|生词本 · 收藏生词/.test(s.mainText) && s.toolGlass === 0 && !/今日/.test(s.heroText), { toolGlass: s.toolGlass });
-check("日程表：淡粉卡 + 默认 3 段（早上/中午/晚上）+ 5 个任务 + 无小字备注", eqArr(s.schedGroups, ["早上", "中午", "晚上"]) && s.schedItems === 5 && /^rgb\(244, 214, 224\)$/.test(s.schedBorder || "") && /253, 238, 243|255, 247, 249/.test(s.schedBg || "") && s.itemNotes === 0, { groups: s.schedGroups, items: s.schedItems, border: s.schedBorder, bg: s.schedBg, notes: s.itemNotes });
+check("日程表：更浅的粉卡 + 默认 3 段（早上/中午/晚上）+ 5 个任务 + 无小字备注", eqArr(s.schedGroups, ["早上", "中午", "晚上"]) && s.schedItems === 5 && /^rgb\(249, 228, 235\)$/.test(s.schedBorder || "") && /255, 252, 253|254, 246, 249/.test(s.schedBg || "") && s.itemNotes === 0, { groups: s.schedGroups, items: s.schedItems, border: s.schedBorder, bg: s.schedBg, notes: s.itemNotes });
+check("日程卡标题改为「日程表」，书名与副标题区已删（卡内无 Dinosaurs/启航日/三天精读）", s.schedTitle === "日程表" && s.schedSubCount === 0 && s.schedHasBook === false, { title: s.schedTitle, sub: s.schedSubCount, hasBook: s.schedHasBook });
+check("连续登录天数为服务端真实数据（今天自动补记 + 昨天 + 前天 → 连续 3 天）", s.schedStreak === "连续 3 天", { streak: s.schedStreak });
+check("约 N 分钟为任务时长实时合计（默认 10+10+20+15+20 = 75 分钟）", /约 75 分钟/.test(s.schedDate || ""), { date: s.schedDate });
+check("首页环境背景：动态柔光画布铺满视口且不拦截点击，静态纸感光斑已隐藏", s.ambient.exists && s.ambient.pe === "none" && s.ambient.pos === "fixed" && s.ambient.canvasW > 50 && s.ambient.canvasH > 50 && s.ambient.cssW >= 1440 && s.ambient.cssH >= 900 && s.ambient.mainBefore === "none" && s.ambient.glow, s.ambient);
 check("日程卡内部可上下滑动（内容高于可视区、overflow-y auto）", s.scroll?.overflowY === "auto" && s.scroll.sh > s.scroll.ch + 10, s.scroll);
 check("1440 无横向溢出", s.overflowX <= 1, { overflowX: s.overflowX });
 
@@ -315,6 +369,37 @@ const scrollTest = await page.evaluate(() => {
   return { after, before: 0 };
 });
 check("日程滚动区可实际滚动（scrollTop 生效）", scrollTest && scrollTest.after > 10, scrollTest);
+
+/* 背景柔光持续改变形状：隔 700ms 两帧画面不同 */
+const frameA = await page.evaluate(() => document.querySelector(".home-ambient-canvas").toDataURL());
+await sleep(700);
+const frameB = await page.evaluate(() => document.querySelector(".home-ambient-canvas").toDataURL());
+check("背景柔光持续变形（两帧画面不同）", frameA.length > 1000 && frameB.length > 1000 && frameA !== frameB, { lenA: frameA.length, lenB: frameB.length });
+
+/* 鼠标光晕：移到两处，光晕出现并跟过去 */
+const readGlow = () => page.evaluate(() => {
+  const g = document.querySelector(".home-ambient-glow");
+  if (!g) return null;
+  const r = g.getBoundingClientRect();
+  const bg = getComputedStyle(g).backgroundImage;
+  return { op: getComputedStyle(g).opacity, cx: Math.round(r.left + r.width / 2), cy: Math.round(r.top + r.height / 2), bg: bg.slice(0, 160), size: Math.round(r.width) };
+});
+await page.mouse.move(500, 320, { steps: 4 });
+await sleep(700);
+const glow1 = await readGlow();
+await page.mouse.move(980, 560, { steps: 6 });
+await sleep(1000);
+const glow2 = await readGlow();
+check(
+  "鼠标光晕跟随指针（暖黄、比纸底略深；移到哪跟到哪）",
+  !!glow1 && !!glow2 && glow1.op === "1" && glow2.op === "1" && glow1.size >= 400 &&
+    /rgba\(226, 197, 138/.test(glow1.bg || "") &&
+    Math.abs(glow1.cx - 500) <= 60 && Math.abs(glow1.cy - 320) <= 60 &&
+    Math.abs(glow2.cx - 980) <= 60 && Math.abs(glow2.cy - 560) <= 60 && glow2.cx > glow1.cx + 300,
+  { glow1, glow2 },
+);
+await page.mouse.move(4, 4);
+await sleep(300);
 
 /* ---------------- 7. 图表视觉：多色横条、暖色环形、示例图标注、等比记忆曲线 ---------------- */
 const visual = await page.evaluate(() => {
@@ -602,14 +687,34 @@ const editOpen = await page.evaluate(() => ({
   finish: document.querySelector(".sched-edit")?.textContent,
   adds: [...document.querySelectorAll(".sched-add")].map((b) => b.textContent),
   noteInputs: document.querySelectorAll(".sched-item-note-in, .sched-item-note").length,
+  titleInputs: document.querySelectorAll(".sched-title-in, .sched-sub-in").length,
+  streakInputs: document.querySelectorAll(".sched-streak-in").length,
+  badgeInput: !!document.querySelector(".sched-badge-in"),
 }));
+// 改 Day 标签
 await page.evaluate(() => {
   const set = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value").set;
-  const inp = document.querySelector(".sched-title-in");
-  set.call(inp, "我的四六级冲刺计划");
+  const inp = document.querySelector(".sched-badge-in");
+  set.call(inp, "Day 108");
   inp.dispatchEvent(new Event("input", { bubbles: true }));
 });
 await sleep(200);
+// 把中午「精读前 1/3」的时长从 15–20 分钟（按 20 计）改成 30 分钟 → 合计 75-20+30 = 85
+await page.evaluate(() => {
+  const set = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value").set;
+  const row = [...document.querySelectorAll(".sched-item")].find((li) =>
+    (li.querySelector(".sched-item-title-in")?.value || "").includes("精读前 1/3"),
+  );
+  const inp = row?.querySelector(".sched-item-min-in");
+  set.call(inp, "30 分钟");
+  inp.dispatchEvent(new Event("input", { bubbles: true }));
+});
+await sleep(300);
+const minsAfterEdit = await page.evaluate(() => ({
+  date: document.querySelector(".sched-date")?.textContent?.replace(/\s+/g, " ").trim(),
+  title: document.querySelector(".sched-title")?.textContent,
+}));
+check("改任务时长后「约 N 分钟」实时重算（75-20+30 = 85）", /约 85 分钟/.test(minsAfterEdit.date || "") && minsAfterEdit.title === "日程表", minsAfterEdit);
 await page.evaluate(() => {
   const adds = [...document.querySelectorAll(".sched-add")];
   adds[0].click();
@@ -617,14 +722,17 @@ await page.evaluate(() => {
 await sleep(300);
 const editAfter = await page.evaluate(() => ({
   title: document.querySelector(".sched-title")?.textContent,
-  editVal: document.querySelector(".sched-title-in")?.value,
+  badgeVal: document.querySelector(".sched-badge-in")?.value,
+  date: document.querySelector(".sched-date")?.textContent?.replace(/\s+/g, " ").trim(),
   items: document.querySelectorAll(".sched-item").length,
   count: document.querySelector(".sched-progress-tx")?.textContent,
 }));
 check(
-  "编辑日程：改标题 + 添加任务，且没有备注输入框",
+  "编辑日程：改 Day 标签 + 添加任务（+15 分钟 → 约 100 分钟），没有标题/连续天数/备注输入框",
   editOpen.finish === "完成" && editOpen.adds.length >= 3 && editOpen.noteInputs === 0 &&
-    editAfter.editVal === "我的四六级冲刺计划" && editAfter.items === 6 && /6/.test(editAfter.count || ""),
+    editOpen.titleInputs === 0 && editOpen.streakInputs === 0 && editOpen.badgeInput &&
+    editAfter.title === "日程表" && editAfter.badgeVal === "Day 108" && editAfter.items === 6 &&
+    /6/.test(editAfter.count || "") && /约 100 分钟/.test(editAfter.date || ""),
   { editOpen, editAfter },
 );
 await page.screenshot({ path: `${OUT}/edit-mode-1440.png`, clip: { x: 0, y: 0, width: 1440, height: 900 } });
@@ -633,23 +741,41 @@ await page.evaluate(() => document.querySelector(".sched-edit").click());
 await sleep(300);
 const finished = await page.evaluate(() => ({
   title: document.querySelector(".sched-title")?.textContent,
-  stillEdit: !!document.querySelector(".sched-title-in"),
+  badge: document.querySelector(".sched-badge")?.textContent,
+  date: document.querySelector(".sched-date")?.textContent?.replace(/\s+/g, " ").trim(),
+  streak: document.querySelector(".sched-streak")?.textContent?.replace(/\s+/g, " ").trim(),
+  stillEdit: !!document.querySelector(".sched-badge-in"),
 }));
-check("退出编辑后显示新标题", finished.title === "我的四六级冲刺计划" && !finished.stillEdit, finished);
+check("退出编辑：标题仍是「日程表」，显示新 Day 标签 / 实时合计分钟 / 真实连续登录天数", finished.title === "日程表" && finished.badge === "Day 108" && !finished.stillEdit && /约 100 分钟/.test(finished.date || "") && finished.streak === "连续 3 天", finished);
 
 await page.reload({ waitUntil: "networkidle2" });
 await sleep(1800);
-const afterReload = await page.evaluate(() => ({
-  title: document.querySelector(".sched-title")?.textContent,
-  pct: document.querySelector(".sched-progress-pct")?.textContent,
-  firstGroupSc: document.querySelector(".sched-group")?.style.getPropertyValue("--sc"),
-  secondItemSc: document.querySelectorAll(".sched-group .sched-item")[1]?.style.getPropertyValue("--sc"),
-  items: document.querySelectorAll(".sched-item").length,
-  weekVal: [...document.querySelectorAll(".ai-col-val")].map((x) => x.textContent.trim()),
-}));
+const afterReload = await page.evaluate(() => {
+  let stored = null;
+  try {
+    const raw = JSON.parse(localStorage.getItem("cet.home.schedule.v2") || "null");
+    stored = raw ? { keys: Object.keys(raw).sort(), hasStreak: "streak" in raw, hasTitle: "title" in raw } : null;
+  } catch {}
+  return {
+    title: document.querySelector(".sched-title")?.textContent,
+    badge: document.querySelector(".sched-badge")?.textContent,
+    date: document.querySelector(".sched-date")?.textContent?.replace(/\s+/g, " ").trim(),
+    streak: document.querySelector(".sched-streak")?.textContent?.replace(/\s+/g, " ").trim(),
+    pct: document.querySelector(".sched-progress-pct")?.textContent,
+    firstGroupSc: document.querySelector(".sched-group")?.style.getPropertyValue("--sc"),
+    secondItemSc: document.querySelectorAll(".sched-group .sched-item")[1]?.style.getPropertyValue("--sc"),
+    items: document.querySelectorAll(".sched-item").length,
+    weekVal: [...document.querySelectorAll(".ai-col-val")].map((x) => x.textContent.trim()),
+    stored,
+  };
+});
 check(
-  "刷新后编辑/勾选/颜色仍保留，柱图仍为真实值",
-  afterReload.title === "我的四六级冲刺计划" && afterReload.pct === "17%" && afterReload.firstGroupSc === "#3f8f6b" && afterReload.secondItemSc === "#4f8bb0" && afterReload.items === 6 && eqArr(afterReload.weekVal, expectVals),
+  "刷新后勾选/颜色/Day 标签/时长仍保留；连续登录与分钟合计仍是实时值且不存 localStorage",
+  afterReload.title === "日程表" && afterReload.badge === "Day 108" && afterReload.pct === "17%" &&
+    afterReload.firstGroupSc === "#3f8f6b" && afterReload.secondItemSc === "#4f8bb0" && afterReload.items === 6 &&
+    /约 100 分钟/.test(afterReload.date || "") && afterReload.streak === "连续 3 天" &&
+    !!afterReload.stored && eqArr(afterReload.stored.keys, ["badge", "groups"]) && !afterReload.stored.hasStreak && !afterReload.stored.hasTitle &&
+    eqArr(afterReload.weekVal, expectVals),
   afterReload,
 );
 
@@ -706,6 +832,10 @@ const emptyDom = await empty.evaluate(() => {
     demoTag: sl?.querySelector(".ai-demo-tag")?.textContent?.trim() || null,
     headBadge: sl?.querySelector(".ai-demo-badge")?.textContent?.trim() || null,
     demoBg: demo ? getComputedStyle(demo).backgroundImage.slice(0, 400) : null,
+    lineStop: document.querySelector("#aiDemoLine stop") ? getComputedStyle(document.querySelector("#aiDemoLine stop")).stopColor : null,
+    areaStop: document.querySelector("#aiDemoOrange stop") ? getComputedStyle(document.querySelector("#aiDemoOrange stop")).stopColor : null,
+    ridgeStop: document.querySelector("#aiDemoTeal stop") ? getComputedStyle(document.querySelector("#aiDemoTeal stop")).stopColor : null,
+    streak: document.querySelector(".sched-streak")?.textContent?.replace(/\s+/g, " ").trim() || null,
     lineOffLate: line ? parseFloat(getComputedStyle(line).strokeDashoffset) : null,
     areaOpacityLate: area ? parseFloat(getComputedStyle(area).opacity) : null,
     dotsOpacityLate: dots.map((d) => parseFloat(getComputedStyle(d).opacity)),
@@ -719,11 +849,15 @@ check(
     rEmpty.body.data.days.every((d) => d.accuracy === null) &&
     emptyHover && emptyDom.idx === 1 && emptyDom.cols === 0 && emptyDom.demo === true &&
     emptyDom.demoTag === "示例图" && emptyDom.headBadge === "示例图" &&
-    /linear-gradient/.test(emptyDom.demoBg || "") &&
+    /linear-gradient\(150deg, rgb\(125, 90, 58\)/.test(emptyDom.demoBg || "") &&
+    !/17, 28, 41|34, 42, 59/.test(emptyDom.demoBg || "") &&
+    emptyDom.lineStop === "rgb(255, 204, 133)" && emptyDom.ridgeStop === "rgb(232, 178, 108)" &&
     /近 7 天还没有作答记录/.test(emptyDom.note || "") && /示例/.test(emptyDom.note || "") &&
     /近 7 天还没有作答记录/.test(emptyDom.cap || "") && /—/.test(emptyDom.cap || ""),
   { api: { answered: rEmpty.body?.data?.answered, accuracy: rEmpty.body?.data?.accuracy, days: rEmpty.body?.data?.days?.map((d) => d.accuracy) }, dom: emptyDom, emptyHover },
 );
+check("零作答示例图为暖棕配色（黄棕→红褐渐变底 + 金线 + 暖赭远山，非深蓝黑）", /linear-gradient\(150deg, rgb\(125, 90, 58\)/.test(emptyDom.demoBg || "") && !/17, 28, 41|34, 42, 59/.test(emptyDom.demoBg || "") && emptyDom.lineStop === "rgb(255, 204, 133)" && emptyDom.ridgeStop === "rgb(232, 178, 108)", { bg: emptyDom.demoBg, lineStop: emptyDom.lineStop, areaStop: emptyDom.areaStop, ridgeStop: emptyDom.ridgeStop });
+check("零作答账号连续登录 1 天（真实登录日只有今天，无历史种子）", emptyDom.streak === "连续 1 天", { streak: emptyDom.streak });
 check(
   "零作答示例曲线从 0 描出（早期 dashoffset 大 → 终态 0；面积与节点淡入）",
   demoEarly.idx === 1 && demoEarly.lineOff !== null && demoEarly.lineOff > 0.4 && emptyDom.lineOffLate !== null && emptyDom.lineOffLate < 0.05 &&
@@ -771,6 +905,9 @@ await sleep(1700);
 const enInfo = await page.evaluate(() => ({
   deckTitle: document.querySelector(".ai-deck h2")?.textContent,
   schedTitle: document.querySelector(".sched-title")?.textContent,
+  schedDate: document.querySelector(".sched-date")?.textContent?.replace(/\s+/g, " ").trim(),
+  schedStreak: document.querySelector(".sched-streak")?.textContent?.replace(/\s+/g, " ").trim(),
+  schedSubCount: document.querySelectorAll(".sched-sub, .sched-sub-in").length,
   badge: document.querySelector(".sched-badge")?.textContent,
   groups: [...document.querySelectorAll(".sched-group-tag")].map((x) => x.textContent?.trim()),
   demoBadges: [...document.querySelectorAll(".ai-demo-badge")].map((x) => x.textContent?.trim()),
@@ -782,8 +919,9 @@ const enInfo = await page.evaluate(() => ({
   headerSwitch: document.querySelectorAll("header .site-lang, header select").length,
 }));
 check(
-  "英文版：文案与真实数据说明正确、示例标 Sample、无语言切换、无溢出",
-  /AI Study Insights/.test(enInfo.deckTitle || "") && /Dinosaurs/.test(enInfo.schedTitle || "") &&
+  "英文版：文案与真实数据说明正确、日程标题 Schedule、英语连续天数与合计分钟、示例标 Sample、无语言切换、无溢出",
+  /AI Study Insights/.test(enInfo.deckTitle || "") && enInfo.schedTitle === "Schedule" && enInfo.schedSubCount === 0 &&
+    !/Dinosaurs/.test(enInfo.schedTitle || "") && enInfo.schedStreak === "Streak 3 days" && /about 75 min/.test(enInfo.schedDate || "") &&
     eqArr(enInfo.groups, ["Morning", "Midday", "Evening"]) && eqArr(enInfo.demoBadges, ["Sample", "Sample", "Sample"]) &&
     enInfo.headerSwitch === 0 && enInfo.dx <= 1 &&
     eqArr(enInfo.weekVal, expectVals) &&
@@ -797,8 +935,18 @@ await page.screenshot({ path: `${OUT}/home-1440-en.png` });
 await page.evaluate(() => localStorage.setItem("cet.login.lang", "zh"));
 
 await sleep(300);
+// 登录页会先探一次云 Auth（构建里的生产域名 /.cloud/auth/v1/signin），本地没有云端配置时返回 400 后自动回落本地库登录 ——
+// 与线上验收脚本同一口径：把这条已知探测单独归类，只有「除它之外再无任何 4xx / 报错」才算通过。
+const cloudProbe = errors.filter((e) => e.includes("/.cloud/auth/v1/signin"));
+const otherResp = errors.filter((e) => e.startsWith("resp ") && !e.includes("/.cloud/auth/v1/signin"));
+const realErrors = errors.filter((e) => {
+  if (e.includes("/.cloud/auth/v1/signin")) return false;
+  if (e.startsWith("console:") && e.includes("status of 400") && cloudProbe.length > 0 && otherResp.length === 0) return false;
+  return true;
+});
 console.log("\nconsole errors:", JSON.stringify(errors.slice(0, 8)));
-check("无 console / page 报错", errors.length === 0, errors.length);
+console.log("known cloud auth probe:", cloudProbe.length, "real errors:", realErrors.length);
+check("无 console / page 报错（排除已知云登录探测 400）", realErrors.length === 0 && otherResp.length === 0, { realErrors: realErrors.slice(0, 6), cloudProbe: cloudProbe.length });
 
 const failed = results.filter((r) => !r.pass);
 console.log(`\n===== 汇总：${results.length - failed.length}/${results.length} 通过 =====`);
