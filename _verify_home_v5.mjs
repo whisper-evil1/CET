@@ -545,6 +545,7 @@ const seals0 = await page.evaluate(() =>
       text: (el.textContent || "").trim(),
       size: Math.round(parseFloat(cs.fontSize)),
       color: cs.color,
+      font: cs.fontFamily,
       bg: cs.backgroundColor,
       bd: `${cs.borderTopWidth} ${cs.borderTopStyle}`,
       shadow: cs.boxShadow,
@@ -557,14 +558,14 @@ const seals0 = await page.evaluate(() =>
   }),
 );
 const wantSeals = [
-  { text: "词", color: "rgb(108, 194, 148)" },
-  { text: "读", color: "rgb(224, 190, 120)" },
-  { text: "写", color: "rgb(154, 160, 224)" },
+  { text: "词", color: "rgb(143, 212, 171)" },
+  { text: "读", color: "rgb(240, 207, 125)" },
+  { text: "写", color: "rgb(156, 199, 240)" },
 ];
 check(
-  "学习线条目：词/读/写 改为无边框浅色大字（78px、无底色/无描边/无圆角，玉绿/琥珀/靛紫三色浅色档，从卡片左上角略探出）",
+  "学习线条目：词/读/写 改为无边框浅色大字（78px、无底色/无描边/无圆角，浅绿/浅黄/浅蓝三色浅色档，圆体、从卡片左上角略探出）",
   seals0.length === 3 &&
-    seals0.every((s, i) => s.text === wantSeals[i].text && s.size === 78 && s.color === wantSeals[i].color && s.bg === "rgba(0, 0, 0, 0)" && s.bd === "0px solid" && s.shadow === "none" && s.radius === "0px" && s.w >= 60 && s.h >= 70 && s.overhang >= 4 && s.overhang <= 16 && s.cardOverflow === "visible"),
+    seals0.every((s, i) => s.text === wantSeals[i].text && s.size === 78 && s.color === wantSeals[i].color && s.font.includes("YouYuan") && s.bg === "rgba(0, 0, 0, 0)" && s.bd === "0px solid" && s.shadow === "none" && s.radius === "0px" && s.w >= 60 && s.h >= 70 && s.overhang >= 4 && s.overhang <= 16 && s.cardOverflow === "visible"),
   seals0,
 );
 

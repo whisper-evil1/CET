@@ -4324,13 +4324,15 @@ html.page-turning body {
 }
 
 /* 学习线卡片左上角的大字印（词 / 读 / 写）：去掉原来的方块与描边，只留浅色大字，
-   从卡片左上角探出一点、默认略倾斜；鼠标移到卡片上时这个字扭动（形变 + 挤压回弹） */
+   圆体、从卡片左上角探出一点、默认略倾斜；鼠标移到卡片上时这个字扭动（形变 + 挤压回弹） */
 .line-seal {
   position: absolute;
   left: -10px;
   top: -4px;
   z-index: 1;
-  font-family: var(--font-serif);
+  /* 圆体：优先系统圆体（Windows 幼圆 / macOS 圆体-简 / 冬青黑圆体），都没有时退到无衬线 */
+  font-family: "YouYuan", "幼圆", "Yuanti SC", "圆体-简", "Hiragino Maru Gothic ProN", "PingFang SC",
+    "HarmonyOS Sans SC", "Microsoft YaHei", ui-rounded, system-ui, sans-serif;
   font-size: 78px;
   font-weight: 400;
   line-height: 1;
@@ -4339,15 +4341,15 @@ html.page-turning body {
   will-change: transform;
   transition: transform 0.3s var(--ease-out-soft);
 }
-/* 原来的三个色系（玉/琥珀/靛），取浅色档，白卡上透亮不发灰 */
+/* 三个浅色档：浅绿 / 浅黄 / 浅蓝（对应原来的玉、琥珀、靛三系，白卡上清透不刺眼） */
 .line-seal.seal-jade {
-  color: #6cc294;
+  color: #8fd4ab;
 }
 .line-seal.seal-amber {
-  color: #e0be78;
+  color: #f0cf7d;
 }
 .line-seal.seal-indigo {
-  color: #9aa0e0;
+  color: #9cc7f0;
 }
 .home-frame-card:hover .line-seal,
 .home-frame-card:focus-visible .line-seal {
