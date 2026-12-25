@@ -9,6 +9,7 @@ import { useEffect, useRef } from "react";
  *    围成，半径受多条不同频率的正弦叠加驱动持续变形，位置按 10~25 秒周期漂移并带横向风摆，
  *    整幅画面像被风吹动的画布在流动；低分辨率作画再拉满全屏，每帧只是 6 次模糊填充，
  *    几乎不占 GPU（不支持 ctx.filter 的内核退化为同节奏的径向渐变椭圆）。
+ *    深浅取两版中点：比「最浅那版」略深一档（颜色更暖、alpha 0.24~0.27），比上一版暖杏（alpha 0.25~0.30）浅一档。
  * 2) 暖黄光晕：跟着鼠标走（约 400px），和画布同处 .home-ambient 这一背景层（z-index:0，
  *    在正文/卡片之下，不会盖在组件上形成阴影）；饱和金黄 multiply 只轻压背景的绿蓝通道，
  *    纸底上是比背景略深一点的暖黄；缓动跟随，鼠标离开窗口淡出；触屏不显示。
@@ -34,13 +35,14 @@ type Blob = {
   phase: number;
 };
 
+/* 颜色 / alpha 均取「浅暖第一版」（[251,221,182]×0.30 等）与「最浅版」（[252,230,204]×0.24 等）两版中点 */
 const BLOBS: Blob[] = [
-  { rgb: [252, 230, 204], alpha: 0.24, baseX: 0.2, baseY: 0.26, ampX: 0.2, ampY: 0.16, rad: 0.42, sx: 1.2, sy: 0.82, speed: 1.2, phase: 0.3 },
-  { rgb: [251, 226, 226], alpha: 0.2, baseX: 0.8, baseY: 0.2, ampX: 0.18, ampY: 0.18, rad: 0.36, sx: 0.9, sy: 1.12, speed: 1.0, phase: 1.7 },
-  { rgb: [253, 241, 214], alpha: 0.24, baseX: 0.62, baseY: 0.72, ampX: 0.2, ampY: 0.15, rad: 0.44, sx: 1.18, sy: 0.8, speed: 0.9, phase: 3.1 },
-  { rgb: [252, 231, 217], alpha: 0.2, baseX: 0.15, baseY: 0.82, ampX: 0.16, ampY: 0.12, rad: 0.35, sx: 1.05, sy: 0.9, speed: 1.15, phase: 4.4 },
-  { rgb: [252, 233, 206], alpha: 0.2, baseX: 0.5, baseY: 0.05, ampX: 0.24, ampY: 0.07, rad: 0.34, sx: 1.35, sy: 0.72, speed: 1.4, phase: 5.6 },
-  { rgb: [253, 244, 228], alpha: 0.22, baseX: 0.9, baseY: 0.68, ampX: 0.1, ampY: 0.18, rad: 0.31, sx: 0.92, sy: 1.14, speed: 1.5, phase: 2.4 },
+  { rgb: [252, 226, 193], alpha: 0.27, baseX: 0.2, baseY: 0.26, ampX: 0.2, ampY: 0.16, rad: 0.42, sx: 1.2, sy: 0.82, speed: 1.2, phase: 0.3 },
+  { rgb: [251, 220, 220], alpha: 0.235, baseX: 0.8, baseY: 0.2, ampX: 0.18, ampY: 0.18, rad: 0.36, sx: 0.9, sy: 1.12, speed: 1.0, phase: 1.7 },
+  { rgb: [253, 238, 202], alpha: 0.27, baseX: 0.62, baseY: 0.72, ampX: 0.2, ampY: 0.15, rad: 0.44, sx: 1.18, sy: 0.8, speed: 0.9, phase: 3.1 },
+  { rgb: [252, 225, 208], alpha: 0.235, baseX: 0.15, baseY: 0.82, ampX: 0.16, ampY: 0.12, rad: 0.35, sx: 1.05, sy: 0.9, speed: 1.15, phase: 4.4 },
+  { rgb: [252, 229, 195], alpha: 0.235, baseX: 0.5, baseY: 0.05, ampX: 0.24, ampY: 0.07, rad: 0.34, sx: 1.35, sy: 0.72, speed: 1.4, phase: 5.6 },
+  { rgb: [253, 242, 221], alpha: 0.25, baseX: 0.9, baseY: 0.68, ampX: 0.1, ampY: 0.18, rad: 0.31, sx: 0.92, sy: 1.14, speed: 1.5, phase: 2.4 },
 ];
 
 /** 位置：主漂移 + 反向慢摆 + 横向风摆（快一档的细波），周期 10~25 秒，肉眼能清楚看到在流 */
