@@ -52,9 +52,9 @@ export function HomeBody({ stats }: { stats: HomeStats }) {
   } = stats;
 
   const lines = [
-    { href: "/arcade/vocab", seal: t.lines.vocab.seal, name: t.lines.vocab.name, desc: t.lines.vocab.desc, tint: "tile-jade" },
-    { href: "/arcade/reading", seal: t.lines.reading.seal, name: t.lines.reading.name, desc: t.lines.reading.desc, tint: "tile-amber" },
-    { href: "/arcade/writing", seal: t.lines.writing.seal, name: t.lines.writing.name, desc: t.lines.writing.desc, tint: "tile-indigo" },
+    { href: "/arcade/vocab", seal: t.lines.vocab.seal, name: t.lines.vocab.name, desc: t.lines.vocab.desc, tint: "seal-jade" },
+    { href: "/arcade/reading", seal: t.lines.reading.seal, name: t.lines.reading.name, desc: t.lines.reading.desc, tint: "seal-amber" },
+    { href: "/arcade/writing", seal: t.lines.writing.seal, name: t.lines.writing.name, desc: t.lines.writing.desc, tint: "seal-indigo" },
   ];
 
   const creations = [
@@ -148,20 +148,25 @@ export function HomeBody({ stats }: { stats: HomeStats }) {
             <Link
               key={item.href}
               href={item.href}
-              className="home-frame-card group relative flex min-w-0 flex-col overflow-hidden rounded-[18px] p-5"
+              className="home-frame-card group relative flex min-w-0 flex-col rounded-[18px] p-5"
             >
+              {/* 水印大字单独裁在卡片圆角内；大字印允许从卡片左上角探出一点，故卡片本身不再 overflow-hidden */}
               <span
                 aria-hidden="true"
-                className="pointer-events-none absolute -bottom-6 -right-1 select-none font-serif text-[88px] leading-none text-ink/[0.045]"
+                className="pointer-events-none absolute inset-0 overflow-hidden rounded-[18px]"
+              >
+                <span className="absolute -bottom-6 -right-1 select-none font-serif text-[88px] leading-none text-ink/[0.045]">
+                  {item.seal}
+                </span>
+              </span>
+              {/* 无边框浅色大字印：默认略带倾斜，鼠标移到卡片上时扭动（样式见 globals.css .line-seal） */}
+              <span
+                aria-hidden="true"
+                className={`line-seal pointer-events-none select-none ${item.tint}`}
               >
                 {item.seal}
               </span>
-              <div className="relative z-[1] flex items-start justify-between">
-                <span
-                  className={`flex h-11 w-11 items-center justify-center rounded-[12px] font-serif text-[19px] transition-transform duration-300 group-hover:-rotate-6 group-hover:scale-105 ${item.tint}`}
-                >
-                  {item.seal}
-                </span>
+              <div className="relative z-[1] flex min-h-11 items-start justify-end">
                 <span className="font-mono text-[10px] tracking-[0.2em] text-ink-mute/60">
                   0{index + 1}
                 </span>

@@ -364,6 +364,67 @@ try {
     frameCards.map((c) => ({ w: c.w, h: c.h, bg: c.bg, bd: c.bd, radius: c.radius, shadow: c.shadow.slice(0, 110) })),
   );
 
+  // 学习线 3 张卡片的大字印：词/读/写 为无边框浅色大字，鼠标移到卡片上时扭动
+  const seals0 = await home.evaluate(() =>
+    [...document.querySelectorAll(".line-seal")].map((el) => {
+      const cs = getComputedStyle(el);
+      const r = el.getBoundingClientRect();
+      const card = el.closest(".home-frame-card")?.getBoundingClientRect();
+      return {
+        text: (el.textContent || "").trim(),
+        size: Math.round(parseFloat(cs.fontSize)),
+        color: cs.color,
+        bg: cs.backgroundColor,
+        bd: `${cs.borderTopWidth} ${cs.borderTopStyle}`,
+        shadow: cs.boxShadow,
+        radius: cs.borderTopLeftRadius,
+        w: Math.round(r.width),
+        h: Math.round(r.height),
+        overhang: card ? Math.round(card.left - r.left) : 0,
+        cardOverflow: el.closest(".home-frame-card") ? getComputedStyle(el.closest(".home-frame-card")).overflow : "",
+      };
+    }),
+  );
+  const wantSeals = [
+    { text: "词", color: "rgb(108, 194, 148)" },
+    { text: "读", color: "rgb(224, 190, 120)" },
+    { text: "写", color: "rgb(154, 160, 224)" },
+  ];
+  check(
+    "线上学习线条目：词/读/写 为无边框浅色大字（78px、无底色/无描边，玉绿/琥珀/靛紫浅色档）",
+    seals0.length === 3 &&
+      seals0.every((s, i) => s.text === wantSeals[i].text && s.size === 78 && s.color === wantSeals[i].color && s.bg === "rgba(0, 0, 0, 0)" && s.bd === "0px solid" && s.shadow === "none" && s.radius === "0px" && s.w >= 60 && s.h >= 70 && s.overhang >= 4 && s.overhang <= 16 && s.cardOverflow === "visible"),
+    seals0,
+  );
+
+  const cardCenters = await home.evaluate(() =>
+    [...document.querySelectorAll(".home-frame-card")].slice(0, 3).map((el) => {
+      const r = el.getBoundingClientRect();
+      return { x: r.x + r.width / 2, y: r.y + r.height / 2 };
+    }),
+  );
+  await home.mouse.move(cardCenters[0].x, cardCenters[0].y, { steps: 5 });
+  await sleep(150);
+  const wobA = await home.evaluate(() =>
+    [...document.querySelectorAll(".line-seal")].map((el) => ({ anim: getComputedStyle(el).animationName, tf: getComputedStyle(el).transform })),
+  );
+  await sleep(360);
+  const wobB = await home.evaluate(() =>
+    [...document.querySelectorAll(".line-seal")].map((el) => ({ anim: getComputedStyle(el).animationName, tf: getComputedStyle(el).transform })),
+  );
+  await home.mouse.move(4, 4);
+  await sleep(350);
+  const wobC = await home.evaluate(() =>
+    [...document.querySelectorAll(".line-seal")].map((el) => ({ anim: getComputedStyle(el).animationName, tf: getComputedStyle(el).transform })),
+  );
+  check(
+    "线上悬停卡片：对应大字扭动（line-seal-wobble 运行、形变随时间变化），另两张静止，移开即停",
+    wobA[0].anim === "line-seal-wobble" && wobA[1].anim === "none" && wobA[2].anim === "none" &&
+      wobA[0].tf !== wobB[0].tf && wobB[1].tf === wobA[1].tf && wobB[2].tf === wobA[2].tf &&
+      wobC.every((s) => s.anim === "none"),
+    { hovered: [wobA[0], wobB[0], wobC[0]], idle: [wobA[1], wobB[1]] },
+  );
+
   // 后面逐张点圆点验入场动画：先把鼠标移回舞台中心，让悬停暂停重新生效（否则 4.6s 自动轮播可能在采样中途切走当前图）
   {
     const sb = await stage.boundingBox();

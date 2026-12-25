@@ -4323,6 +4323,64 @@ html.page-turning body {
   box-shadow: 0 0 0 5px #e3e7e4, 0 0 0 6px #cfd3d0, 0 22px 44px -28px rgba(40, 32, 20, 0.45);
 }
 
+/* 学习线卡片左上角的大字印（词 / 读 / 写）：去掉原来的方块与描边，只留浅色大字，
+   从卡片左上角探出一点、默认略倾斜；鼠标移到卡片上时这个字扭动（形变 + 挤压回弹） */
+.line-seal {
+  position: absolute;
+  left: -10px;
+  top: -4px;
+  z-index: 1;
+  font-family: var(--font-serif);
+  font-size: 78px;
+  font-weight: 400;
+  line-height: 1;
+  transform: rotate(-7deg);
+  transform-origin: 50% 52%;
+  will-change: transform;
+  transition: transform 0.3s var(--ease-out-soft);
+}
+/* 原来的三个色系（玉/琥珀/靛），取浅色档，白卡上透亮不发灰 */
+.line-seal.seal-jade {
+  color: #6cc294;
+}
+.line-seal.seal-amber {
+  color: #e0be78;
+}
+.line-seal.seal-indigo {
+  color: #9aa0e0;
+}
+.home-frame-card:hover .line-seal,
+.home-frame-card:focus-visible .line-seal {
+  animation: line-seal-wobble 1.15s ease-in-out infinite;
+}
+@keyframes line-seal-wobble {
+  0%,
+  100% {
+    transform: rotate(-7deg) skewX(0deg) scale(1, 1);
+  }
+  16% {
+    transform: rotate(2deg) skewX(-8deg) scale(1.07, 0.95);
+  }
+  33% {
+    transform: rotate(-15deg) skewX(7deg) scale(0.95, 1.07);
+  }
+  50% {
+    transform: rotate(3deg) skewX(-6deg) scale(1.06, 0.96);
+  }
+  66% {
+    transform: rotate(-13deg) skewX(5deg) scale(0.96, 1.05);
+  }
+  83% {
+    transform: rotate(-2deg) skewX(-3deg) scale(1.03, 0.98);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .home-frame-card:hover .line-seal,
+  .home-frame-card:focus-visible .line-seal {
+    animation: none;
+  }
+}
+
 /* ---------- 顶部标题区 ---------- */
 .home-masthead {
   display: flex;
