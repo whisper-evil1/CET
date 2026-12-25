@@ -7,7 +7,7 @@
  *  - 浅粉日程卡：默认 早上/中午/晚上 三段 5 个任务、卡片内可上下滑动、无小字备注；
  *    标题改为「日程表」并删掉书名/副标题；连续登录天数为服务端真实数据（LoginDay 表）；
  *    约 N 分钟 = 任务时长实时合计
- *  - 首页环境背景：动态柔光画布（持续变形）+ 跟随鼠标的天蓝光晕；静态纸感光斑已隐藏
+ *  - 首页环境背景：动态柔光画布（持续变形）+ 跟随鼠标的浅天蓝光晕；静态纸感光斑已隐藏
  *  - 零作答示例图改为暖棕（黄棕→红褐）配色，不再用深蓝黑
  *  - 语言：默认中文、顶部无切换；切换按钮只在登录页；首页无星点、无鼠标拖尾
  *  - GET /api/stats/daily 真值与柱图从 0 长高、日程交互/持久化、6 视口、英文版
@@ -506,13 +506,34 @@ check(
   !!glow1 && !!glow2 && glow1.op === "1" && glow2.op === "1" &&
     glow1.size >= 360 && glow1.size <= 460 &&
     glow1.rgb && glow1.rgb[0] >= 100 && glow1.rgb[0] <= 150 && glow1.rgb[1] >= 180 && glow1.rgb[1] <= 215 && glow1.rgb[2] >= 230 && glow1.rgb[2] <= 255 &&
-    (glow1.bg || "").includes("rgba(118, 196, 248") && glow1.blend === "multiply" &&
+    (glow1.bg || "").includes("rgba(126, 200, 250, 0.42") && (glow1.bg || "").includes("rgba(118, 196, 248, 0.2)") && glow1.blend === "multiply" &&
     Math.abs(glow1.cx - 500) <= 60 && Math.abs(glow1.cy - 320) <= 60 &&
     Math.abs(glow2.cx - 980) <= 60 && Math.abs(glow2.cy - 560) <= 60 && glow2.cx > glow1.cx + 300,
   { glow1, glow2 },
 );
 await page.mouse.move(4, 4);
 await sleep(300);
+
+/* 学习线 3 张 + 创作 2 张卡片：边框改参考卡片的「白卡 + 浅灰粗环 + 内外两道细线」，圆角/水印/内容不变 */
+const frameCards = await page.evaluate(() =>
+  [...document.querySelectorAll(".home-frame-card")].map((el) => {
+    const cs = getComputedStyle(el);
+    const r = el.getBoundingClientRect();
+    return {
+      w: Math.round(r.width),
+      h: Math.round(r.height),
+      bg: cs.backgroundColor,
+      bd: `${cs.borderTopWidth} ${cs.borderTopStyle} ${cs.borderTopColor}`,
+      shadow: cs.boxShadow,
+      radius: cs.borderTopLeftRadius,
+    };
+  }),
+);
+check(
+  "学习线 3 张 + 创作 2 张卡片：白卡 + 浅灰粗描边环（5px 环 + 内外 1px 细线 rgb(217,219,218)），圆角 18px 不变",
+  frameCards.length === 5 && frameCards.every((c) => c.bg === "rgb(255, 255, 255)" && c.bd === "1px solid rgb(217, 219, 218)" && c.radius === "18px" && c.shadow.includes("rgb(231, 233, 231) 0px 0px 0px 5px") && c.shadow.includes("rgb(217, 219, 218) 0px 0px 0px 6px") && c.w > 150 && c.h > 100),
+  frameCards.map((c) => ({ w: c.w, h: c.h, bg: c.bg, bd: c.bd, radius: c.radius, shadow: c.shadow.slice(0, 110) })),
+);
 
 /* ---------------- 7. 图表视觉：多色横条、暖色环形、示例图标注、等比记忆曲线 ---------------- */
 const visual = await page.evaluate(() => {

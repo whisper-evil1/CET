@@ -4308,6 +4308,21 @@ html.page-turning body {
       卡片内部可上下滑动），颜色全部走 --sc（主色）/--sc-tint（浅底）/--sc-ink（文字）。
    ============================================================ */
 
+/* 首页学习线（背单词 / 阅读闯关 / 写作·翻译）与创作（小说英译改编 / 短视频出海）卡片：
+   白卡 + 浅灰粗描边环 + 内外两道细线（按参考卡片边框采样：环 #e7e9e7 ≈5px、线 #d9dbda 1px）。
+   外环用 box-shadow 向卡片外扩 6px 绘制，不占布局、不挤内容；配合网格 gap 24px，
+   环与环之间保留 12px 空隙（与原来的卡片间距一致）。 */
+.home-frame-card {
+  border: 1px solid #d9dbda;
+  background: #ffffff;
+  box-shadow: 0 0 0 5px #e7e9e7, 0 0 0 6px #d9dbda, 0 10px 24px -22px rgba(40, 32, 20, 0.28);
+  transition: transform 0.3s var(--ease-out-soft), box-shadow 0.3s var(--ease-out-soft);
+}
+.home-frame-card:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 0 0 5px #e3e7e4, 0 0 0 6px #cfd3d0, 0 22px 44px -28px rgba(40, 32, 20, 0.45);
+}
+
 /* ---------- 顶部标题区 ---------- */
 .home-masthead {
   display: flex;
@@ -4965,7 +4980,8 @@ html.page-turning body {
   border-radius: 50%;
   opacity: 0;
   pointer-events: none;
-  background: radial-gradient(circle, rgba(126, 200, 250, 0.48) 0%, rgba(118, 196, 248, 0.24) 38%, rgba(118, 196, 248, 0) 74%);
+  /* 浅天蓝光晕：比上一版再浅一档（中心 alpha 0.48→0.42，外圈 0.24→0.20），色相不变 */
+  background: radial-gradient(circle, rgba(126, 200, 250, 0.42) 0%, rgba(118, 196, 248, 0.2) 38%, rgba(118, 196, 248, 0) 74%);
   mix-blend-mode: multiply;
   transition: opacity 0.4s ease;
   will-change: transform;

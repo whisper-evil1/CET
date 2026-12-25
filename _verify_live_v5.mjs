@@ -2,7 +2,7 @@
  * 线上验收：首页 v5 第二轮改版 + /api/stats/daily。
  * 覆盖：登录页默认中文且保留语言切换、星点无 canvas 拖尾；首页默认中文无语言切换、无星点、无模糊遮罩、
  * 无「今日任务 / 学习工具」、浅粉可滚动日程表（早/中/晚三段，标题「日程表」，真实连续登录天数，实时合计分钟）、
- * 动态柔光画布背景 + 鼠标天蓝光晕、多彩横条、暖色环形且无底部小字、
+ * 动态柔光画布背景 + 鼠标浅天蓝光晕、多彩横条、暖色环形且无底部小字、
  * 示例图标注、真实逐日柱图（或零作答示例曲线）、等比记忆曲线、入场动画、390 手机端、/vocab 深链。
  * 只读访问 + 只改 localStorage，不动线上用户数据。
  *
@@ -325,6 +325,7 @@ try {
       cy: Math.round(r.top + r.height / 2),
       size: Math.round(r.width),
       blend: cs.mixBlendMode,
+      bg: (cs.backgroundImage || "").slice(0, 160),
       rgb: m ? [Number(m[1]), Number(m[2]), Number(m[3])] : null,
     };
   });
@@ -333,12 +334,34 @@ try {
   await sleep(900);
   const glowB = await readGlowLive();
   check(
-    "鼠标光晕：400px 小一圈、透亮天蓝（蓝通道 250、只比纸底深一点）且跟随指针移动",
+    "鼠标光晕：400px 小一圈、透亮浅天蓝（中心 alpha 0.42、蓝通道 250）且跟随指针移动",
     !!glowA && !!glowB && glowA.op === "1" && glowB.op === "1" &&
       glowA.size === 400 && glowA.blend === "multiply" &&
       !!glowA.rgb && glowA.rgb[0] >= 100 && glowA.rgb[0] <= 150 && glowA.rgb[1] >= 180 && glowA.rgb[1] <= 215 && glowA.rgb[2] >= 230 && glowA.rgb[2] <= 255 &&
+      (glowA.bg || "").includes("rgba(126, 200, 250, 0.42") && (glowA.bg || "").includes("rgba(118, 196, 248, 0.2)") &&
       Math.abs(glowB.cx - 1100) <= 80 && Math.abs(glowB.cy - 620) <= 80 && glowB.cx !== glowA.cx,
     { glowA, glowB },
+  );
+
+  // 学习线 3 张 + 创作 2 张卡片：参考卡片式「白卡 + 浅灰粗环 + 内外细线」边框
+  const frameCards = await home.evaluate(() =>
+    [...document.querySelectorAll(".home-frame-card")].map((el) => {
+      const cs = getComputedStyle(el);
+      const r = el.getBoundingClientRect();
+      return {
+        w: Math.round(r.width),
+        h: Math.round(r.height),
+        bg: cs.backgroundColor,
+        bd: `${cs.borderTopWidth} ${cs.borderTopStyle} ${cs.borderTopColor}`,
+        shadow: cs.boxShadow,
+        radius: cs.borderTopLeftRadius,
+      };
+    }),
+  );
+  check(
+    "线上 5 张卡片：白卡 + 浅灰粗描边环（5px 环 + 内外 1px 细线），圆角 18px",
+    frameCards.length === 5 && frameCards.every((c) => c.bg === "rgb(255, 255, 255)" && c.bd === "1px solid rgb(217, 219, 218)" && c.radius === "18px" && c.shadow.includes("rgb(231, 233, 231) 0px 0px 0px 5px") && c.shadow.includes("rgb(217, 219, 218) 0px 0px 0px 6px") && c.w > 150 && c.h > 100),
+    frameCards.map((c) => ({ w: c.w, h: c.h, bg: c.bg, bd: c.bd, radius: c.radius, shadow: c.shadow.slice(0, 110) })),
   );
 
   // 后面逐张点圆点验入场动画：先把鼠标移回舞台中心，让悬停暂停重新生效（否则 4.6s 自动轮播可能在采样中途切走当前图）

@@ -51,9 +51,6 @@ export function HomeBody({ stats }: { stats: HomeStats }) {
     loginStreak,
   } = stats;
 
-  const cardHover =
-    "transition duration-300 hover:-translate-y-0.5 hover:border-accent/30 hover:shadow-[0_2px_4px_rgba(40,32,20,0.05),0_20px_44px_-26px_rgba(40,32,20,0.42)]";
-
   const lines = [
     { href: "/arcade/vocab", seal: t.lines.vocab.seal, name: t.lines.vocab.name, desc: t.lines.vocab.desc, tint: "tile-jade" },
     { href: "/arcade/reading", seal: t.lines.reading.seal, name: t.lines.reading.name, desc: t.lines.reading.desc, tint: "tile-amber" },
@@ -146,12 +143,12 @@ export function HomeBody({ stats }: { stats: HomeStats }) {
             {t.lines.all}
           </Link>
         </div>
-        <div className="grid gap-3 sm:grid-cols-3">
+        <div className="grid gap-6 sm:grid-cols-3">
           {lines.map((item, index) => (
             <Link
               key={item.href}
               href={item.href}
-              className={`group relative flex min-w-0 flex-col overflow-hidden rounded-[18px] border border-line bg-surface p-5 shadow-soft ${cardHover}`}
+              className="home-frame-card group relative flex min-w-0 flex-col overflow-hidden rounded-[18px] p-5"
             >
               <span
                 aria-hidden="true"
@@ -192,12 +189,12 @@ export function HomeBody({ stats }: { stats: HomeStats }) {
             {t.creations.all}
           </Link>
         </div>
-        <div className="grid gap-3 sm:grid-cols-2">
+        <div className="grid gap-6 sm:grid-cols-2">
           {creations.map((item) => (
             <Link
               key={item.href}
               href={item.href}
-              className={`group relative flex min-w-0 items-start gap-4 overflow-hidden rounded-[18px] border border-line bg-surface px-5 py-5 shadow-soft ${cardHover}`}
+              className="home-frame-card group relative flex min-w-0 items-start gap-4 overflow-hidden rounded-[18px] px-5 py-5"
             >
               <span
                 aria-hidden="true"
