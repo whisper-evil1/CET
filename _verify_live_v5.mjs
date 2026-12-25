@@ -2,7 +2,7 @@
  * 线上验收：首页 v5 第二轮改版 + /api/stats/daily。
  * 覆盖：登录页默认中文且保留语言切换、星点无 canvas 拖尾；首页默认中文无语言切换、无星点、无模糊遮罩、
  * 无「今日任务 / 学习工具」、浅粉可滚动日程表（早/中/晚三段，标题「日程表」，真实连续登录天数，实时合计分钟）、
- * 动态柔光画布背景 + 鼠标暖黄光晕、多彩横条、暖色环形且无底部小字、
+ * 动态柔光画布背景 + 鼠标天蓝光晕、多彩横条、暖色环形且无底部小字、
  * 示例图标注、真实逐日柱图（或零作答示例曲线）、等比记忆曲线、入场动画、390 手机端、/vocab 深链。
  * 只读访问 + 只改 localStorage，不动线上用户数据。
  *
@@ -333,10 +333,10 @@ try {
   await sleep(900);
   const glowB = await readGlowLive();
   check(
-    "鼠标光晕：400px 小一圈、浅暖金（红通道 255、只比纸底深一点）且跟随指针移动",
+    "鼠标光晕：400px 小一圈、透亮天蓝（蓝通道 250、只比纸底深一点）且跟随指针移动",
     !!glowA && !!glowB && glowA.op === "1" && glowB.op === "1" &&
       glowA.size === 400 && glowA.blend === "multiply" &&
-      !!glowA.rgb && glowA.rgb[0] === 255 && glowA.rgb[1] >= 195 && glowA.rgb[1] <= 215 && glowA.rgb[2] >= 100 && glowA.rgb[2] <= 125 &&
+      !!glowA.rgb && glowA.rgb[0] >= 100 && glowA.rgb[0] <= 150 && glowA.rgb[1] >= 180 && glowA.rgb[1] <= 215 && glowA.rgb[2] >= 230 && glowA.rgb[2] <= 255 &&
       Math.abs(glowB.cx - 1100) <= 80 && Math.abs(glowB.cy - 620) <= 80 && glowB.cx !== glowA.cx,
     { glowA, glowB },
   );

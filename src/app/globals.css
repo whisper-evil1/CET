@@ -4934,7 +4934,7 @@ html.page-turning body {
   animation-delay: 900ms;
 }
 
-/* ---------- 首页环境背景：随风改形状的浅暖色柔光画布 + 跟随鼠标的暖黄光晕 ----------
+/* ---------- 首页环境背景：随风改形状的浅色柔光画布 + 跟随鼠标的天蓝光晕 ----------
    canvas 低分辨率作画再拉满全屏（见 home-ambient.tsx），z-index:0 压在正文之下、纸底之上；
    首页的静态纸感光斑（.glass-scope--paper::before）改由这层画布承担，其它纸感页不受影响。
    画布与光晕整层都在卡片下面：光晕只染背景，不压组件。 */
@@ -4965,7 +4965,7 @@ html.page-turning body {
   border-radius: 50%;
   opacity: 0;
   pointer-events: none;
-  background: radial-gradient(circle, rgba(255, 206, 118, 0.46) 0%, rgba(255, 200, 108, 0.22) 38%, rgba(255, 200, 108, 0) 74%);
+  background: radial-gradient(circle, rgba(126, 200, 250, 0.48) 0%, rgba(118, 196, 248, 0.24) 38%, rgba(118, 196, 248, 0) 74%);
   mix-blend-mode: multiply;
   transition: opacity 0.4s ease;
   will-change: transform;

@@ -7,7 +7,7 @@
  *  - 浅粉日程卡：默认 早上/中午/晚上 三段 5 个任务、卡片内可上下滑动、无小字备注；
  *    标题改为「日程表」并删掉书名/副标题；连续登录天数为服务端真实数据（LoginDay 表）；
  *    约 N 分钟 = 任务时长实时合计
- *  - 首页环境背景：动态柔光画布（持续变形）+ 跟随鼠标的暖黄光晕；静态纸感光斑已隐藏
+ *  - 首页环境背景：动态柔光画布（持续变形）+ 跟随鼠标的天蓝光晕；静态纸感光斑已隐藏
  *  - 零作答示例图改为暖棕（黄棕→红褐）配色，不再用深蓝黑
  *  - 语言：默认中文、顶部无切换；切换按钮只在登录页；首页无星点、无鼠标拖尾
  *  - GET /api/stats/daily 真值与柱图从 0 长高、日程交互/持久化、6 视口、英文版
@@ -478,7 +478,7 @@ const palette = await page.evaluate(() => {
 });
 check("背景四色（色相直方图 ≥4 个主要色相桶各占 ≥6%：淡黄/淡粉/淡绿/淡蓝都在）", !!palette && palette.major >= 4 && palette.present >= 4, palette);
 
-/* 鼠标光晕：小一圈的透亮暖金（400px、饱和金黄 multiply、红色通道 255 不发灰），移到哪跟到哪 */
+/* 鼠标光晕：小一圈的透亮天蓝（400px、天蓝 multiply、蓝通道 250 不发灰），移到哪跟到哪 */
 const readGlow = () => page.evaluate(() => {
   const g = document.querySelector(".home-ambient-glow");
   if (!g) return null;
@@ -502,11 +502,11 @@ await page.mouse.move(980, 560, { steps: 6 });
 await sleep(1000);
 const glow2 = await readGlow();
 check(
-  "鼠标光晕：400px 小一圈、浅暖金黄 multiply（红通道 255、比纸底只深一点点）、跟随指针",
+  "鼠标光晕：400px 小一圈、透亮天蓝 multiply（蓝通道 250、比纸底只深一点点）、跟随指针",
   !!glow1 && !!glow2 && glow1.op === "1" && glow2.op === "1" &&
     glow1.size >= 360 && glow1.size <= 460 &&
-    glow1.rgb && glow1.rgb[0] === 255 && glow1.rgb[1] >= 195 && glow1.rgb[1] <= 215 && glow1.rgb[2] >= 100 && glow1.rgb[2] <= 125 &&
-    (glow1.bg || "").includes("rgba(255, 200, 108") && glow1.blend === "multiply" &&
+    glow1.rgb && glow1.rgb[0] >= 100 && glow1.rgb[0] <= 150 && glow1.rgb[1] >= 180 && glow1.rgb[1] <= 215 && glow1.rgb[2] >= 230 && glow1.rgb[2] <= 255 &&
+    (glow1.bg || "").includes("rgba(118, 196, 248") && glow1.blend === "multiply" &&
     Math.abs(glow1.cx - 500) <= 60 && Math.abs(glow1.cy - 320) <= 60 &&
     Math.abs(glow2.cx - 980) <= 60 && Math.abs(glow2.cy - 560) <= 60 && glow2.cx > glow1.cx + 300,
   { glow1, glow2 },
