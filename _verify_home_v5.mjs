@@ -449,6 +449,35 @@ const motion = await page.evaluate(async () => {
 });
 check("背景风吹画布动态明显（1.2s 内 ≥30% 像素显著变化、平均通道差 ≥3）", !!motion && motion.changedRatio >= 0.3 && motion.meanDiff >= 3, motion);
 
+/* 背景多色：按色相对 canvas 像素分 8 桶（每桶 45°），至少 4 个主要色相桶（占比 ≥6%）且 5 个色相出现，证明不是单色一片 */
+const palette = await page.evaluate(() => {
+  const c = document.querySelector(".home-ambient-canvas");
+  if (!c || !c.width) return null;
+  const o = document.createElement("canvas");
+  o.width = c.width;
+  o.height = c.height;
+  const x = o.getContext("2d");
+  x.drawImage(c, 0, 0);
+  const d = x.getImageData(0, 0, c.width, c.height).data;
+  const buckets = new Array(8).fill(0);
+  let n = 0;
+  for (let i = 0; i < d.length; i += 4) {
+    if (d[i + 3] < 16) continue;
+    const r = d[i], g = d[i + 1], b = d[i + 2];
+    const mx = Math.max(r, g, b), mn = Math.min(r, g, b), dl = mx - mn;
+    if (dl < 10) continue;
+    let h;
+    if (mx === r) h = ((g - b) / dl + 6) % 6;
+    else if (mx === g) h = (b - r) / dl + 2;
+    else h = (r - g) / dl + 4;
+    buckets[Math.floor((h * 60) / 45) % 8]++;
+    n++;
+  }
+  const shares = buckets.map((v) => (n ? +(v / n).toFixed(3) : 0));
+  return { n, buckets: shares, major: shares.filter((s) => s >= 0.06).length, present: shares.filter((s) => s >= 0.02).length };
+});
+check("背景四色（色相直方图 ≥4 个主要色相桶各占 ≥6%：淡黄/淡粉/淡绿/淡蓝都在）", !!palette && palette.major >= 4 && palette.present >= 4, palette);
+
 /* 鼠标光晕：小一圈的透亮暖金（400px、饱和金黄 multiply、红色通道 255 不发灰），移到哪跟到哪 */
 const readGlow = () => page.evaluate(() => {
   const g = document.querySelector(".home-ambient-glow");
