@@ -4324,53 +4324,53 @@ html.page-turning body {
 }
 
 /* 学习线卡片左上角的大字印（词 / 读 / 写）：去掉原来的方块与描边，只留浅色大字，
-   圆体、从卡片左上角探出一点、默认略倾斜；鼠标移到卡片上时这个字跳一下（放大回弹一遍） */
+   雅黑、摆正不倾斜、从卡片左上角探出一点；鼠标移到卡片上时这个字跳一下（放大回弹一遍） */
 .line-seal {
   position: absolute;
-  left: -10px;
-  top: -4px;
+  left: -12px;
+  top: -8px;
   z-index: 1;
-  /* 圆体：优先系统圆体（Windows 幼圆 / macOS 圆体-简 / 冬青黑圆体），都没有时退到无衬线 */
-  font-family: "YouYuan", "幼圆", "Yuanti SC", "圆体-简", "Hiragino Maru Gothic ProN", "PingFang SC",
-    "HarmonyOS Sans SC", "Microsoft YaHei", ui-rounded, system-ui, sans-serif;
+  /* 雅黑：正文同款无衬线黑体栈，优先微软雅黑 */
+  font-family: "Microsoft YaHei", "微软雅黑", "PingFang SC", "HarmonyOS Sans SC", "Source Han Sans SC",
+    "Noto Sans SC", system-ui, sans-serif;
   font-size: 78px;
   font-weight: 400;
   line-height: 1;
-  transform: rotate(-7deg);
+  transform: none;
   transform-origin: 50% 52%;
   will-change: transform;
   transition: transform 0.3s var(--ease-out-soft);
 }
-/* 三个浅色档：浅绿 / 浅黄 / 浅蓝（对应原来的玉、琥珀、靛三系，白卡上清透不刺眼） */
+/* 三个再浅一档的浅色：浅绿 / 浅黄 / 浅蓝（对应原来的玉、琥珀、靛三系，白卡上清透不刺眼） */
 .line-seal.seal-jade {
-  color: #8fd4ab;
+  color: #a6dfbf;
 }
 .line-seal.seal-amber {
-  color: #f0cf7d;
+  color: #f7dea0;
 }
 .line-seal.seal-indigo {
-  color: #9cc7f0;
+  color: #b1d8f7;
 }
 /* 鼠标移到卡片上时这个字只「跳一下」：放大一点 + 小跳回弹，播一遍就停，不循环 */
 .home-frame-card:hover .line-seal,
 .home-frame-card:focus-visible .line-seal {
-  animation: line-seal-pop 0.62s cubic-bezier(0.22, 1.2, 0.36, 1) 1 both;
+  animation: line-seal-pop 0.62s cubic-bezier(0.22, 1.2, 0.36, 1) 1;
 }
 @keyframes line-seal-pop {
   0% {
-    transform: rotate(-7deg) scale(1) translateY(0);
+    transform: rotate(0deg) scale(1) translateY(0);
   }
   28% {
-    transform: rotate(-2deg) scale(1.18) translateY(-10px);
+    transform: rotate(3.5deg) scale(1.18) translateY(-10px);
   }
   52% {
-    transform: rotate(-9deg) scale(0.96) translateY(2px);
+    transform: rotate(-4deg) scale(0.96) translateY(2px);
   }
   74% {
-    transform: rotate(-5deg) scale(1.06) translateY(-3px);
+    transform: rotate(2deg) scale(1.06) translateY(-3px);
   }
   100% {
-    transform: rotate(-7deg) scale(1) translateY(0);
+    transform: rotate(0deg) scale(1) translateY(0);
   }
 }
 @media (prefers-reduced-motion: reduce) {

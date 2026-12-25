@@ -546,6 +546,7 @@ const seals0 = await page.evaluate(() =>
       size: Math.round(parseFloat(cs.fontSize)),
       color: cs.color,
       font: cs.fontFamily,
+      tf: cs.transform,
       bg: cs.backgroundColor,
       bd: `${cs.borderTopWidth} ${cs.borderTopStyle}`,
       shadow: cs.boxShadow,
@@ -553,19 +554,20 @@ const seals0 = await page.evaluate(() =>
       w: Math.round(r.width),
       h: Math.round(r.height),
       overhang: card ? Math.round(card.left - r.left) : 0,
+      topOverhang: card ? Math.round(card.top - r.top) : 0,
       cardOverflow: el.closest(".home-frame-card") ? getComputedStyle(el.closest(".home-frame-card")).overflow : "",
     };
   }),
 );
 const wantSeals = [
-  { text: "词", color: "rgb(143, 212, 171)" },
-  { text: "读", color: "rgb(240, 207, 125)" },
-  { text: "写", color: "rgb(156, 199, 240)" },
+  { text: "词", color: "rgb(166, 223, 191)" },
+  { text: "读", color: "rgb(247, 222, 160)" },
+  { text: "写", color: "rgb(177, 216, 247)" },
 ];
 check(
-  "学习线条目：词/读/写 改为无边框浅色大字（78px、无底色/无描边/无圆角，浅绿/浅黄/浅蓝三色浅色档，圆体、从卡片左上角略探出）",
+  "学习线条目：词/读/写 改为无边框浅色大字（78px、无底色/无描边/无圆角，浅绿/浅黄/浅蓝三色再浅一档，雅黑、摆正不倾斜、在卡片左上角略探出）",
   seals0.length === 3 &&
-    seals0.every((s, i) => s.text === wantSeals[i].text && s.size === 78 && s.color === wantSeals[i].color && s.font.includes("YouYuan") && s.bg === "rgba(0, 0, 0, 0)" && s.bd === "0px solid" && s.shadow === "none" && s.radius === "0px" && s.w >= 60 && s.h >= 70 && s.overhang >= 4 && s.overhang <= 16 && s.cardOverflow === "visible"),
+    seals0.every((s, i) => s.text === wantSeals[i].text && s.size === 78 && s.color === wantSeals[i].color && s.font.includes("Microsoft YaHei") && s.tf === "none" && s.topOverhang >= 4 && s.topOverhang <= 16 && s.overhang >= 6 && s.bg === "rgba(0, 0, 0, 0)" && s.bd === "0px solid" && s.shadow === "none" && s.radius === "0px" && s.w >= 60 && s.h >= 70 && s.overhang <= 16 && s.cardOverflow === "visible"),
   seals0,
 );
 
