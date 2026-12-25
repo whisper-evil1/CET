@@ -140,6 +140,7 @@ try {
       badges: qa(".ai-slide").map((s) => s.querySelector(".ai-demo-badge")?.textContent?.trim() ?? null),
       homeStars: qa(".home-stars, .auth-stars, .home-stars-top").length,
       homeCanvas: qa("canvas").length,
+      homeCanvasOther: qa("canvas").filter((c) => !c.classList.contains("home-ambient-canvas")).length,
       headerLang: qa("header .site-lang, header select").length,
       bodyText: document.body.innerText,
       toolGlass: qa(".tool-glass").length,
@@ -179,7 +180,8 @@ try {
   check("环形图下方小字已删（图 3 无说明）", L.slideNotes[2] === "", { notes: L.slideNotes });
   check("图 1/3/4 标注「示例图」", L.badges[0] === "示例图" && L.badges[2] === "示例图" && L.badges[3] === "示例图", { badges: L.badges });
   check("图 1/4 示例画像的说明以「示例解读」开头", [0, 3].every((i) => /^示例解读/.test(L.slideNotes[i] || "")), { n0: L.slideNotes[0], n3: L.slideNotes[3] });
-  check("首页无星点背景、无 canvas", L.homeStars === 0 && L.homeCanvas === 0, { homeStars: L.homeStars, homeCanvas: L.homeCanvas });
+  // 首页已无星点背景；唯一的 canvas 是首页环境柔光画布（不是星点/拖尾画布）
+  check("首页无星点背景、仅 1 个环境柔光画布（非星点 canvas）", L.homeStars === 0 && L.homeCanvas === 1 && L.homeCanvasOther === 0, { homeStars: L.homeStars, homeCanvas: L.homeCanvas, other: L.homeCanvasOther });
   check("顶部导航无语言切换", L.headerLang === 0, { headerLang: L.headerLang });
   check("已删除「今日任务」「学习工具」板块", L.toolGlass === 0 && !/今日任务|学习工具/.test(L.bodyText), { toolGlass: L.toolGlass });
   check("日程卡更浅粉主题（边框 + 渐变底色）", L.sched.border === "rgb(249, 228, 235)" && /255, 252, 253|254, 246, 249/.test(L.sched.bg), { border: L.sched.border, bg: L.sched.bg.slice(0, 160) });
@@ -254,6 +256,16 @@ try {
     return { op: getComputedStyle(g).opacity, cx: Math.round(r.left + r.width / 2), cy: Math.round(r.top + r.height / 2) };
   });
   check("鼠标光晕出现并跟随指针移动", !!glowA && !!glowB && glowA.op === "1" && glowB.op === "1" && Math.abs(glowB.cx - 1100) <= 80 && Math.abs(glowB.cy - 620) <= 80 && glowB.cx !== glowA.cx, { glowA, glowB });
+
+  // 后面逐张点圆点验入场动画：先把鼠标移回舞台中心，让悬停暂停重新生效（否则 4.6s 自动轮播可能在采样中途切走当前图）
+  {
+    const sb = await stage.boundingBox();
+    for (const [dx, dy] of [[0, 0], [-60, -30], [60, 30], [-80, 40], [80, -40]]) {
+      await home.mouse.move(sb.x + sb.width / 2 + dx, sb.y + sb.height / 2 + dy, { steps: 4 });
+      await sleep(250);
+      if (await home.evaluate(() => !!document.querySelector(".ai-stage")?.matches(":hover"))) break;
+    }
+  }
 
   // 切到第 2 张（柱图 / 示例曲线）
   if ((await readIdx()) !== 1) {
