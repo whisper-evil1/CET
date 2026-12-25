@@ -395,7 +395,8 @@ try {
   } else {
     check("零作答窗口显示深色示例图并标注「示例图」", slide2.hasDemo && slide2.demoTags.includes("示例图"), { hasDemo: slide2.hasDemo, demoTags: slide2.demoTags });
     check("示例曲线从 0 描出（dashoffset 下降、面积淡入、数据点显示）", slide2Early.lineOff !== null && slide2Early.lineOff > 0.3 && slide2.demoLineOff !== null && slide2.demoLineOff < 0.05 && slide2.demoAreaOp === 1 && slide2.demoDots.length > 0 && slide2.demoDots.every((o) => o === 1), { early: slide2Early.lineOff, late: slide2.demoLineOff, areaOp: slide2.demoAreaOp, dots: slide2.demoDots });
-    check("零作答文案提示示例图将换成真实数据", slide2.note.includes("示例图") && slide2.cap.includes("—"), { note: slide2.note, cap: slide2.cap });
+    // 近 7 天零作答：cap 的累计正确率按全量历史规则渲染（累计 ≥5 题显示真实百分比，不足 5 题显示 —）
+    check("零作答文案提示示例图将换成真实数据", slide2.note.includes("示例图") && slide2.note.includes("真实数据") && /累计正确率(\d+%|—)$/.test(slide2.cap.replace(/\s+/g, "")), { note: slide2.note, cap: slide2.cap });
   }
   await home.evaluate(() => document.querySelector(".ai-deck")?.scrollIntoView({ block: "center" }));
   await sleep(500);
