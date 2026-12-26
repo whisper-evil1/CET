@@ -227,3 +227,115 @@ export function pickDailyDrill<T extends DrillCandidate>(candidates: T[], limit 
     })
     .slice(0, Math.max(0, limit));
 }
+
+/* ---------------- 对照组归因（无 AI 组 vs 有 AI 组） ---------------- */
+
+export interface CohortInput {
+  answers: AnswerMetricRow[];
+  logins: LoginDayRow[];
+  windowDays: string[];
+  start: Date;
+  days: number;
+  /** 队列人数（留存分母用登录口径，这里给规模做展示） */
+  size: number;
+  /** 队列名（treatment=用了 AI / control=没用 AI） */
+  label: string;
+}
+
+export interface CohortSummary {
+  label: string;
+  size: number;
+  firstAttempt: { correct: number; total: number; rate: string };
+  current: { correct: number; total: number; rate: string };
+  redemption: RedemptionBlock;
+  retention: RetentionBlock;
+  weeks: WeekBucket[];
+}
+
+/** 把一个队列的原始流水汇总成可比指标块（复用上面同口径函数） */
+export function summarizeCohort(input: CohortInput): CohortSummary {
+  const acc = calcAccuracy(input.answers);
+  return {
+    label: input.label,
+    size: input.size,
+    firstAttempt: acc.firstAttempt,
+    current: acc.current,
+    redemption: calcRedemption(input.answers),
+    retention: calcRetention(input.logins, input.windowDays),
+    weeks: calcWeekBuckets(input.answers, input.start, input.days),
+  };
+}
+
+export interface ControlComparison {
+  treatment: CohortSummary;
+  control: CohortSummary;
+  /** 差值 = 处理组 − 对照组，单位百分点（pp）；分母为 0 时给 null */
+  delta: {
+    firstAccuracyPP: number | null;
+    currentAccuracyPP: number | null;
+    redemptionPP: number | null;
+    d7RetentionPP: number | null;
+    w1ToW2FirstPP: number | null;
+  };
+  /** 一句话归因结论（确定性文案，不调模型） */
+  verdict: string;
+}
+
+/** 从 "12.3%" 解析出 12.3；"—" 或空返回 null */
+function parsePct(s: string): number | null {
+  const m = /^([\d.]+)%$/.exec((s ?? "").trim());
+  return m ? Number(m[1]) : null;
+}
+
+function pp(a: string, b: string): number | null {
+  const x = parsePct(a);
+  const y = parsePct(b);
+  if (x === null || y === null) return null;
+  return Number((x - y).toFixed(1));
+}
+
+/**
+ * 对照组归因：有 AI 组（treatment）对无 AI 组（control）的指标差。
+ * 纯函数 —— 同输入同输出；差值只报 pp 不报因果，结论文案写清观察口径。
+ */
+export function calcControlComparison(
+  treatment: CohortInput,
+  control: CohortInput,
+): ControlComparison {
+  const t = summarizeCohort(treatment);
+  const c = summarizeCohort(control);
+
+  // W1→W2 首答提升（组内学习曲线），两组各自算再相减
+  const w1 = t.weeks.find((w) => w.key === "W1");
+  const w2 = t.weeks.find((w) => w.key === "W2");
+  const cw1 = c.weeks.find((w) => w.key === "W1");
+  const cw2 = c.weeks.find((w) => w.key === "W2");
+  const tRise = w1 && w2 ? pp(w2.firstRate, w1.firstRate) : null;
+  const cRise = cw1 && cw2 ? pp(cw2.firstRate, cw1.firstRate) : null;
+  const w1ToW2FirstPP =
+    tRise !== null && cRise !== null ? Number((tRise - cRise).toFixed(1)) : null;
+
+  const delta = {
+    firstAccuracyPP: pp(t.firstAttempt.rate, c.firstAttempt.rate),
+    currentAccuracyPP: pp(t.current.rate, c.current.rate),
+    redemptionPP: pp(t.redemption.rate, c.redemption.rate),
+    d7RetentionPP: pp(t.retention.d7.rate, c.retention.d7.rate),
+    w1ToW2FirstPP,
+  };
+
+  const positive = [
+    delta.firstAccuracyPP !== null && delta.firstAccuracyPP > 0,
+    delta.redemptionPP !== null && delta.redemptionPP > 0,
+    delta.d7RetentionPP !== null && delta.d7RetentionPP > 0,
+    delta.w1ToW2FirstPP !== null && delta.w1ToW2FirstPP > 0,
+  ].filter(Boolean).length;
+
+  const verdict =
+    positive >= 3
+      ? `有 AI 组在 ${positive}/4 项指标上高于无 AI 组，差异方向一致；样本为观察性对比，未随机分组，结论按相关性表述。`
+      : positive >= 1
+        ? `有 AI 组仅 ${positive}/4 项指标高于无 AI 组，优势不一致；需扩大样本或改随机分组后再判。`
+        : "两组指标无一致优势，当前样本不足以支持 AI 干预有效；需扩大样本或延长窗口。";
+
+  return { treatment: t, control: c, delta, verdict };
+}

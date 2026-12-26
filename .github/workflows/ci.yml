@@ -46,11 +46,20 @@ jobs:
       - name: Unit · agent-actions
         run: npm run test:agent-actions
 
+      - name: Unit · rag-rerank
+        run: npm run test:rag-rerank
+
       - name: Unit · word-image
         run: npm run test:word-image
 
       - name: Unit · ai-safety
         run: npm run test:ai-safety
+
+      - name: Unit · ai-fallback
+        run: npm run test:ai-fallback
+
+      - name: Unit · ai-feedback
+        run: npm run test:ai-feedback
 
       - name: Build（含类型检查闸门，不打包分发物）
         run: npx next build

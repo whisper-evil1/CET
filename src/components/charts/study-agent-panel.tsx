@@ -14,6 +14,7 @@ import {
 } from "lucide-react";
 import { isPlatformBlock, withSharecode } from "@/lib/share-code";
 import type { AgentAction } from "@/lib/agent-actions";
+import { AiFeedbackButtons } from "@/components/ai/feedback-buttons";
 
 /**
  * 学生端「学习 Agent」控制台（客户端组件 · 纸上工作流 + 深墨终端）。
@@ -434,6 +435,13 @@ export function StudyAgentPanel({
               {execMsg}
             </span>
           )}
+        </div>
+      )}
+
+      {/* ---------- AI 输出反馈（举报闭环）：有用 / 有问题 → AiFeedback → 管理端 ---------- */}
+      {!running && (text || actions.length > 0) && (
+        <div className="mt-1.5">
+          <AiFeedbackButtons surface="agent" />
         </div>
       )}
     </section>

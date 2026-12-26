@@ -1,7 +1,7 @@
 import { AdminHudHeader } from "@/components/admin-hud-header";
 import { ANALYTICS_CSS, ANALYTICS_FONTS } from "@/components/admin-analytics-theme";
 import { requireAdminPage } from "@/lib/admin";
-import { aiCallStats, recentAiCalls } from "@/lib/ai-audit";
+import { aiCallStats, feedbackStats, recentAiCalls } from "@/lib/ai-audit";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "AI 审计 · 阅栈 AI" };
@@ -50,7 +50,11 @@ function parseFlags(raw: string | null): { code: string; severity?: string }[] {
 
 export default async function AdminAiLogsPage() {
   const admin = await requireAdminPage();
-  const [logs, stats] = await Promise.all([recentAiCalls(100), aiCallStats(7)]);
+  const [logs, stats, fb] = await Promise.all([
+    recentAiCalls(100),
+    aiCallStats(7),
+    feedbackStats(7),
+  ]);
 
   const totals = stats.bySurface.reduce(
     (acc, s) => ({
@@ -114,7 +118,66 @@ export default async function AdminAiLogsPage() {
             </div>
             <div style={{ color: "var(--an-mute)", fontSize: 11.5 }}>失败次数 / 安全标记命中</div>
           </div>
+          <div className="an-kpi-card">
+            <div className="an-eyebrow">Feedback · 7d</div>
+            <div style={{ fontSize: 28, fontWeight: 700, fontVariantNumeric: "tabular-nums" }}>
+              {fb.helpful}
+              <span style={{ color: "var(--an-mute)", margin: "0 6px" }}>/</span>
+              <span style={{ color: fb.problem > 0 ? "var(--an-amber)" : "inherit" }}>{fb.problem}</span>
+            </div>
+            <div style={{ color: "var(--an-mute)", fontSize: 11.5 }}>
+              有用 / 举报（举报率 {fb.problemRate}）
+            </div>
+          </div>
         </section>
+
+        {/* 反馈闭环：举报分布 */}
+        {fb.total > 0 && (
+          <section className="an-panel" style={{ marginTop: 14, padding: "14px 18px" }}>
+            <div className="an-eyebrow" style={{ marginBottom: 10 }}>
+              反馈闭环 · 7d（举报用于回炉提示词与安全规则）
+            </div>
+            <div style={{ display: "flex", flexWrap: "wrap", gap: 10 }}>
+              {fb.bySurface.map((s) => (
+                <div
+                  key={s.surface}
+                  style={{
+                    border: "1px solid var(--an-line)",
+                    borderRadius: 8,
+                    padding: "10px 14px",
+                    minWidth: 150,
+                    background: "var(--an-panel2)",
+                  }}
+                >
+                  <div style={{ fontSize: 12, color: "var(--an-cyan)" }}>{s.surface}</div>
+                  <div style={{ fontSize: 18, fontWeight: 700, fontVariantNumeric: "tabular-nums", marginTop: 2 }}>
+                    {s.helpful} <span style={{ color: "var(--an-mute)", fontSize: 12 }}>有用</span>
+                    {" · "}
+                    <span style={{ color: s.problem > 0 ? "var(--an-amber)" : "inherit" }}>{s.problem}</span>
+                    <span style={{ color: "var(--an-mute)", fontSize: 12 }}> 举报</span>
+                  </div>
+                </div>
+              ))}
+              {fb.byReason.map((r) => (
+                <div
+                  key={r.reason}
+                  style={{
+                    border: "1px solid var(--an-line)",
+                    borderRadius: 8,
+                    padding: "10px 14px",
+                    minWidth: 120,
+                    background: "var(--an-panel2)",
+                  }}
+                >
+                  <div style={{ fontSize: 12, color: "var(--an-mute)" }}>
+                    {{ wrong: "答案错", unsafe: "不当内容", irrelevant: "答非所问", other: "其它" }[r.reason] ?? r.reason}
+                  </div>
+                  <div style={{ fontSize: 18, fontWeight: 700, fontVariantNumeric: "tabular-nums", marginTop: 2 }}>{r.n}</div>
+                </div>
+              ))}
+            </div>
+          </section>
+        )}
 
         {/* 分入口统计 */}
         {stats.bySurface.length > 0 && (

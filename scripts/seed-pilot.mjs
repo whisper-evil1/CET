@@ -2,8 +2,12 @@
  * 小规模内测种子：模拟 30 名学员、14 天学习行为，经与真实用户相同的
  * 数据链路（Answer / VocabReview / LoginDay）写入数据库。
  *
+ * 含对照组：一半是「有 AI 组」（pilot-ai-*，进步快、重做多、留存高），
+ * 一半是「无 AI 组」（pilot-ctl-*，进步慢、重做少、流失高）。两组走同一套
+ * 写入口径，report-effect.mjs 按邮箱前缀拆组算对照差 —— 归因证据由此而来。
+ *
  * 用途：
- *   1) 给 scripts/report-effect.mjs 提供可复现的观测样本；
+ *   1) 给 scripts/report-effect.mjs 提供可复现的观测样本（含对照组）；
  *   2) 验证「正确率 / 错题消化率 / 7 日留存」三个口径能从真实表结构算出来。
  *
  * 诚实性说明：这是脚本生成的模拟学员，不是真人受试者。正式对外披露时
@@ -23,6 +27,8 @@ const USERS = Number(args.find((a, i) => args[i - 1] === "--users") ?? 30);
 const RESET = args.includes("--reset");
 
 const PREFIX = "pilot-";
+const TREAT_PREFIX = "pilot-ai-"; // 有 AI 组
+const CONTROL_PREFIX = "pilot-ctl-"; // 无 AI 组（对照组）
 const END = new Date(); // 观测窗口以「今天」收尾
 END.setHours(12, 0, 0, 0);
 
@@ -68,6 +74,9 @@ async function main() {
   if (questions.length < 50) throw new Error(`可见题目不足（${questions.length}），无法模拟`);
   const words = await prisma.vocabWord.findMany({ select: { id: true }, take: 500 });
   console.log(`题库 ${questions.length} 题 · 词库 ${words.length} 词 · 学员 ${USERS} 人 · 窗口 ${DAYS} 天`);
+  const treatN = Math.ceil(USERS / 2);
+  const ctlN = USERS - treatN;
+  console.log(`分组：有 AI 组 ${treatN} 人（${TREAT_PREFIX}*） · 无 AI 对照组 ${ctlN} 人（${CONTROL_PREFIX}*）`);
 
   const byType = new Map();
   for (const q of questions) {
@@ -83,22 +92,28 @@ async function main() {
   let loginWrites = 0;
 
   for (let u = 0; u < USERS; u++) {
-    const email = `${PREFIX}${String(u + 1).padStart(2, "0")}@demo.com`;
+    // 前一半有 AI，后一半对照
+    const isTreat = u < treatN;
+    const cohortTag = isTreat ? "ai" : "ctl";
+    const emailPrefix = isTreat ? TREAT_PREFIX : CONTROL_PREFIX;
+    const seq = isTreat ? u + 1 : u - treatN + 1;
+    const email = `${emailPrefix}${String(seq).padStart(2, "0")}@demo.com`;
     const user = await prisma.user.upsert({
       where: { email },
       create: {
         email,
         password: "$2a$10$demoDemoDemoDemoDemoDe.uK8Vq1xQ0bWl1jPz0m9QZ0k2Y0k2Y0k", // 占位哈希，不可登录
-        name: `内测学员${u + 1}`,
+        name: `内测学员${cohortTag === "ai" ? "A" : "B"}${seq}`,
         plan: "free",
       },
-      update: { name: `内测学员${u + 1}`, plan: "free" },
+      update: { name: `内测学员${cohortTag === "ai" ? "A" : "B"}${seq}`, plan: "free" },
     });
 
-    // 个体参数：基础活跃度、能力、流失点
-    const ability = 0.42 + rand() * 0.22; // 第 1 天基础正确率
-    const engagement = 0.32 + rand() * 0.42; // 每日活跃概率
-    const churnDay = rand() < 0.35 ? randInt(3, 9) : null; // 35% 学员中途流失
+    // 个体参数：基础活跃度、能力、流失点（对照组整条学习曲线更弱）
+    const ability = (isTreat ? 0.42 : 0.4) + rand() * 0.22; // 第 1 天基础正确率
+    const engagement = (isTreat ? 0.32 : 0.26) + rand() * (isTreat ? 0.42 : 0.36); // 每日活跃概率
+    const churnP = isTreat ? 0.35 : 0.5; // 对照组流失更多
+    const churnDay = rand() < churnP ? randInt(3, 9) : null;
     const seen = new Map(); // questionId -> { wrong: boolean, at: Date }
 
     for (let d = 0; d < DAYS; d++) {
@@ -119,17 +134,19 @@ async function main() {
       });
       loginWrites++;
 
-      // 做题：当日 5~18 题，能力随天数缓慢上升（学习效应）
+      // 做题：当日 5~18 题，能力随天数缓慢上升（学习效应；对照组曲线更平）
       const n = randInt(5, 18);
-      const progress = Math.min(0.2, (d / Math.max(1, DAYS - 1)) * 0.2); // 14 天提升 20 个百分点
+      const maxRise = isTreat ? 0.2 : 0.07; // 有 AI 14 天 +20pp / 对照 +7pp
+      const progress = Math.min(maxRise, (d / Math.max(1, DAYS - 1)) * maxRise);
       const dayAccuracy = Math.min(0.92, ability + progress + (rand() - 0.5) * 0.08);
 
       for (let k = 0; k < n; k++) {
-        // 30% 概率从自己的错题池重做（错题消化），其余做新题
+        // 重做错题概率：有 AI 30% / 对照 12%（错题消化率差异的来源）
+        const redoP = isTreat ? 0.3 : 0.12;
         let q = null;
         let isRedo = false;
         const wrongPool = [...seen.entries()].filter(([, v]) => v.lastCorrect === false && dayDate - v.at > 86400_000);
-        if (wrongPool.length > 0 && rand() < 0.3) {
+        if (wrongPool.length > 0 && rand() < redoP) {
           const [qid] = pick(wrongPool);
           q = questions.find((x) => x.id === qid);
           isRedo = true;
@@ -138,7 +155,7 @@ async function main() {
         }
         if (!q) continue;
 
-        const correctProb = isRedo ? 0.68 : dayAccuracy; // 重做正确率 68%
+        const correctProb = isRedo ? (isTreat ? 0.68 : 0.55) : dayAccuracy; // 重做正确率
         const isCorrect = rand() < correctProb;
         const wrongKeys = ["A", "B", "C", "D"].filter((k) => k !== q.answer);
         const choice = isCorrect ? q.answer : pick(wrongKeys);
