@@ -2,7 +2,7 @@ import { Link } from "next-view-transitions";
 import { ArrowRight } from "lucide-react";
 import { prisma } from "@/lib/prisma";
 import { AdminHudHeader } from "@/components/admin-hud-header";
-import { ANALYTICS_CSS, ANALYTICS_FONTS } from "@/components/admin-analytics-dark";
+import { ANALYTICS_CSS, ANALYTICS_FONTS } from "@/components/admin-analytics-theme";
 import { AccountSecurity } from "@/components/account-security";
 import { requireAdminPage } from "@/lib/admin";
 
@@ -46,7 +46,7 @@ export default async function AdminAccountPage() {
             <div className="an-eyebrow">Admin Account</div>
             <h1>
               <span
-                className="mr-3 inline-grid h-11 w-11 shrink-0 place-items-center rounded-full align-middle text-[18px] font-semibold text-[#04151c]"
+                className="mr-3 inline-grid h-11 w-11 shrink-0 place-items-center rounded-full align-middle text-[18px] font-semibold text-white"
                 style={{ background: "var(--an-cyan)" }}
               >
                 管

@@ -15,7 +15,7 @@ import { getDailyDrill, getUserMistakes } from "@/lib/mistakes";
 import { loadTypeCells } from "@/lib/insights";
 import { mistakeRhythm, parseMistakeFilters } from "@/lib/mistake-filter";
 import { SiteHeader } from "@/components/site-header";
-import { ANALYTICS_FONTS } from "@/components/admin-analytics-dark";
+import { ANALYTICS_FONTS } from "@/components/admin-analytics-theme";
 import { STUDENT_DATA_CSS } from "@/components/charts/student-data-css";
 import { SdHead, SdPanel, SdStat } from "@/components/charts/sd-ui";
 import { StudyAgentPanel } from "@/components/charts/lazy-charts";

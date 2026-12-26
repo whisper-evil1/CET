@@ -1,6 +1,7 @@
 /** 客户端请求封装：统一解包 { code, message, data }，错误统一抛 ApiError */
 
 import { withSharecode } from "./share-code";
+import { notifyWaking, probeBoot, waitUntilReady } from "./wake-client";
 
 export type ApiEnvelope<T> = { code: number; message: string; data: T | null };
 
@@ -34,6 +35,9 @@ export const WAKING_CODE = 503;
  */
 export const REQUEST_TIMEOUT_MS = 20_000;
 
+/** 请求发出多久还没回音，就去问一次 /__boot 是否在冷启动（见 wake-client.ts） */
+const WAKE_PROBE_AFTER_MS = 500;
+
 /**
  * 检测到平台拦截时，除了抛错，还广播一个全局事件，让 ShareCodeSync 组件
  * 有机会自动把页面跳回带 sharecode 的入口链接，而不是停在错误提示上。
@@ -51,41 +55,82 @@ export async function apiFetch<T>(
   const url = withSharecode(input);
 
   const { timeoutMs = REQUEST_TIMEOUT_MS, signal: outerSignal, ...rest } = init ?? {};
-  const controller = new AbortController();
-  let timedOut = false;
-  const timer = setTimeout(() => {
-    timedOut = true;
-    controller.abort();
-  }, timeoutMs);
-  const onOuterAbort = () => controller.abort();
-  if (outerSignal) {
-    if (outerSignal.aborted) controller.abort();
-    else outerSignal.addEventListener("abort", onOuterAbort, { once: true });
-  }
 
   // FormData 必须由浏览器自己设 Content-Type 并带 boundary；手动写 application/json
   // 会丢掉 boundary，导致 multipart 上传解析失败（拍照搜题走这条路）。
   const isForm = typeof FormData !== "undefined" && rest.body instanceof FormData;
+  const headers = {
+    ...(rest.body && !isForm ? { "Content-Type": "application/json" } : {}),
+    ...(rest.headers ?? {}),
+  };
 
-  let response: Response;
-  try {
-    response = await fetch(url, {
-      ...rest,
-      signal: controller.signal,
-      headers: {
-        ...(rest.body && !isForm ? { "Content-Type": "application/json" } : {}),
-        ...(rest.headers ?? {}),
-      },
-    });
-  } catch (err) {
-    if (timedOut) {
-      throw new ApiError("服务响应超时，请稍后再试", TIMEOUT_CODE);
+  /**
+   * 发一次请求（含超时 / 外部取消 / 冷启动探测）。
+   *
+   * 冷启动探测：服务容器闲置被平台回收后，首个请求要在原地唤醒容器，
+   * 网关或启动器会把请求挂住几秒。这里在 500ms 还没回音时探一下 /__boot，
+   * 未就绪就广播「唤醒中」让全屏 WakeCover 亮起 —— 用户看到的是像素书桌
+   * 而不是词卡里一直闪的骨架/像卡死的按钮。探测只做一次、不阻断、不改写请求；
+   * 正常慢接口（AI 生成等）探到 ready 就什么都不做。
+   */
+  const sendOnce = async (): Promise<Response> => {
+    const controller = new AbortController();
+    let timedOut = false;
+    const timer = setTimeout(() => {
+      timedOut = true;
+      controller.abort();
+    }, timeoutMs);
+    const onOuterAbort = () => controller.abort();
+    if (outerSignal) {
+      if (outerSignal.aborted) controller.abort();
+      else outerSignal.addEventListener("abort", onOuterAbort, { once: true });
     }
-    if ((err as Error)?.name === "AbortError") throw err;
-    throw new ApiError("网络不太稳定，请检查网络后重试", NETWORK_CODE);
-  } finally {
-    clearTimeout(timer);
-    if (outerSignal) outerSignal.removeEventListener("abort", onOuterAbort);
+
+    let settled = false;
+    const probeTimer = setTimeout(() => {
+      if (settled) return;
+      void probeBoot(1800).then((state) => {
+        if (!settled && (state === "booting" || state === "timeout")) notifyWaking();
+      });
+    }, WAKE_PROBE_AFTER_MS);
+
+    try {
+      return await fetch(url, {
+        ...rest,
+        signal: controller.signal,
+        headers,
+      });
+    } catch (err) {
+      if (timedOut) {
+        throw new ApiError("服务响应超时，请稍后再试", TIMEOUT_CODE);
+      }
+      if ((err as Error)?.name === "AbortError") throw err;
+      throw new ApiError("网络不太稳定，请检查网络后重试", NETWORK_CODE);
+    } finally {
+      settled = true;
+      clearTimeout(timer);
+      clearTimeout(probeTimer);
+      if (outerSignal) outerSignal.removeEventListener("abort", onOuterAbort);
+    }
+  };
+
+  let response = await sendOnce();
+
+  /**
+   * 启动器未就绪（server.cjs 在进入 Next 之前回的 503 JSON / 引导页，带 x-boot-state）：
+   * 亮遮罩，等服务就绪后自动重发一次。业务代码还没被执行过，重发不会产生重复写入；
+   * 等超时或重发仍失败，就把响应交给下面原本的错误处理路径。
+   */
+  if (response.headers.get("x-boot-state")) {
+    try {
+      await response.body?.cancel();
+    } catch {
+      /* 流已关闭也无妨 */
+    }
+    notifyWaking();
+    if (await waitUntilReady()) {
+      response = await sendOnce();
+    }
   }
 
   // 2. HTML 响应只可能来自网关/启动器，不可能是业务接口。

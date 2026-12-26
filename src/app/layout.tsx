@@ -11,6 +11,7 @@ import "./legacy.css";
 import "react-loading-skeleton/dist/skeleton.css";
 import { ShareCodeSync } from "@/components/share-code-sync";
 import { BootSplash } from "@/components/boot-splash";
+import { WakeCover } from "@/components/wake-cover";
 import { AccentCursor } from "@/components/cursor-dot";
 import { PageTransition } from "@/components/page-transition";
 import { NavWatchdog } from "@/components/nav-watchdog";
@@ -76,6 +77,9 @@ export default function RootLayout({
         {/* 站内导航看门狗：长闲置后服务休眠时，点击链接马上给反馈，
             6 秒还没跳走就整页导航自救，避免「点了没反应」。 */}
         <NavWatchdog />
+        {/* 冷启动唤醒遮罩：页面已打开时容器被回收，点导航/查词撞上冷启动，
+            用像素书桌遮住骨架屏，等服务就绪再淡出（由 wake-client 事件触发）。 */}
+        <WakeCover />
         {/* 糯米：全站常驻的学习伙伴。挂在 layout 而非首页，
             这样跨页导航时对话与位置都不会丢（layout 在客户端导航中不重新挂载）。
             层级 88 压在签到弹窗之下，模态打开时自动被盖住，无需额外联动。

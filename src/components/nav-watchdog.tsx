@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { usePathname } from "next/navigation";
 import { withSharecode } from "@/lib/share-code";
+import { notifyWaking, probeBoot } from "@/lib/wake-client";
 
 /**
  * 站内导航看门狗：解决「页面久置后点链接没反应」。
@@ -108,9 +109,29 @@ export function NavWatchdog() {
       pendingRef.current = { href: withSharecode(url.href), fromKey };
       setState({ label, slow: false });
 
+      /**
+       * 冷启动探测：点链接的同时并行问一句启动器 /__boot。
+       * 容器被回收后 RSC 请求会被挂起，Next 会把该路由的 loading.tsx 骨架
+       * 直接摆在页面上；探到未就绪就广播唤醒，让全屏的像素书桌遮罩盖住它。
+       * 探到 ready（正常导航）什么都不做 —— 不改变既有慢页面的骨架体验。
+       */
+      void probeBoot(1200).then((bootState) => {
+        if (pendingRef.current && (bootState === "booting" || bootState === "timeout")) {
+          notifyWaking();
+        }
+      });
+
       timersRef.current.push(
         window.setTimeout(() => {
           setState((prev) => (prev ? { ...prev, slow: true } : prev));
+          // 已经慢了 1.1s 还没跳走：再确认一次是不是在唤醒（首探可能刚好卡在网关前）
+          if (pendingRef.current) {
+            void probeBoot(1200).then((bootState) => {
+              if (pendingRef.current && (bootState === "booting" || bootState === "timeout")) {
+                notifyWaking();
+              }
+            });
+          }
         }, SLOW_MS),
         window.setTimeout(() => {
           const pending = pendingRef.current;

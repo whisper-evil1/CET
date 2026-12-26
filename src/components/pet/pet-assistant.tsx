@@ -15,6 +15,7 @@ import { guessFeature, isKnownPath, PET_FEATURES } from "@/lib/pet/pet-knowledge
 import { cloud, cloudReady } from "@/lib/cloud";
 import { streamCloudText, rankModels, describeCloudError, type StreamFactory } from "@/lib/cloud-stream";
 import { currentSharecode, withSharecode } from "@/lib/share-code";
+import { apiFetch } from "@/lib/api-client";
 
 /**
  * 星宠学习伙伴 —— 悬浮在页面右下角的小宠物，也是站内的学习助手。
@@ -630,33 +631,28 @@ export function PetAssistant() {
     return { clean, go };
   };
 
-  /** 查词：走 /api/lookup 的四级链路（缓存→内置→ecdict→AI），比让模型写准 */
+  /**
+   * 查词：走 /api/lookup 的四级链路（缓存→内置→ecdict→AI），比让模型写准。
+   *
+   * 走 apiFetch 而不是裸 fetch：页面开着时容器被回收，首个查词请求会撞上
+   * 启动器的 503（x-boot-state: waking）。apiFetch 会亮起 WakeCover 像素书桌遮罩、
+   * 等 /__boot 就绪后自动重发一次，词卡照常出来，而不是在聊天里留一条报错。
+   */
   const lookup = async (word: string) => {
-    const res = await fetch(withSharecode(`/api/lookup`), {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ word }),
-    });
-    const json = (await res.json().catch(() => null)) as
-      | {
-          code: number;
-          message: string;
-          data: {
-            found: boolean;
-            /** 注意字段名是 definitions，不是 defs —— 接口按 wordSchema 原样下发 */
-            entry: {
-              word: string;
-              phonetic: string | null;
-              definitions: { pos: string; zh: string }[];
-              examples?: { en: string; zh?: string }[];
-            };
-          } | null;
-        }
-      | null;
-    if (!json || json.code !== 0 || !json.data) {
-      throw new Error(json?.message ?? "查不到这个词");
+    const data = await apiFetch<{
+      found: boolean;
+      /** 注意字段名是 definitions，不是 defs —— 接口按 wordSchema 原样下发 */
+      entry: {
+        word: string;
+        phonetic: string | null;
+        definitions: { pos: string; zh: string }[];
+        examples?: { en: string; zh?: string }[];
+      } | null;
+    }>("/api/lookup", { method: "POST", body: JSON.stringify({ word }) });
+    if (!data || !data.found || !data.entry) {
+      throw new Error("查不到这个词");
     }
-    const e = json.data.entry;
+    const e = data.entry;
     return {
       word: e.word,
       phonetic: e.phonetic,

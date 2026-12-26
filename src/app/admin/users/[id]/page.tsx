@@ -2,7 +2,7 @@ import { Link } from "next-view-transitions";
 import { notFound } from "next/navigation";
 import { prisma } from "@/lib/prisma";
 import { AdminHudHeader } from "@/components/admin-hud-header";
-import { ANALYTICS_CSS, ANALYTICS_FONTS } from "@/components/admin-analytics-dark";
+import { ANALYTICS_CSS, ANALYTICS_FONTS } from "@/components/admin-analytics-theme";
 import { accuracyOf, requireAdminPage } from "@/lib/admin";
 import {
   STATE_LABEL,
@@ -303,8 +303,8 @@ export default async function AdminUserPage({ params }: { params: Promise<{ id: 
                       style={{
                         background:
                           h.count === 0
-                            ? "rgba(78,140,190,.12)"
-                            : `rgba(61,227,161,${(0.22 + ratio * 0.78).toFixed(2)})`,
+                            ? "rgba(23,24,26,.07)"
+                            : `rgba(14,138,128,${(0.18 + ratio * 0.72).toFixed(2)})`,
                       }}
                     />
                   );

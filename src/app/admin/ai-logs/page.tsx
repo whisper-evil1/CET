@@ -1,5 +1,5 @@
 import { AdminHudHeader } from "@/components/admin-hud-header";
-import { ANALYTICS_CSS, ANALYTICS_FONTS } from "@/components/admin-analytics-dark";
+import { ANALYTICS_CSS, ANALYTICS_FONTS } from "@/components/admin-analytics-theme";
 import { requireAdminPage } from "@/lib/admin";
 import { aiCallStats, recentAiCalls } from "@/lib/ai-audit";
 

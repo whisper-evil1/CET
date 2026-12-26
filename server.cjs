@@ -1631,8 +1631,16 @@ function proxy(req, res) {
 }
 
 const server = http.createServer((req, res) => {
-  // 供部署平台与自检使用的健康检查
-  if (req.url === "/__boot") {
+  // 供部署平台与自检使用的健康检查。
+  //
+  // 必须忽略查询串：引导页的轮询是 fetch("/__boot" + location.search)，
+  // 分享链接带着 ?sharecode=…，原来用 req.url === "/__boot" 精确比较，
+  // 一带分享码就落到下面「未就绪转发/就绪 proxy」分支 —— 冷启动时拿到
+  // 503/404，r.json() 解析失败进 catch 每 2.5s 重试一次、永远等不到 ready，
+  // 引导页就卡在 0%「正在把台灯拧亮」不动（用户截图里 0% 那一帧）。
+  // 同时保留原来的精确匹配，兼容不带参数的探活脚本。
+  const bootPath = (req.url || "").split("?")[0];
+  if (bootPath === "/__boot") {
     res.writeHead(200, { "content-type": "application/json; charset=utf-8" });
     res.end(
       JSON.stringify({

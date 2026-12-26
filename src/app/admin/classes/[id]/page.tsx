@@ -2,7 +2,7 @@ import { Link } from "next-view-transitions";
 import { notFound } from "next/navigation";
 import { prisma } from "@/lib/prisma";
 import { AdminHudHeader } from "@/components/admin-hud-header";
-import { ANALYTICS_CSS, ANALYTICS_FONTS } from "@/components/admin-analytics-dark";
+import { ANALYTICS_CSS, ANALYTICS_FONTS } from "@/components/admin-analytics-theme";
 import { accuracyOf, requireAdminPage } from "@/lib/admin";
 import {
   CLASS_RANGE_OPTIONS,
