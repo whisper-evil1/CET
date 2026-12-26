@@ -7,7 +7,10 @@ import {
   mistakeActions,
   vocabActions,
   execActions,
+  normalizeAgentActions,
+  isAllowedActionRoute,
 } from "../src/lib/agent-actions.ts";
+import { extractPlannedActions, EMIT_ACTIONS_TOOL, plannerTools } from "../src/lib/agent-planner.ts";
 
 let failed = 0;
 function check(name, cond, detail) {
@@ -111,6 +114,75 @@ check("ids unique within batch", ids.size >= 3);
 check("labels non-empty", all.every((a) => typeof a.label === "string" && a.label.trim().length > 0));
 check("link always has href", all.filter((a) => a.kind === "link").every((a) => a.href));
 check("exec always has exec", all.filter((a) => a.kind === "exec").every((a) => a.exec));
+
+/* ---- 白名单路由：isAllowedActionRoute ---- */
+check("allow /mistakes", isAllowedActionRoute("/mistakes"));
+check("allow /practice/cet4-2026-06-s1", isAllowedActionRoute("/practice/cet4-2026-06-s1"));
+check("allow /arcade/vocab", isAllowedActionRoute("/arcade/vocab"));
+check("allow root", isAllowedActionRoute("/"));
+check("deny javascript: url", !isAllowedActionRoute("javascript:alert(1)"));
+check("deny external", !isAllowedActionRoute("https://evil.example.com"));
+check("deny admin", !isAllowedActionRoute("/admin/ai-logs"));
+check("deny traversal", !isAllowedActionRoute("/practice/../../admin"));
+check("deny api", !isAllowedActionRoute("/api/me/quota"));
+
+/* ---- normalizeAgentActions：净化模型输出 ---- */
+const norm = normalizeAgentActions([
+  { label: "去做今日必做", href: "/mistakes", hint: "少练优先" },
+  { label: "恶意链接", href: "https://evil.example.com" },
+  { label: "注入", href: "javascript:alert(1)" },
+  { label: "复制全文", exec: "copy-report" },
+  { label: "假执行器", exec: "rm -rf" },
+  { label: "重做卷", href: "/practice/cet4-2026-06-s1" },
+  { label: "重复错题", href: "/mistakes" },
+  { label: "第五条", href: "/vocab" },
+  { label: "第六条", href: "/papers" },
+]);
+check("norm keeps 4 max", norm.length === 4, `got ${norm.length}`);
+check("norm drops external", !norm.some((a) => a.href?.includes("evil")));
+check("norm drops js url", !norm.some((a) => a.href?.startsWith("javascript:")));
+check("norm keeps exec copy", norm.some((a) => a.exec === "copy-report"));
+check("norm drops fake exec", !norm.some((a) => a.exec === "rm -rf"));
+check("norm dedupes /mistakes", norm.filter((a) => a.href === "/mistakes").length === 1);
+check(
+  "norm order preserved",
+  norm[0].href === "/mistakes" && norm.some((a) => a.href === "/practice/cet4-2026-06-s1"),
+);
+check("norm empty on junk", normalizeAgentActions("nope").length === 0);
+check("norm empty on null", normalizeAgentActions(null).length === 0);
+check(
+  "norm truncates label",
+  normalizeAgentActions([{ label: "一".repeat(40), href: "/vocab" }])[0].label.length <= 24,
+);
+
+/* ---- extractPlannedActions：从工具循环事件抽动作 ---- */
+const events = [
+  { type: "tool_call", callId: "1", name: "get_mistake_stats", args: { days: 7 } },
+  {
+    type: "tool_call",
+    callId: "2",
+    name: EMIT_ACTIONS_TOOL,
+    args: {
+      actions: [
+        { label: "重做错卷", href: "/practice/cet4-2026-06-s1", hint: "出错 3 道" },
+        { label: "坏链", href: "/nonexistent" },
+      ],
+    },
+  },
+  { type: "delta", text: "诊断正文" },
+];
+const planned = extractPlannedActions(events);
+check("extract planned 1", planned.length === 1, `got ${planned.length}`);
+check("extract keeps real route", planned[0].href === "/practice/cet4-2026-06-s1");
+check("extract drops bad route", !planned.some((a) => a.href === "/nonexistent"));
+check("extract ignores delta", extractPlannedActions([{ type: "delta", text: "x" }]).length === 0);
+
+/* ---- plannerTools：数据工具子集 + emit_actions ---- */
+const pt = plannerTools();
+check("planner has emit_actions", pt.some((t) => t.name === EMIT_ACTIONS_TOOL));
+check("planner has mistake stats", pt.some((t) => t.name === "get_mistake_stats"));
+check("planner excludes web_search", !pt.some((t) => t.name === "web_search"));
+check("planner excludes search_knowledge", !pt.some((t) => t.name === "search_knowledge"));
 
 console.log(
   failed === 0 ? "agent-actions: all pass" : `agent-actions: ${failed} failed`,

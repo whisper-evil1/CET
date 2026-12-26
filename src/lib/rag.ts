@@ -53,7 +53,7 @@ export type RagStats = {
   builtAt: number;
   embedding: boolean;
   vectors: number;
-  mode: "bm25" | "hybrid-lexical-vector" | "hybrid-embedding-rerank";
+  mode: "bm25" | "hybrid-lexical-vector" | "hybrid-cross-rerank" | "hybrid-embedding-rerank";
 };
 
 type IndexedDoc = {
@@ -541,6 +541,128 @@ async function rerankWithEmbeddings(query: string, pool: Scored[]): Promise<Scor
   }
 }
 
+/* ---------------- Cross-encoder 风格特征重排（不依赖外部模型） ---------------- */
+
+/**
+ * 查询-文档对的交叉打分（pointwise，类 cross-encoder 的特征版）。
+ *
+ * 为什么不直接上神经 cross-encoder：需要额外模型服务与 GPU，部署成本高且
+ * 评测不可复现。这里用一组确定性交叉特征模拟「把 query 和 doc 拼在一起看」
+ * 的判定，比 RRF 的「各排各的再融合」多看了 query-doc 交互：
+ *   - 原文短语命中（查询归一化后整段出现在文档里，最强信号）
+ *   - 稀有词覆盖（IDF 加权，罕见词命中比常见词值钱）
+ *   - 词距窗口（查询词在文档里挨得越近越像「同一句话在讲这件事」）
+ *   - 证据句命中（quote 是真题依据句，命中即答案依据直接相关）
+ *   - 题型/卷名命中（问「细节题」时该题型的卡更该排前面）
+ * 纯函数，同输入同输出，单测直接打它。
+ */
+export function crossEncoderScore(
+  query: string,
+  doc: { paperTitle: string; type: string; quote: string; hay: string },
+  idf: Map<string, number> = new Map(),
+): number {
+  const qNorm = normalizeForPhrase(query);
+  const qTerms = [...new Set(tokenize(query))];
+  if (!qTerms.length) return 0;
+
+  const hay = (doc.hay || "").toLowerCase();
+  const quote = (doc.quote || "").toLowerCase();
+  const title = `${doc.paperTitle} ${doc.type}`.toLowerCase();
+  const hayNorm = normalizeForPhrase(doc.hay || "");
+  const quoteNorm = normalizeForPhrase(doc.quote || "");
+
+  let score = 0;
+
+  // 1) 原文短语命中：最强信号（10 字以上才认，避免短词误触）
+  if (qNorm.length >= 10) {
+    if (hayNorm.includes(qNorm)) score += 3.0;
+    else if (quoteNorm.includes(qNorm)) score += 2.2;
+  }
+
+  // 2) IDF 加权覆盖率：稀有词比常见词值钱
+  let idfHit = 0;
+  let idfAll = 0;
+  for (const t of qTerms) {
+    const w = idf.get(t) ?? 1.5;
+    idfAll += w;
+    if (hay.includes(t)) idfHit += w;
+  }
+  const coverage = idfAll > 0 ? idfHit / idfAll : 0;
+  score += coverage * 2.4;
+
+  // 3) 词距窗口：查询词在文档里共现窗口越小越像同一件事
+  const positions: number[][] = [];
+  for (const t of qTerms) {
+    const idx: number[] = [];
+    let from = 0;
+    while (idx.length < 4) {
+      const at = hay.indexOf(t, from);
+      if (at < 0) break;
+      idx.push(at);
+      from = at + t.length;
+    }
+    if (idx.length) positions.push(idx);
+  }
+  if (positions.length >= 2) {
+    // 取每个词的最近共现窗口（贪心：从前往后贴）
+    let window = Infinity;
+    const cursors = positions.map((p) => 0);
+    for (let guard = 0; guard < 200; guard += 1) {
+      const mins = positions.map((p, i) => p[cursors[i]]).filter((v) => Number.isFinite(v));
+      const maxs = positions.map((p, i) => p[cursors[i]]).filter((v) => Number.isFinite(v));
+      if (mins.length < 2) break;
+      const lo = Math.min(...mins);
+      const hi = Math.max(...maxs);
+      window = Math.min(window, hi - lo);
+      // 移动最小位置的那个游标
+      let minI = -1;
+      let minV = Infinity;
+      for (let i = 0; i < positions.length; i += 1) {
+        const v = positions[i][cursors[i]];
+        if (Number.isFinite(v) && v < minV) {
+          minV = v;
+          minI = i;
+        }
+      }
+      if (minI < 0) break;
+      if (cursors[minI] + 1 < positions[minI].length) cursors[minI] += 1;
+      else break;
+    }
+    if (Number.isFinite(window)) {
+      // 窗口 30 字内记满分，500 字线性衰减
+      const prox = window <= 30 ? 1 : Math.max(0, 1 - (window - 30) / 470);
+      score += prox * 1.2;
+    }
+  }
+
+  // 4) 证据句命中：quote 是真题依据句，命中直接加分
+  const quoteHits = qTerms.filter((t) => quote.includes(t)).length;
+  score += (quoteHits / qTerms.length) * 1.1;
+
+  // 5) 题型 / 卷名命中：问「细节题」时该题型卡优先
+  const titleHits = qTerms.filter((t) => title.includes(t)).length;
+  score += Math.min(1, titleHits / 2) * 0.6;
+
+  return score;
+}
+
+/**
+ * 对融合候选做 cross-encoder 重排：把交叉分与 RRF 分归一化后加权合并。
+ * 权重固定（交叉 0.55 / 召回 0.45），确定性 —— 同输入同输出。
+ */
+export function crossRerank(query: string, pool: Scored[], idf: Map<string, number>): Scored[] {
+  if (pool.length < 2) return pool;
+  const cross = pool.map((x) => crossEncoderScore(query, x.doc, idf));
+  const maxCross = Math.max(...cross, 1e-6);
+  const maxRecall = Math.max(...pool.map((x) => x.score), 1e-6);
+  return pool
+    .map((x, i) => ({
+      ...x,
+      score: (cross[i] / maxCross) * 0.55 * maxRecall + (x.score / maxRecall) * 0.45 * maxRecall,
+    }))
+    .sort((a, b) => b.score - a.score);
+}
+
 /* ---------------- 对外接口 ---------------- */
 
 export type RetrieveOptions = {
@@ -591,6 +713,11 @@ export async function retrieveKnowledge(query: string, opts: RetrieveOptions = {
   }
 
   let fused = pool.slice(0, 24);
+  // Cross-encoder 特征重排：不依赖外部模型，RRF 后必跑（query-doc 交互打分）
+  if (opts.rerank !== false && fused.length >= 2) {
+    fused = crossRerank(q, fused, idx.df);
+  }
+  // 配置了 embedding 时再叠一层语义精排（可与交叉重排互补）
   if (opts.rerank !== false && model) {
     const reranked = await rerankWithEmbeddings(q, fused);
     if (reranked) fused = reranked;
@@ -647,11 +774,12 @@ export async function ragStats(): Promise<RagStats> {
       vectors = 0;
     }
   }
+  // cross-encoder 特征重排恒开（不依赖 embedding），所以纯词法场景也带重排
   const mode: RagStats["mode"] = !embedding
-    ? "bm25"
+    ? "hybrid-cross-rerank"
     : vectors > 0
-      ? "hybrid-lexical-vector"
-      : "hybrid-embedding-rerank";
+      ? "hybrid-embedding-rerank"
+      : "hybrid-cross-rerank";
   return {
     docs: idx.n,
     papers: idx.papers,

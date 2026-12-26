@@ -128,6 +128,49 @@ const ZHIPU_FALLBACK_MODELS = ["glm-4-flash-250414"];
 let zhipuPrimaryCooldownUntil = 0;
 const ZHIPU_COOLDOWN_MS = 60_000;
 
+/* ---------------- 跨供应商降级（同厂备援不够用时的第二条腿） ---------------- */
+
+/**
+ * 备援供应商配置（AI_FALLBACK_*）。配齐 key 才启用。
+ * 典型用法：主用智谱 glm-4-flash（免费），备援 deepseek / qwen（按量付费兜底）。
+ */
+export function fallbackConfig(): AiConfig | null {
+  const apiKey = process.env.AI_FALLBACK_API_KEY?.trim() ?? "";
+  if (!apiKey) return null;
+  const provider = (process.env.AI_FALLBACK_PROVIDER ?? "deepseek").toLowerCase();
+  const preset = PROVIDER_DEFAULTS[provider] ?? PROVIDER_DEFAULTS.deepseek;
+  return {
+    enabled: true,
+    provider,
+    baseUrl: process.env.AI_FALLBACK_BASE_URL?.trim() || preset.baseUrl,
+    model: process.env.AI_FALLBACK_MODEL?.trim() || preset.model,
+    apiKey,
+  };
+}
+
+/** 降级事件：审计用，让管理端能看「主模型多久挂一次、切到谁」 */
+export type FallbackEvent = {
+  at: number;
+  kind: "chat" | "image";
+  from: string;
+  to: string;
+  reason: string;
+};
+
+const fallbackEvents: FallbackEvent[] = [];
+
+function recordFallback(e: FallbackEvent) {
+  fallbackEvents.push(e);
+  if (fallbackEvents.length > 200) fallbackEvents.shift();
+  // 控制台也留一条：部署侧日志能直接看到降级频次
+  console.warn(`[ai-fallback] ${e.kind} ${e.from} → ${e.to}：${e.reason}`);
+}
+
+/** 读走并清空降级事件（调用方写 AiCallLog 用） */
+export function consumeFallbackEvents(): FallbackEvent[] {
+  return fallbackEvents.splice(0, fallbackEvents.length);
+}
+
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
 /** 上游流式返回的 token 用量（智谱/OpenAI 兼容：最后一个 SSE chunk 带 usage） */
@@ -231,6 +274,42 @@ export async function streamFromProvider(
       }
       if (m < models.length - 1 && (res.status === 429 || res.status >= 500)) continue outer;
       break outer;
+    }
+  }
+
+  // 同厂备援全挂：换备援供应商再试一次（跨供应商降级）
+  if (!response && config.provider !== "fallback") {
+    const fb = fallbackConfig();
+    if (fb) {
+      try {
+        const res = await fetchWithTimeout(
+          `${fb.baseUrl}/chat/completions`,
+          {
+            method: "POST",
+            headers: {
+              "Content-Type": "application/json",
+              Authorization: `Bearer ${fb.apiKey}`,
+            },
+            body: JSON.stringify({ ...basePayload, model: fb.model }),
+          },
+          CONNECTION_TIMEOUT_MS,
+        );
+        if (res.ok && res.body) {
+          recordFallback({
+            at: Date.now(),
+            kind: "chat",
+            from: `${config.provider}/${config.model}`,
+            to: `${fb.provider}/${fb.model}`,
+            reason: lastError.slice(0, 120),
+          });
+          response = res;
+        } else {
+          const detail = await res.text().catch(() => "");
+          lastError = `备援 ${fb.provider} 也失败（${res.status}）：${detail.slice(0, 120)}`;
+        }
+      } catch (e) {
+        lastError = `备援供应商连接失败：${e instanceof Error ? e.message : String(e)}`;
+      }
     }
   }
 
@@ -428,10 +507,68 @@ export async function generateImage(
   if (!config.enabled) {
     return { ok: false, message: "未配置 AI_API_KEY，无法生成词卡配图" };
   }
-  const model = opts.model || process.env.AI_IMAGE_MODEL?.trim() || "cogview-3-flash";
   const size = opts.size || "1024x1024";
-  const url = `${config.baseUrl.replace(/\/$/, "")}/images/generations`;
 
+  // 主图模型 + 备援图模型（AI_IMAGE_FALLBACK_MODEL）；同厂/跨厂都算一条腿
+  const primaryModel = opts.model || process.env.AI_IMAGE_MODEL?.trim() || "cogview-3-flash";
+  const fallbackModel = process.env.AI_IMAGE_FALLBACK_MODEL?.trim() || "";
+  const fbCfg = fallbackConfig();
+  const attempts: Array<{ baseUrl: string; apiKey: string; model: string; label: string }> = [
+    { baseUrl: config.baseUrl, apiKey: config.apiKey, model: primaryModel, label: primaryModel },
+  ];
+  if (fallbackModel && fallbackModel !== primaryModel) {
+    attempts.push({
+      baseUrl: config.baseUrl,
+      apiKey: config.apiKey,
+      model: fallbackModel,
+      label: fallbackModel,
+    });
+  }
+  if (fbCfg && fallbackModel) {
+    attempts.push({
+      baseUrl: fbCfg.baseUrl,
+      apiKey: fbCfg.apiKey,
+      model: fallbackModel,
+      label: `${fbCfg.provider}/${fallbackModel}`,
+    });
+  }
+
+  let lastMessage = "";
+  for (let i = 0; i < attempts.length; i += 1) {
+    const attempt = attempts[i];
+    const r = await generateImageOnce(prompt, attempt, size);
+    if (r.ok) {
+      if (i > 0) {
+        recordFallback({
+          at: Date.now(),
+          kind: "image",
+          from: attempts[0].label,
+          to: attempt.label,
+          reason: lastMessage.slice(0, 120),
+        });
+      }
+      return { ...r, model: attempt.model };
+    }
+    lastMessage = r.message;
+    if (i < attempts.length - 1) {
+      recordFallback({
+        at: Date.now(),
+        kind: "image",
+        from: attempt.label,
+        to: attempts[i + 1].label,
+        reason: r.message.slice(0, 120),
+      });
+    }
+  }
+  return { ok: false, message: lastMessage || "配图生成失败" };
+}
+
+async function generateImageOnce(
+  prompt: string,
+  attempt: { baseUrl: string; apiKey: string; model: string },
+  size: string,
+): Promise<ImageGenResult> {
+  const url = `${attempt.baseUrl.replace(/\/$/, "")}/images/generations`;
   try {
     const res = await fetchWithTimeout(
       url,
@@ -439,10 +576,10 @@ export async function generateImage(
         method: "POST",
         headers: {
           "Content-Type": "application/json",
-          Authorization: `Bearer ${config.apiKey}`,
+          Authorization: `Bearer ${attempt.apiKey}`,
         },
         body: JSON.stringify({
-          model,
+          model: attempt.model,
           prompt,
           n: 1,
           size,
@@ -463,13 +600,13 @@ export async function generateImage(
     };
     const item = json.data?.[0];
     if (!item) return { ok: false, message: "配图生成失败：返回内容为空" };
-    if (item.b64_json) return { ok: true, b64: item.b64_json, model };
+    if (item.b64_json) return { ok: true, b64: item.b64_json, model: attempt.model };
     if (item.url) {
       // url 形式：拉回字节再转 b64（避免前端跨域与链接过期）
       const img = await fetchWithTimeout(item.url, {}, 30_000);
       if (!img.ok) return { ok: false, message: "配图下载失败，请重试" };
       const buf = Buffer.from(await img.arrayBuffer());
-      return { ok: true, b64: buf.toString("base64"), model };
+      return { ok: true, b64: buf.toString("base64"), model: attempt.model };
     }
     return { ok: false, message: "配图生成失败：既无 b64 也无 url" };
   } catch (e) {

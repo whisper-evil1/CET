@@ -47,6 +47,7 @@ model User {
   books     WordBook[]
   classMembers ClassMember[]
   planUsage PlanUsage[]
+  aiFeedbacks AiFeedback[]
 }
 
 model Paper {
@@ -542,6 +543,29 @@ model AiCallLog {
   @@index([userId, createdAt])
   @@index([surface, createdAt])
   @@index([status, createdAt])
+}
+
+/// AI 输出反馈（举报 / 点赞）：用户对某次 AI 回复一键反馈，进审计闭环。
+/// 管理端 /admin/ai-logs 按 rating 聚合看「有多少回答被举报」，据此调提示词。
+model AiFeedback {
+  id        String   @id @default(cuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  /// 关联的 AiCallLog.id（可空：前端拿不到 callId 时只记 surface）
+  callId    String?
+  /// 反馈来自哪个入口：assistant / chat / grade / word-image …
+  surface   String
+  /// helpful=有用  problem=有问题/举报
+  rating    String
+  /// 问题类型：wrong=答案错  unsafe=不当内容  irrelevant=答非所问  other=其它
+  reason    String?
+  /// 自由补充（200 字内）
+  comment   String?
+  createdAt DateTime @default(now())
+
+  @@index([createdAt])
+  @@index([surface, createdAt])
+  @@index([rating, createdAt])
 }
 
 /// 每日功能配额用量（free/member/campus 档位扣减用）。

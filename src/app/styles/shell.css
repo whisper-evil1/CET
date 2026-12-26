@@ -595,18 +595,6 @@ html[lang="en"] .lang-en {
 }
 
 /*
-  冷启动唤醒中（WakeCover 亮着，<html data-waking="1">）不让路由骨架露面：
-  遮罩是不透明整屏，但遮罩淡入/淡出那两帧里骨架的延迟淡入可能先冒出来。
-  按属性直接隐藏，遮罩撤掉后若页面仍在取数，骨架会立即恢复显示、不破坏
-  正常导航的「慢页面才出骨架」体验（150ms 延迟淡入不变）。
-*/
-html[data-waking="1"] .cet-skel,
-html[data-waking="1"] .cet-skel__body {
-  visibility: hidden !important;
-  animation: none !important;
-}
-
-/*
   减少动态偏好：不淡入、不扫光。
   库只在 @media (prefers-reduced-motion) 下关掉 ::after 扫光，
   但淡入是本文件自己的关键帧，得单独关 —— 否则用户要求静止，

@@ -57,15 +57,43 @@ function git(...args) {
   return execFileSync("git", args, { cwd: ROOT, encoding: "utf8", maxBuffer: 64 * 1024 * 1024 });
 }
 
+/** 还原 git ls-tree 的 C 风格引号路径："a\344\270\255b" → a中b */
+function unquoteGitPath(raw) {
+  if (!raw.startsWith('"')) return raw;
+  const inner = raw.slice(1, -1);
+  let out = "";
+  for (let i = 0; i < inner.length; i += 1) {
+    const ch = inner[i];
+    if (ch !== "\\") {
+      out += ch;
+      continue;
+    }
+    const next = inner[i + 1];
+    if (next >= "0" && next <= "7") {
+      // 八进制转义（git 默认对非 ASCII 用 3 位八进制）
+      const oct = inner.slice(i + 1, i + 4);
+      out += String.fromCharCode(parseInt(oct, 8));
+      i += 3;
+    } else {
+      // \" \\ \n \t 等
+      const map = { n: "\n", t: "\t", r: "\r", '"': '"', "\\": "\\" };
+      out += map[next] ?? next;
+      i += 1;
+    }
+  }
+  return out;
+}
+
 /** 本地 HEAD 全量 path → blob sha */
 function localTree() {
-  const out = git("ls-tree", "-r", "HEAD");
+  // core.quotepath=false：直接吐 UTF-8 路径，避免 octal 转义
+  const out = git("-c", "core.quotepath=false", "ls-tree", "-r", "HEAD");
   const map = new Map();
   for (const line of out.split("\n")) {
     if (!line.trim()) continue;
     // "100644 blob <sha>\t<path>"
     const m = /^(\d+) blob ([0-9a-f]{40})\t(.+)$/.exec(line);
-    if (m) map.set(m[3], { mode: m[1], sha: m[2] });
+    if (m) map.set(unquoteGitPath(m[3]), { mode: m[1], sha: m[2] });
   }
   return map;
 }

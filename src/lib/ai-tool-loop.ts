@@ -1,5 +1,11 @@
 import type { AiConfig, ChatMessage, ProviderUsage } from "@/lib/ai";
-import { executeTool, extractToolSources, openAiToolDefs } from "@/lib/ai-tools";
+import {
+  AGENT_TOOLS,
+  executeTool,
+  extractToolSources,
+  openAiToolDefs,
+  type AgentTool,
+} from "@/lib/ai-tools";
 import { logAiCall } from "@/lib/ai-audit";
 import {
   createSafeEmitter,
@@ -50,6 +56,10 @@ export type ToolLoopOptions = {
   onEvent: (e: ToolLoopEvent) => void;
   maxToolRounds?: number;
   maxTokens?: number;
+  /** 本次循环暴露给模型的工具表（缺省 AGENT_TOOLS）；规划器可传子集+自有工具 */
+  tools?: AgentTool[];
+  /** 记审计时的 surface 名（缺省 assistant） */
+  surface?: string;
 };
 
 /** 上游不支持 tools 参数（换普通流式还能用） */
@@ -81,6 +91,7 @@ async function callModel(
   wire: WireMessage[],
   withTools: boolean,
   maxTokens: number,
+  tools: AgentTool[] = AGENT_TOOLS,
 ): Promise<Response> {
   const payload: Record<string, unknown> = {
     model: config.model,
@@ -90,7 +101,7 @@ async function callModel(
     max_tokens: maxTokens,
   };
   if (withTools) {
-    payload.tools = openAiToolDefs();
+    payload.tools = openAiToolDefs(tools);
     payload.tool_choice = "auto";
   }
   if (config.provider === "zhipu") payload.thinking = { type: "disabled" };
@@ -256,6 +267,8 @@ export async function runToolLoop({
   onEvent,
   maxToolRounds = 3,
   maxTokens = 700,
+  tools = AGENT_TOOLS,
+  surface = "assistant",
 }: ToolLoopOptions): Promise<ToolLoopResult> {
   if (!config.enabled) throw new Error("未配置模型");
   const started = Date.now();
@@ -292,7 +305,7 @@ export async function runToolLoop({
     for (let round = 0; round <= maxToolRounds; round++) {
       rounds = round + 1;
       const withTools = round < maxToolRounds;
-      const res = await callModel(config, wire, withTools, maxTokens);
+      const res = await callModel(config, wire, withTools, maxTokens, tools);
       const { content, toolCalls: calls, usage } = await readRound(res, (text) => {
         answer += text;
         safe.push(text);
@@ -327,7 +340,7 @@ export async function runToolLoop({
           args = {};
         }
         onEvent({ type: "tool_call", callId: call.id, name, args });
-        const result = await executeTool(name, userId, args);
+        const result = await executeTool(name, userId, args, tools);
         const sources = extractToolSources(result.data);
         onEvent({
           type: "tool_result",
@@ -370,7 +383,7 @@ export async function runToolLoop({
           ? flushed.text
           : review.fallback ?? "这次回答触发了安全审核，请换一种问法。";
       await logAiCall({
-        surface: "assistant",
+        surface,
         userId,
         provider: config.provider,
         model: config.model,
@@ -388,7 +401,7 @@ export async function runToolLoop({
     }
 
     await logAiCall({
-      surface: "assistant",
+      surface,
       userId,
       provider: config.provider,
       model: config.model,
@@ -408,7 +421,7 @@ export async function runToolLoop({
       msg: err instanceof Error ? err.message : String(err),
     };
     await logAiCall({
-      surface: "assistant",
+      surface,
       userId,
       provider: config.provider,
       model: config.model,

@@ -312,16 +312,6 @@ const s = await page.evaluate(() => {
       if (!a || !c) return { exists: false };
       const cs = getComputedStyle(a);
       const cb = c.getBoundingClientRect();
-      const fb = getComputedStyle(a, "::before");
-      // 画布是否真的出了像素（没画出来时 CSS 兜底柔光必须仍在）
-      let painted = 0;
-      try {
-        const ctx = c.getContext("2d");
-        if (ctx) {
-          const d = ctx.getImageData(0, 0, c.width, c.height).data;
-          for (let i = 3; i < d.length; i += 4) if (d[i] > 0) painted++;
-        }
-      } catch {}
       return {
         exists: true,
         pe: cs.pointerEvents,
@@ -335,12 +325,6 @@ const s = await page.evaluate(() => {
         glowInAmbient: !!g && !!g.closest(".home-ambient"),
         glowZ: g ? getComputedStyle(g).zIndex : null,
         ambientBeforeMain: !!(a && main && a.compareDocumentPosition(main) & Node.DOCUMENT_POSITION_FOLLOWING),
-        live: a.classList.contains("home-ambient--live"),
-        painted,
-        fallbackBg: (fb.backgroundImage || "").slice(0, 1200),
-        fallbackDisplay: fb.display,
-        canvasTop: getComputedStyle(c).top,
-        canvasLeft: getComputedStyle(c).left,
       };
     })(),
     schedBorder: sched ? getComputedStyle(sched).borderTopColor : null,
@@ -417,44 +401,6 @@ check("连续登录天数为服务端真实数据（历史作答回填 + 今天�
 check("约 N 分钟为任务时长实时合计（默认 10+10+20+15+20 = 75 分钟）", /约 75 分钟/.test(s.schedDate || ""), { date: s.schedDate });
 check("首页环境背景：动态柔光画布铺满视口且不拦截点击，静态纸感光斑已隐藏", s.ambient.exists && s.ambient.pe === "none" && s.ambient.pos === "fixed" && s.ambient.canvasW > 50 && s.ambient.canvasH > 50 && s.ambient.cssW >= 1440 && s.ambient.cssH >= 900 && s.ambient.mainBefore === "none" && s.ambient.glow, s.ambient);
 check("光晕在背景层（与画布同在 .home-ambient、DOM 在 main 之前、无 z-index 抬起），不盖在组件上", s.ambient.glowInAmbient && s.ambient.glowZ === "auto" && s.ambient.ambientBeforeMain === true, { glowInAmbient: s.ambient.glowInAmbient, glowZ: s.ambient.glowZ, ambientBeforeMain: s.ambient.ambientBeforeMain });
-check(
-  "背景画布真实出图 → 标记 --live、CSS 兜底柔光收起（兜底只留给画布没画出来的环境）",
-  s.ambient.live === true && s.ambient.painted > 1000 && s.ambient.fallbackDisplay === "none" &&
-    /radial-gradient/.test(s.ambient.fallbackBg || "") && /rgba\(251, 240, 186, 0\.3\)/.test(s.ambient.fallbackBg || "") &&
-    s.ambient.canvasTop === "0px" && s.ambient.canvasLeft === "0px",
-  { live: s.ambient.live, painted: s.ambient.painted, fallbackDisplay: s.ambient.fallbackDisplay, fallbackBg: (s.ambient.fallbackBg || "").slice(0, 200), canvasTop: s.ambient.canvasTop },
-);
-{
-  // 画布没跑成（拿不到上下文 / 脚本失败 / 老内核）时：撤掉 --live，CSS 兜底四色柔光必须顶上来
-  const fbProbe = await page.evaluate(() => {
-    const a = document.querySelector(".home-ambient");
-    a.classList.remove("home-ambient--live");
-    const cs = getComputedStyle(a, "::before");
-    const r = { display: cs.display, opacity: cs.opacity, bg: (cs.backgroundImage || "").slice(0, 1200), w: a.clientWidth, h: a.clientHeight };
-    a.classList.add("home-ambient--live");
-    return r;
-  });
-  check(
-    "无画布兜底：CSS ::before 四团淡色柔光（淡黄/淡粉/淡绿/淡蓝）铺满视口，脚本失效也有背景",
-    fbProbe.display !== "none" && fbProbe.w >= 1440 && fbProbe.h >= 900 &&
-      /rgba\(251, 240, 186, 0\.3\)/.test(fbProbe.bg) && /rgba\(251, 208, 220, 0\.3\)/.test(fbProbe.bg) &&
-      /rgba\(202, 234, 210, 0\.28\)/.test(fbProbe.bg) && /rgba\(192, 220, 243, 0\.3\)/.test(fbProbe.bg),
-    fbProbe,
-  );
-  // 老内核降级（html[data-css-fallback]）：body 不能有不透明底，否则会盖住 z-index:-1 的背景层
-  const legacyProbe = await page.evaluate(() => {
-    document.documentElement.setAttribute("data-css-fallback", "1");
-    const htmlBg = getComputedStyle(document.documentElement).backgroundColor;
-    const bodyBg = getComputedStyle(document.body).backgroundColor;
-    document.documentElement.removeAttribute("data-css-fallback");
-    return { htmlBg, bodyBg };
-  });
-  check(
-    "老内核降级背景：纸底在 html（rgb(250, 248, 243)）、body 透明，不盖住 z-index:-1 四色背景层",
-    legacyProbe.htmlBg === "rgb(250, 248, 243)" && legacyProbe.bodyBg === "rgba(0, 0, 0, 0)",
-    legacyProbe,
-  );
-}
 check(
   "首页组件不透出背景动效：hero 卡为不透明实底且无 backdrop 取样，页头为实色纸底",
   !!s.homePage && s.homePage.isHomePage &&
@@ -1232,8 +1178,6 @@ await page.evaluate(() => localStorage.setItem("cet.login.lang", "zh"));
         route,
         ambient: !!a,
         soft: !!a && a.classList.contains("home-ambient--soft"),
-        live: !!a && a.classList.contains("home-ambient--live"),
-        fallbackOff: a ? getComputedStyle(a, "::before").display === "none" : null,
         ambientZ: a ? getComputedStyle(a).zIndex : null,
         ambientCount: document.querySelectorAll(".home-ambient").length,
         canvasCount: document.querySelectorAll(".home-ambient-canvas").length,
@@ -1262,7 +1206,7 @@ await page.evaluate(() => localStorage.setItem("cet.login.lang", "zh"));
   });
   const okRows = rows.every(
     (x) =>
-      x.ambient && x.soft && x.live && x.fallbackOff && x.ambientZ === "-1" && x.ambientCount === 1 && x.canvasCount === 1 && x.canvasOp === "0.55" &&
+      x.ambient && x.soft && x.ambientZ === "-1" && x.ambientCount === 1 && x.canvasCount === 1 && x.canvasOp === "0.55" &&
       x.glowInAmbient && x.glowOp >= 0.8 && x.glowSky &&
       x.htmlBg === "rgb(250, 248, 243)" && x.bodyBg === "rgba(0, 0, 0, 0)" &&
       x.headerBg === "rgb(250, 248, 243)" && x.headerBackdrop === "none" &&
@@ -1273,7 +1217,7 @@ await page.evaluate(() => localStorage.setItem("cet.login.lang", "zh"));
   check(
     "其他板块背景：11 个板块页统一换成首页同款四色动态画布 + 天蓝光晕（z-index:-1 在纸底之上、组件之下；比首页浅一档 opacity .55；卡片不透明不透背景；页头实色纸底；旧静态光斑关闭；无溢出）",
     okRows && !homeAmb.soft && homeAmb.canvasOp === "1" && secReal.length === 0,
-    { rows: rows.map((x) => [x.route, x.soft, x.live, x.canvasOp, x.ambientZ, x.glowSky, x.headerBg, x.oldSpots, x.cardBg, x.cardBackdrop, x.dx]), homeAmb, secErrors: secReal.slice(0, 4) },
+    { rows: rows.map((x) => [x.route, x.soft, x.canvasOp, x.ambientZ, x.glowSky, x.headerBg, x.oldSpots, x.cardBg, x.cardBackdrop, x.dx]), homeAmb, secErrors: secReal.slice(0, 4) },
   );
   await secPg.close();
 }

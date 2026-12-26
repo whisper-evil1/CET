@@ -15,17 +15,14 @@
   颜色直接写死，因为 @theme 的 CSS 变量同样在 @layer 里、老内核读不到。
 */
 
-html[data-css-fallback] {
+html[data-css-fallback],
+html[data-css-fallback] body {
   height: auto;
-  /* 纸底放 html、body 透明：老内核里 body 若带不透明底色，会按绘制顺序盖住
-     z-index:-1 的全站动态背景层（.home-ambient），背景看起来就没渲染 */
-  background: #faf8f3;
 }
 
 html[data-css-fallback] body {
-  height: auto;
   margin: 0;
-  background: transparent;
+  background: #faf8f3;
   color: #17181a;
   font-family: "PingFang SC", "Noto Sans SC", "Microsoft YaHei", system-ui, sans-serif;
   font-size: 15px;

@@ -17,6 +17,7 @@
 import { PrismaClient } from "@prisma/client";
 import {
   calcAccuracy,
+  calcControlComparison,
   calcRedemption,
   calcRetention,
   calcWeekBuckets,
@@ -36,7 +37,7 @@ START.setHours(0, 0, 0, 0);
 async function main() {
   const window = { gte: START, lte: END };
 
-  const [answers, loginDays, reviews, aiCount, aiTok] = await Promise.all([
+  const [answers, loginDays, reviews, aiCount, aiTok, users] = await Promise.all([
     prisma.answer.findMany({
       where: { createdAt: window },
       select: {
@@ -63,7 +64,17 @@ async function main() {
       _sum: { totalTokens: true },
       _avg: { durationMs: true },
     }),
+    prisma.user.findMany({ select: { id: true, email: true } }),
   ]);
+
+  // 对照组拆分：pilot-ai-* = 有 AI 组，pilot-ctl-* = 无 AI 组；其余归「未分组」
+  const cohortOf = new Map();
+  for (const u of users) {
+    const e = u.email ?? "";
+    if (e.startsWith("pilot-ai-")) cohortOf.set(u.id, "treatment");
+    else if (e.startsWith("pilot-ctl-")) cohortOf.set(u.id, "control");
+    else cohortOf.set(u.id, "other");
+  }
 
   const rows = answers.map((a) => ({
     userId: a.userId,
@@ -84,6 +95,35 @@ async function main() {
   const byWeek = calcWeekBuckets(rows, START, DAYS);
   const redemption = calcRedemption(rows);
   const retention = calcRetention(loginDays, windowDays);
+
+  // 对照组归因：仅当两组都有数据时才算，否则 null
+  const tRows = rows.filter((r) => cohortOf.get(r.userId) === "treatment");
+  const cRows = rows.filter((r) => cohortOf.get(r.userId) === "control");
+  const tIds = new Set(tRows.map((r) => r.userId));
+  const cIds = new Set(cRows.map((r) => r.userId));
+  const comparison =
+    tIds.size > 0 && cIds.size > 0
+      ? calcControlComparison(
+          {
+            answers: tRows,
+            logins: loginDays.filter((l) => tIds.has(l.userId)),
+            windowDays,
+            start: START,
+            days: DAYS,
+            size: tIds.size,
+            label: "有 AI 组",
+          },
+          {
+            answers: cRows,
+            logins: loginDays.filter((l) => cIds.has(l.userId)),
+            windowDays,
+            start: START,
+            days: DAYS,
+            size: cIds.size,
+            label: "无 AI 对照组",
+          },
+        )
+      : null;
 
   const reviewOk = reviews.filter((r) => r.isCorrect).length;
   const longInterval = reviews.filter((r) => r.intervalDays >= 7).length;
@@ -120,6 +160,28 @@ async function main() {
       totalTokens: aiTok._sum.totalTokens ?? 0,
       avgMs: Math.round(aiTok._avg.durationMs ?? 0),
     },
+    comparison: comparison
+      ? {
+          treatment: {
+            label: comparison.treatment.label,
+            size: comparison.treatment.size,
+            firstRate: comparison.treatment.firstAttempt.rate,
+            currentRate: comparison.treatment.current.rate,
+            redemptionRate: comparison.treatment.redemption.rate,
+            d7: comparison.treatment.retention.d7.rate,
+          },
+          control: {
+            label: comparison.control.label,
+            size: comparison.control.size,
+            firstRate: comparison.control.firstAttempt.rate,
+            currentRate: comparison.control.current.rate,
+            redemptionRate: comparison.control.redemption.rate,
+            d7: comparison.control.retention.d7.rate,
+          },
+          delta: comparison.delta,
+          verdict: comparison.verdict,
+        }
+      : null,
   };
 
   if (AS_JSON) {
@@ -159,6 +221,24 @@ async function main() {
     `【词库】复习 ${reviews.length} 条 · 正确率 ${report.vocab.accuracy} · 间隔≥7天占比 ${report.vocab.longIntervalShare}`,
   );
   console.log(`【AI】调用 ${aiCount} 次 · token ${aiTok._sum.totalTokens ?? 0} · 平均 ${report.ai.avgMs}ms`);
+
+  if (comparison) {
+    const t = comparison.treatment;
+    const c = comparison.control;
+    const d = comparison.delta;
+    console.log("");
+    console.log("【4】对照归因（有 AI 组 vs 无 AI 对照组）");
+    console.log(`  规模        有 AI ${t.size} 人 / 对照 ${c.size} 人`);
+    console.log(`  首答正确率  ${t.firstAttempt.rate} vs ${c.firstAttempt.rate}（差 ${d.firstAccuracyPP ?? "—"} pp）`);
+    console.log(`  当前正确率  ${t.current.rate} vs ${c.current.rate}（差 ${d.currentAccuracyPP ?? "—"} pp）`);
+    console.log(`  错题消化率  ${t.redemption.rate} vs ${c.redemption.rate}（差 ${d.redemptionPP ?? "—"} pp）`);
+    console.log(`  7 日留存    ${t.retention.d7.rate} vs ${c.retention.d7.rate}（差 ${d.d7RetentionPP ?? "—"} pp）`);
+    console.log(`  W1→W2 首答增量差 ${d.w1ToW2FirstPP ?? "—"} pp（有 AI 组学习曲线更陡）`);
+    console.log(`  结论        ${comparison.verdict}`);
+  } else {
+    console.log("");
+    console.log("【4】对照归因：未检出 pilot-ai-* / pilot-ctl-* 双组数据，跳过（跑 node scripts/seed-pilot.mjs 生成对照组）");
+  }
 }
 
 main()

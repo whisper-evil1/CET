@@ -17,6 +17,7 @@ import {
 } from "../src/lib/plan.ts";
 import {
   calcAccuracy,
+  calcControlComparison,
   calcRedemption,
   calcRetention,
   calcWeekBuckets,
@@ -26,6 +27,7 @@ import {
   localDay,
   pickDailyDrill,
   pct,
+  summarizeCohort,
 } from "../src/lib/effect-metrics.ts";
 
 let pass = 0;
@@ -207,6 +209,105 @@ const eActs = execActions("导出攻坚计划");
 check("execActions two chips", eActs.length === 2);
 check("exec export is exec kind", eActs[0].kind === "exec" && eActs[0].exec === "export-report");
 check("exec copy is exec kind", eActs[1].exec === "copy-report");
+
+/* ---- 对照组归因（有 AI vs 无 AI） ---- */
+const day0 = new Date("2026-12-01T04:00:00Z"); // UTC+8 12:00
+const mkDay = (n) => new Date(day0.getTime() + n * 86400_000);
+const windowDays14 = Array.from({ length: 14 }, (_, i) => localDay(mkDay(i)));
+
+// 有 AI 组：10 首答 7 对、3 曾错，其中 2 消化（5 曾错 3 消化口径另铺）
+const treatAnswers = [];
+for (let i = 0; i < 10; i++) {
+  const ok = i < 7;
+  // 曾错 i=7,8,9 → 其中 i=7,8 消化
+  const redeemed = !ok && i < 9;
+  treatAnswers.push({
+    userId: "t1",
+    isCorrect: ok,
+    firstIsCorrect: ok,
+    redeemedAt: redeemed ? mkDay(5) : null,
+    attempts: 1,
+    createdAt: mkDay(i % 5),
+    type: "细节题",
+  });
+}
+const treatLogins = windowDays14.map((d) => ({ userId: "t1", day: d })).slice(0, 12);
+
+// 对照组：10 首答 5 对、5 曾错，仅 1 消化
+const ctlAnswers = [];
+for (let i = 0; i < 10; i++) {
+  const ok = i < 5;
+  const redeemed = !ok && i === 5;
+  ctlAnswers.push({
+    userId: "c1",
+    isCorrect: ok,
+    firstIsCorrect: ok,
+    redeemedAt: redeemed ? mkDay(5) : null,
+    attempts: 1,
+    createdAt: mkDay(i % 5),
+    type: "细节题",
+  });
+}
+const ctlLogins = windowDays14.map((d) => ({ userId: "c1", day: d })).slice(0, 5);
+
+const tInput = {
+  answers: treatAnswers,
+  logins: treatLogins,
+  windowDays: windowDays14,
+  start: day0,
+  days: 14,
+  size: 1,
+  label: "有 AI 组",
+};
+const cInput = {
+  answers: ctlAnswers,
+  logins: ctlLogins,
+  windowDays: windowDays14,
+  start: day0,
+  days: 14,
+  size: 1,
+  label: "无 AI 对照组",
+};
+
+const tSum = summarizeCohort(tInput);
+check("summarize has label", tSum.label === "有 AI 组");
+check("summarize first rate 70%", tSum.firstAttempt.rate === "70.0%", tSum.firstAttempt.rate);
+// 有 AI：曾错 3（i=7,8,9），消化 2（i=7,8）→ 66.7%
+check("summarize redemption 66.7%", tSum.redemption.rate === "66.7%", tSum.redemption.rate);
+
+const cmp = calcControlComparison(tInput, cInput);
+check("cmp treatment first 70%", cmp.treatment.firstAttempt.rate === "70.0%");
+check("cmp control first 50%", cmp.control.firstAttempt.rate === "50.0%", cmp.control.firstAttempt.rate);
+check(
+  "cmp first delta +20pp",
+  cmp.delta.firstAccuracyPP === 20,
+  `got ${cmp.delta.firstAccuracyPP}`,
+);
+// 消化率：66.7% − 20.0% = 46.7pp
+check(
+  "cmp redemption delta +46.7pp",
+  cmp.delta.redemptionPP === 46.7,
+  `got ${cmp.delta.redemptionPP}`,
+);
+check(
+  "cmp d7 delta positive",
+  typeof cmp.delta.d7RetentionPP === "number" && cmp.delta.d7RetentionPP > 0,
+  `got ${cmp.delta.d7RetentionPP}`,
+);
+check("cmp verdict non-empty", typeof cmp.verdict === "string" && cmp.verdict.length > 10);
+check("cmp verdict mentions 相关性 or 有效", /相关性|有效|不足以/.test(cmp.verdict));
+check(
+  "cmp deterministic",
+  calcControlComparison(tInput, cInput).delta.firstAccuracyPP === cmp.delta.firstAccuracyPP,
+);
+
+// 反向：对照组更好时结论文案不夸有 AI
+const swapped = calcControlComparison(cInput, tInput);
+check(
+  "swapped verdict not positive-biased",
+  swapped.delta.firstAccuracyPP === -20,
+  `got ${swapped.delta.firstAccuracyPP}`,
+);
 
 console.log("");
 console.log(`结果：${pass} 通过 · ${fail} 失败`);

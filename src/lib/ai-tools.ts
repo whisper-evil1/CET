@@ -542,12 +542,12 @@ export function getToolByName(name: string): AgentTool | undefined {
   return AGENT_TOOLS.find((t) => t.name === name);
 }
 
-/** OpenAI 兼容 tools 参数（function calling） */
-export function openAiToolDefs(): {
+/** OpenAI 兼容 tools 参数（function calling）；tools 缺省用全局注册表 */
+export function openAiToolDefs(tools: AgentTool[] = AGENT_TOOLS): {
   type: "function";
   function: { name: string; description: string; parameters: Record<string, unknown> };
 }[] {
-  return AGENT_TOOLS.map((t) => ({
+  return tools.map((t) => ({
     type: "function" as const,
     function: {
       name: t.name,
@@ -575,9 +575,10 @@ export async function executeTool(
   name: string,
   userId: string,
   rawArgs?: unknown,
+  tools: AgentTool[] = AGENT_TOOLS,
 ): Promise<ToolRunResult> {
   const started = performance.now();
-  const tool = getToolByName(name);
+  const tool = tools.find((t) => t.name === name);
   if (!tool) {
     return {
       ok: false,

@@ -5,19 +5,12 @@ import { lookupWord } from "@/lib/dict";
 import { rateLimit } from "@/lib/rate-limit";
 import { aiConfig } from "@/lib/ai";
 
-/**
- * POST /api/lookup —— 查词（缓存 → 内置词库 → AI），失败给友好提示
- *
- * 未登录也放行：登录页、分享落地页上宠物 AI（星宠伙伴）就在那儿，点开问一个单词
- * 走的就是这个接口；这里如果回「请先登录」，宠物就只会重复这句话。查词本身不读
- * 任何个人数据，按 IP 单独限流（比登录用户更严）即可，避免被当成免费词典刷。
- */
+/** POST /api/lookup —— 查词（缓存 → 内置词库 → AI），失败给友好提示 */
 export const POST = withApi(async (request: Request) => {
   const meId = await currentUserId();
-  const limitKey = meId
-    ? `lookup:${meId}`
-    : `lookup-ip:${request.headers.get("x-forwarded-for") ?? "local"}`;
-  if (!rateLimit(limitKey, { windowMs: 60_000, max: meId ? 60 : 20 }).allowed) {
+  if (!meId) return Errors.unauthorized();
+
+  if (!rateLimit(`lookup:${meId}`, { windowMs: 60_000, max: 60 }).allowed) {
     return Errors.tooMany("查词太频繁了，稍等一下");
   }
 

@@ -1,9 +1,14 @@
 /**
- * Agent「一键执行」动作条 —— 确定性构造，不解析 LLM 正文。
+ * Agent「一键执行」动作条。
  *
- * 为什么不让模型吐 JSON：动作必须 100% 落在真实路由与真实数据上，
- * 模型偶尔编造不存在的链接 / 按钮文案，点下去就是死链。这里由服务端
- * 用已算好的计划与统计直接生成芯片，AI 只写诊断正文。
+ * 两层出动作：
+ *   1. 动态规划（agent-planner）：模型在工具循环里自己查数据、自己选动作；
+ *   2. 确定性兜底（本文件 planActions/mistakeActions/…）：模型不可用时用已算好的
+ *      计划与统计直接生成，AI 只写诊断正文。
+ *
+ * 不管哪层出的动作，进前端前都要过 normalizeAgentActions 白名单：
+ * 模型偶尔编造不存在的链接 / 按钮文案，点下去就是死链，所以 href 必须命中
+ * 真实路由、exec 必须命中真实执行器，命中不了的整条丢弃。
  *
  * kind=link  → 前端 <a> 直达
  * kind=exec  → 前端本地执行（导出报告文本 / 复制到剪贴板），不发第二次请求
@@ -24,6 +29,74 @@ export type AgentAction = {
   /** 灰色小字说明（数据依据） */
   hint?: string;
 };
+
+/**
+ * 允许动作芯片直达的路由白名单（正则全匹配路径，不含查询串）。
+ * 列表来自 src/app 真实目录；新增页面记得同步这里，否则模型给的链接会被丢弃。
+ */
+export const AGENT_ACTION_ROUTE_PATTERNS: RegExp[] = [
+  /^\/$/,
+  /^\/papers$/,
+  /^\/practice$/,
+  /^\/practice\/[A-Za-z0-9][A-Za-z0-9_-]{0,63}$/,
+  /^\/mistakes$/,
+  /^\/vocab$/,
+  /^\/arcade$/,
+  /^\/arcade\/[a-z][a-z0-9-]{0,31}$/,
+  /^\/create$/,
+  /^\/solve$/,
+  /^\/study$/,
+  /^\/favorites$/,
+  /^\/leaderboard$/,
+  /^\/insights$/,
+  /^\/profile$/,
+  /^\/plans$/,
+  /^\/cet4$/,
+  /^\/cet6$/,
+];
+
+const EXEC_KINDS = new Set<string>(["export-report", "copy-report"]);
+
+export function isAllowedActionRoute(href: string): boolean {
+  const path = href.split("?")[0].split("#")[0];
+  return AGENT_ACTION_ROUTE_PATTERNS.some((re) => re.test(path));
+}
+
+/**
+ * 模型/外部给的动作条净化：白名单路由、白名单执行器、去重、限长。
+ * 纯函数，同输入同输出 —— 单测直接打它。
+ */
+export function normalizeAgentActions(raw: unknown, limit = 4): AgentAction[] {
+  if (!Array.isArray(raw)) return [];
+  const seen = new Set<string>();
+  const out: AgentAction[] = [];
+  for (const item of raw) {
+    if (out.length >= limit) break;
+    if (!item || typeof item !== "object") continue;
+    const o = item as Record<string, unknown>;
+    const label = typeof o.label === "string" ? o.label.trim().slice(0, 24) : "";
+    if (!label) continue;
+    const hint = typeof o.hint === "string" ? o.hint.trim().slice(0, 60) : undefined;
+    const rawHref = typeof o.href === "string" ? o.href.trim() : "";
+    const rawExec = typeof o.exec === "string" ? o.exec.trim() : "";
+
+    if (rawExec && EXEC_KINDS.has(rawExec)) {
+      const id = `exec:${rawExec}`;
+      if (seen.has(id)) continue;
+      seen.add(id);
+      out.push({ id, label, kind: "exec", exec: rawExec as AgentExecKind, ...(hint ? { hint } : {}) });
+      continue;
+    }
+    if (rawHref && isAllowedActionRoute(rawHref)) {
+      const path = rawHref.split("?")[0];
+      const id = `link:${path}`;
+      if (seen.has(id)) continue;
+      seen.add(id);
+      out.push({ id, label, kind: "link", href: rawHref, ...(hint ? { hint } : {}) });
+    }
+  }
+  return out;
+}
 
 /** 计划任务 → 动作芯片（最多 3 条，保持「今天先做什么」的次序） */
 export function planActions(plan: Pick<StudyPlan, "tasks">): AgentAction[] {

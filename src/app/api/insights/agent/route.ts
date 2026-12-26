@@ -12,6 +12,7 @@ import {
   vocabActions,
   type AgentAction,
 } from "@/lib/agent-actions";
+import { planAgentActions } from "@/lib/agent-planner";
 import { getUserMistakes } from "@/lib/mistakes";
 
 export const dynamic = "force-dynamic";
@@ -351,8 +352,8 @@ ${sampleText}
             summary: `已生成 ${fmtNum(mAcc.length)} 字诊断与计划（${mMode === "live" ? mModel : "本地规则引擎"}）`,
             ms: elapsed(),
           });
-          // 一键执行：链接芯片直达真实路由，导出/复制由前端本地完成
-          const mActions: AgentAction[] = [
+          // 一键执行：模型动态选工具规划（emit_actions），失败回落静态映射
+          const mFallback: AgentAction[] = [
             ...mistakeActions({
               hasMistakes: mHas,
               focusType: mFocus[0]?.type ?? topType?.type ?? null,
@@ -360,7 +361,13 @@ ${sampleText}
             }),
             ...execActions("导出攻坚计划"),
           ];
-          send({ type: "actions", actions: mActions });
+          const mPlanned = await planAgentActions({
+            userId,
+            scope: "mistakes",
+            diagnosisSummary: mAcc,
+            fallbackActions: mFallback,
+          });
+          send({ type: "actions", actions: mPlanned.actions });
           send({
             type: "done",
             data: { scope, days, mode: mMode, model: mModel, elapsedMs: elapsed(), chars: mAcc.length },
@@ -714,14 +721,20 @@ ${context}
           } satisfies StepPayload,
         });
 
-        // 一键执行芯片：学习计划任务直达；词库 scope 给到期/易忘词入口
-        const endActions: AgentAction[] = [
+        // 一键执行芯片：模型动态规划（查数据 → emit_actions），失败回落静态映射
+        const endFallback: AgentAction[] = [
           ...(scope === "insights" && plan
             ? planActions(plan)
             : vocabActions({ hardest })),
           ...execActions(scope === "insights" ? "导出诊断报告" : "导出复习建议"),
         ];
-        send({ type: "actions", actions: endActions });
+        const endPlanned = await planAgentActions({
+          userId,
+          scope: scope === "vocab" ? "vocab" : "insights",
+          diagnosisSummary: acc,
+          fallbackActions: endFallback,
+        });
+        send({ type: "actions", actions: endPlanned.actions });
         send({
           type: "done",
           data: {
