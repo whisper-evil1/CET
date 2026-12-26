@@ -39,7 +39,7 @@ try {
   const r0 = await page.goto(q(`${BASE}/`), { waitUntil: "networkidle2", timeout: 60000 });
   rec("线上首页 200", r0 && r0.status() === 200, `HTTP ${r0 && r0.status()}`);
   const title = await page.title();
-  rec("首页标题正确", title.includes("左文右题"), title);
+  rec("首页标题正确", title.includes("阅栈 AI"), title);
 
   // 2) 注册并自动登录
   await page.goto(q(`${BASE}/login`), { waitUntil: "networkidle2", timeout: 60000 });

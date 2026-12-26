@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { apiFetch, ApiError, PLATFORM_BLOCK_CODE } from "@/lib/api-client";
 
+import { Button } from "@/components/ui/button";
 /**
  * 退出登录按钮（客户端组件）。
  *
@@ -48,14 +49,14 @@ export function LogoutButton() {
       {error && (
         <span className="text-[11.5px] leading-snug text-wrong">{error}</span>
       )}
-      <button
+      <Button variant="bare" size="auto"
         type="button"
         onClick={onClick}
         disabled={busy}
         className="rounded-full border border-line px-4 py-1.5 text-[12.5px] text-ink-soft transition-colors hover:border-wrong hover:text-wrong disabled:opacity-40"
       >
         {busy ? "退出中…" : "退出登录"}
-      </button>
+      </Button>
     </div>
   );
 }

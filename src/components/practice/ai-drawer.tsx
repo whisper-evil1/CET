@@ -8,6 +8,8 @@ import { cloud, cloudReady } from "@/lib/cloud";
 import { withSharecode } from "@/lib/share-code";
 import { prepareMarkdown } from "@/lib/markdown";
 
+import { Textarea } from "@/components/ui/textarea";
+import { Button } from "@/components/ui/button";
 type Props = {
   questionId: string;
   quickPrompts: string[];
@@ -364,14 +366,14 @@ export function AiDrawer({ questionId, quickPrompts, onClose }: Props) {
             )}
             <div className="mt-3 flex flex-wrap gap-2">
               {quickPrompts.map((prompt) => (
-                <button
+                <Button variant="bare" size="auto"
                   key={prompt}
                   type="button"
                   onClick={() => send(prompt)}
                   className="rounded-full border border-line px-3 py-1.5 text-[12px] text-ink-soft transition-colors hover:border-accent hover:text-accent"
                 >
                   {prompt}
-                </button>
+                </Button>
               ))}
             </div>
           </div>
@@ -420,7 +422,7 @@ export function AiDrawer({ questionId, quickPrompts, onClose }: Props) {
           </button>
         )}
         <div className="flex items-end gap-2">
-          <textarea
+          <Textarea
             value={input}
             onChange={(event) => setInput(event.target.value)}
             onKeyDown={(event) => {
@@ -432,16 +434,16 @@ export function AiDrawer({ questionId, quickPrompts, onClose }: Props) {
             }}
             rows={2}
             placeholder="继续追问，例如：C 选项错在哪？"
-            className="min-w-0 flex-1 resize-none rounded-[8px] border border-line bg-paper px-3 py-2 text-[13px] leading-[1.6] outline-none focus:border-accent"
+            className="field-sizing-fixed min-h-0 min-w-0 flex-1 resize-none rounded-[8px] border border-line bg-paper px-3 py-2 text-[13px] leading-[1.6] outline-none focus:border-accent"
           />
-          <button
+          <Button variant="bare" size="auto"
             type="button"
             onClick={() => send(input)}
             disabled={streaming || !input.trim()}
             className="h-9 rounded-full bg-accent px-4 text-[12.5px] text-white transition-opacity hover:opacity-90 disabled:opacity-40"
           >
             {streaming ? "…" : "发送"}
-          </button>
+          </Button>
         </div>
       </div>
     </aside>

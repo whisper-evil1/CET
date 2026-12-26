@@ -81,7 +81,7 @@ const paperId = await page.evaluate(async () => {
 console.log("试卷:", paperId);
 await shot("09-practice", `/practice/${paperId}`, 6000);
 
-/* 选词填空那栏没有「问 AI / 笔记」工具条，切到仔细阅读一才是典型左文右题 */
+/* 选词填空那栏没有「问 AI / 笔记」工具条，切到仔细阅读一才是典型双栏场景 */
 const tabSwitched = await page.evaluate(() => {
   const btn = [...document.querySelectorAll("button")].find(
     (b) => (b.textContent ?? "").trim() === "仔细阅读一",

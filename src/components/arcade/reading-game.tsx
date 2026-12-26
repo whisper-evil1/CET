@@ -1,9 +1,10 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import Link from "next/link";
+import { Link } from "next-view-transitions";
 import { apiFetch } from "@/lib/api-client";
 import { GameHud, StarRow } from "./game-hud";
+import { GameLoading } from "./match-ui";
 import type {
   AnswerResult,
   PaperSummary,
@@ -12,6 +13,7 @@ import type {
   PracticeSection,
 } from "@/lib/types";
 
+import { Button } from "@/components/ui/button";
 /**
  * 趣味阅读闯关：从卷库里抽 5 题，每题限时 45 秒。
  *
@@ -267,7 +269,7 @@ export function ReadingGame() {
 
   if (phase === "loading") {
     return (
-      <div className="card-soft mt-5 p-10 text-center text-[13px] text-ink-mute">正在抽题…</div>
+      <GameLoading text="正在抽题…" />
     );
   }
 
@@ -275,13 +277,13 @@ export function ReadingGame() {
     return (
       <div className="card-soft mt-5 p-8 text-center">
         <p className="text-[13.5px] text-wrong">{errorText || "加载失败"}</p>
-        <button
+        <Button variant="bare" size="auto"
           type="button"
           onClick={() => void load()}
           className="mt-4 rounded-full bg-ink px-5 py-2 text-[13px] text-paper"
         >
           重试
-        </button>
+        </Button>
       </div>
     );
   }
@@ -344,13 +346,13 @@ export function ReadingGame() {
         )}
 
         <div className="mt-6 flex flex-wrap gap-3">
-          <button
+          <Button variant="bare" size="auto"
             type="button"
             onClick={() => void load()}
             className="rounded-full bg-ink px-5 py-2.5 text-[13px] text-paper transition-opacity hover:opacity-85"
           >
             再来一关
-          </button>
+          </Button>
           <Link
             href="/mistakes"
             className="rounded-full border border-line px-5 py-2.5 text-[13px] text-ink-soft transition-colors hover:border-accent hover:text-accent"
@@ -381,8 +383,8 @@ export function ReadingGame() {
 
       <div className="px-4 py-5 sm:px-6 sm:py-6">
         {/*
-          桌面走「左文右题」：原文常驻左栏、自己滚动，题目在右栏。
-          产品名就叫左文右题，而且阅读题的正确做法本来就是回原文找依据，
+          桌面走双栏对照：原文常驻左栏、自己滚动，题目在右栏。
+          产品形态就是这个样子，而且阅读题的正确做法本来就是回原文找依据，
           上下堆叠时每选一题都要往回滚一大段，很别扭。窄屏仍然上下排。
         */}
         <div className="grid gap-5 lg:grid-cols-[minmax(0,1.05fr)_minmax(0,1fr)] lg:items-start">
@@ -446,20 +448,20 @@ export function ReadingGame() {
                   时间到了。本关不替你交空答案（以免污染错题本），这题记为未答。
                 </p>
                 <div className="mt-2 flex flex-wrap gap-2">
-                  <button
+                  <Button variant="bare" size="auto"
                     type="button"
                     onClick={next}
                     className="rounded-full bg-ink px-4 py-1.5 text-[12px] text-paper"
                   >
                     下一题
-                  </button>
-                  <button
+                  </Button>
+                  <Button variant="bare" size="auto"
                     type="button"
                     onClick={() => setLeft(SECONDS_PER_QUESTION)}
                     className="rounded-full border border-line px-4 py-1.5 text-[12px] text-ink-soft"
                   >
                     再给 45 秒
-                  </button>
+                  </Button>
                 </div>
               </div>
             )}
@@ -474,13 +476,13 @@ export function ReadingGame() {
                     {result.analysis}
                   </p>
                 )}
-                <button
+                <Button variant="bare" size="auto"
                   type="button"
                   onClick={next}
                   className="mt-3 rounded-full bg-ink px-4 py-1.5 text-[12px] text-paper"
                 >
                   {index + 1 >= items.length ? "看本关结果" : "下一题"}
-                </button>
+                </Button>
               </div>
             )}
 

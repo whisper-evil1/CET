@@ -4,6 +4,7 @@ import { useState } from "react";
 import { apiFetch, postJson } from "@/lib/api-client";
 import type { ImportResult, WordbookEntry, WordbookMeta } from "@/lib/types";
 
+import { Button } from "@/components/ui/button";
 type Props = {
   books: WordbookMeta[] | undefined;
   isLoading: boolean;
@@ -147,7 +148,7 @@ export function WordbookView({ books, isLoading, onImported }: Props) {
                   { count: 200, label: "导入 200" },
                   { count: book.count, label: "全部导入" },
                 ].map((item) => (
-                  <button
+                  <Button variant="bare" size="auto"
                     key={item.count}
                     type="button"
                     disabled={Boolean(busy)}
@@ -155,7 +156,7 @@ export function WordbookView({ books, isLoading, onImported }: Props) {
                     className="min-h-[36px] rounded-full border border-line px-3 text-[12px] text-ink-soft transition-colors hover:border-accent hover:text-accent disabled:opacity-40"
                   >
                     {busy === `${book.id}:${item.count}` ? "导入中…" : item.label}
-                  </button>
+                  </Button>
                 ))}
                 <button
                   type="button"
@@ -192,14 +193,14 @@ export function WordbookView({ books, isLoading, onImported }: Props) {
                         ))}
                       </ul>
                       {page.hasMore && (
-                        <button
+                        <Button variant="bare" size="auto"
                           type="button"
                           disabled={pageLoading}
                           onClick={() => void loadPage(book.id, page.entries.length)}
                           className="mt-2 min-h-[36px] w-full rounded-full border border-line text-[12px] text-ink-soft disabled:opacity-40"
                         >
                           {pageLoading ? "加载中…" : "加载更多"}
-                        </button>
+                        </Button>
                       )}
                     </>
                   )}

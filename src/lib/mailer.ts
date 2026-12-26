@@ -30,7 +30,7 @@ const RESEND_ENDPOINT = "https://api.resend.com/emails";
 /** 发信等待上限：上游卡住时不能让用户点着「发送」一直转圈 */
 const SEND_TIMEOUT_MS = 8000;
 
-const FROM = process.env.MAIL_FROM?.trim() || "左文右题 <onboarding@resend.dev>";
+const FROM = process.env.MAIL_FROM?.trim() || "阅栈 AI <onboarding@resend.dev>";
 
 const PURPOSE_LABEL: Record<CodePurpose, string> = {
   login: "登录",
@@ -52,7 +52,7 @@ function codeMailHtml(code: string, purpose: CodePurpose): string {
   return `<!doctype html>
 <html lang="zh-CN"><body style="margin:0;padding:24px;background:#f5f6f9;font-family:-apple-system,'Segoe UI','Microsoft YaHei',sans-serif">
   <div style="max-width:480px;margin:0 auto;background:#fff;border:1px solid #e6e9ef;border-radius:16px;padding:28px 26px">
-    <p style="margin:0;font-size:12px;letter-spacing:.18em;color:#3882f6;text-transform:uppercase">左文右题</p>
+    <p style="margin:0;font-size:12px;letter-spacing:.18em;color:#3882f6;text-transform:uppercase">阅栈 AI</p>
     <h1 style="margin:10px 0 0;font-size:19px;color:#111827">你的${PURPOSE_LABEL[purpose]}验证码</h1>
     <p style="margin:14px 0 0;font-size:13px;line-height:1.8;color:#4b5563">
       在页面上填入下面这 6 位数字即可完成${PURPOSE_LABEL[purpose]}。验证码 5 分钟内有效，且只能用一次。
@@ -78,7 +78,7 @@ async function sendViaResend(to: string, code: string, purpose: CodePurpose, api
       body: JSON.stringify({
         from: FROM,
         to: [to],
-        subject: `【左文右题】${PURPOSE_LABEL[purpose]}验证码 ${code}`,
+        subject: `【阅栈 AI】${PURPOSE_LABEL[purpose]}验证码 ${code}`,
         html: codeMailHtml(code, purpose),
       }),
       signal: controller.signal,

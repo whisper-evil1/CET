@@ -6,7 +6,18 @@ import { del, postJson, swrFetcher } from "@/lib/api-client";
 import type { BookSummary, StudyWord } from "@/lib/books";
 import { ReviewGame } from "@/components/arcade/review-game";
 import type { PoolWord } from "@/components/arcade/word-pool";
+import { useConfirm } from "@/components/ui/confirm-dialog";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import { Button } from "@/components/ui/button";
 
+import { Input } from "@/components/ui/input";
 type BookList = { books: BookSummary[] };
 type StudyingBook = { name: string; count: number; pool: PoolWord[] };
 type BookWords = { book: BookSummary; words: StudyWord[] };
@@ -57,6 +68,11 @@ const KIND_LABEL: Record<BookSummary["kind"], string> = {
  *   我的词本 —— 自己建，能加能删能改名，可以有很多本
  */
 export function WordbookShelf({ onImported }: { onImported?: () => void }) {
+  const { confirm, dialog } = useConfirm();
+  /* 词本改名：原来是 window.prompt —— 原生输入框带域名、不能校验、样式也和纸感脱节 */
+  const [renameTarget, setRenameTarget] = useState<BookSummary | null>(null);
+  const [renameValue, setRenameValue] = useState("");
+  const [renameBusy, setRenameBusy] = useState(false);
   const { data, isLoading, error, mutate } = useSWR<BookList>("/api/books", swrFetcher, {
     revalidateOnFocus: false,
   });
@@ -112,11 +128,23 @@ export function WordbookShelf({ onImported }: { onImported?: () => void }) {
     }
   };
 
-  const renameBook = async (book: BookSummary) => {
-    const name = window.prompt("给词本改个名字", book.name)?.trim();
-    if (!name || name === book.name) return;
+  const openRename = (book: BookSummary) => {
+    setRenameValue(book.name);
+    setRenameTarget(book);
+  };
+
+  const submitRename = async () => {
+    const target = renameTarget;
+    if (!target || renameBusy) return;
+    const name = renameValue.trim();
+    // 没改或空名：直接关，不发请求（和原来 prompt 的行为一致）
+    if (!name || name === target.name) {
+      setRenameTarget(null);
+      return;
+    }
+    setRenameBusy(true);
     try {
-      await fetch(`/api/books/${encodeURIComponent(book.id)}`, {
+      await fetch(`/api/books/${encodeURIComponent(target.id)}`, {
         method: "PATCH",
         headers: { "content-type": "application/json" },
         body: JSON.stringify({ name }),
@@ -124,9 +152,12 @@ export function WordbookShelf({ onImported }: { onImported?: () => void }) {
         const json = (await res.json()) as { code: number; message: string };
         if (json.code !== 0) throw new Error(json.message);
       });
+      setRenameTarget(null);
       await refresh();
     } catch (err) {
       say("err", err instanceof Error ? err.message : "改名失败");
+    } finally {
+      setRenameBusy(false);
     }
   };
 
@@ -145,7 +176,14 @@ export function WordbookShelf({ onImported }: { onImported?: () => void }) {
   };
 
   const removeBook = async (book: BookSummary) => {
-    if (!window.confirm(`删掉《${book.name}》？里面的词不会影响生词本。`)) return;
+    if (
+      !(await confirm({
+        title: `删掉《${book.name}》？`,
+        description: "书里的词不会从生词本删掉，只是这本词书本身不在了。",
+        confirmText: "删除",
+      }))
+    )
+      return;
     try {
       await del(`/api/books/${encodeURIComponent(book.id)}`);
       if (selectedId === book.id) setSelectedId(null);
@@ -294,7 +332,7 @@ export function WordbookShelf({ onImported }: { onImported?: () => void }) {
           <div className="mt-4 rounded-[12px] border border-dashed border-line bg-paper-deep/30 p-4">
             <p className="text-[14.5px] text-ink-soft">新建一本词本</p>
             <div className="mt-2.5 flex gap-2.5">
-              <input
+              <Input
                 value={newName}
                 onChange={(e) => setNewName(e.target.value)}
                 onKeyDown={(e) => {
@@ -302,7 +340,7 @@ export function WordbookShelf({ onImported }: { onImported?: () => void }) {
                 }}
                 maxLength={24}
                 placeholder="词本名字"
-                className="min-w-0 flex-1 rounded-[8px] border border-line bg-paper px-3.5 py-2.5 text-[15px] text-ink outline-none focus:border-accent"
+                className="min-w-0 flex-1 rounded-[8px] border border-line bg-paper px-3.5 py-2.5 text-[15px] text-ink outline-none focus:border-accent h-auto"
               />
               <button
                 type="button"
@@ -340,14 +378,14 @@ export function WordbookShelf({ onImported }: { onImported?: () => void }) {
                 )}
 
                 <div className="ml-auto flex flex-wrap items-center gap-2">
-                  <button
+                  <Button variant="bare" size="auto"
                     type="button"
                     disabled={selected.count === 0}
                     onClick={() => void startStudy(selected)}
                     className="rounded-full bg-ink px-5 py-2.5 text-[15px] text-paper disabled:opacity-30"
                   >
                     开始背（四选一 · 连对 3 次）
-                  </button>
+                  </Button>
                   {selected.kind === "custom" && !selected.isDefault && (
                     <button
                       type="button"
@@ -361,7 +399,7 @@ export function WordbookShelf({ onImported }: { onImported?: () => void }) {
                     <>
                       <button
                         type="button"
-                        onClick={() => void renameBook(selected)}
+                        onClick={() => openRename(selected)}
                         className="rounded-full px-3 py-2 text-[13px] text-ink-mute hover:text-ink"
                       >
                         改名
@@ -381,14 +419,14 @@ export function WordbookShelf({ onImported }: { onImported?: () => void }) {
               {/* 自建词本的加词工具条 */}
               {selected.kind === "custom" && (
                 <div className="flex flex-wrap items-center gap-2.5 border-b border-line-soft px-6 py-3.5">
-                  <input
+                  <Input
                     value={adding}
                     onChange={(e) => setAdding(e.target.value)}
                     onKeyDown={(e) => {
                       if (e.key === "Enter") void addWord();
                     }}
                     placeholder="加词，可用空格分隔多个"
-                    className="min-w-0 flex-1 rounded-[8px] border border-line bg-paper px-3.5 py-2.5 text-[14.5px] text-ink outline-none focus:border-accent"
+                    className="min-w-0 flex-1 rounded-[8px] border border-line bg-paper px-3.5 py-2.5 text-[14.5px] text-ink outline-none focus:border-accent h-auto"
                   />
                   <button
                     type="button"
@@ -472,6 +510,49 @@ export function WordbookShelf({ onImported }: { onImported?: () => void }) {
           )}
         </section>
       </div>
+      {dialog}
+
+      <Dialog
+        open={renameTarget !== null}
+        onOpenChange={(open) => {
+          if (!open && !renameBusy) setRenameTarget(null);
+        }}
+      >
+        <DialogContent className="sm:max-w-[400px]">
+          <DialogHeader>
+            <DialogTitle className="font-serif text-[17px] text-ink">给词本改个名字</DialogTitle>
+            <DialogDescription className="text-[12px] leading-relaxed text-ink-mute">
+              只改显示名，书里的词和背诵进度都不受影响。
+            </DialogDescription>
+          </DialogHeader>
+          <Input
+            autoFocus
+            value={renameValue}
+            onChange={(e) => setRenameValue(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === "Enter") {
+                e.preventDefault();
+                void submitRename();
+              }
+            }}
+            maxLength={40}
+            placeholder="词本名字"
+            className="w-full rounded-[8px] border border-line bg-paper px-3 py-2 text-[13.5px] text-ink outline-none focus:border-accent h-auto"
+          />
+          <DialogFooter>
+            <Button
+              variant="outline"
+              onClick={() => setRenameTarget(null)}
+              disabled={renameBusy}
+            >
+              取消
+            </Button>
+            <Button onClick={() => void submitRename()} disabled={renameBusy}>
+              {renameBusy ? "保存中…" : "保存"}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

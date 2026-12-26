@@ -54,7 +54,7 @@ for (const [name, ua] of UAS) {
       redirect: "manual",
     });
     const html = await res.text();
-    const hasTitle = /左文右题|CET|exams|试卷/.test(html);
+    const hasTitle = /阅栈 AI|ReadStack|CET|exams|试卷/.test(html);
     const blocked = /链接不完整|请通过完整分享链接|WAF/i.test(html);
     record(
       res.status === 200 && hasTitle && !blocked,

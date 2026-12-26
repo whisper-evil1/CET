@@ -5,12 +5,13 @@ import { periodKey, type PeriodType } from "@/lib/period";
 import type { LeaderboardEntry } from "@/lib/types";
 
 /**
- * GET /api/leaderboard?level=CET4&period=week
+ * GET /api/leaderboard?level=CET4&period=week[&full=1]
  * level: CET4 | CET6
  * period: week | month
- * 返回：榜单前 50 + 我的排名 + 全体分布摘要
+ * full: 默认只回前 50（首页榜单用）；full=1 回全部上榜者（/leaderboard/all 总排名用）
+ * 返回：榜单 + 我的排名 + 全体分布摘要
  *
- * 分布摘要（insight）与榜单同源：榜单本身只取 50 条，
+ * 分布摘要（insight）与榜单同源：榜单本身默认只取 50 条，
  * 但「我超过了多少人」必须看全表，所以另跑一遍全量聚合。
  */
 export const GET = withApi(async (request: Request) => {
@@ -20,6 +21,7 @@ export const GET = withApi(async (request: Request) => {
   const url = new URL(request.url);
   const level = url.searchParams.get("level") ?? "CET4";
   const period = (url.searchParams.get("period") ?? "week") as PeriodType;
+  const full = url.searchParams.get("full") === "1" || url.searchParams.get("full") === "true";
 
   if (level !== "CET4" && level !== "CET6") return Errors.badRequest("level 必须是 CET4 或 CET6");
   if (period !== "week" && period !== "month") return Errors.badRequest("period 必须是 week 或 month");
@@ -30,7 +32,7 @@ export const GET = withApi(async (request: Request) => {
     prisma.userStats.findMany({
       where: { level, periodType: period, periodKey: key },
       orderBy: { totalScore: "desc" },
-      take: 50,
+      ...(full ? {} : { take: 50 }),
       include: { user: { select: { name: true, email: true } } },
     }),
     prisma.userStats.findMany({

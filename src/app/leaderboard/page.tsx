@@ -5,7 +5,7 @@ import { redirect } from "next/navigation";
 
 export const dynamic = "force-dynamic";
 
-export const metadata = { title: "排行榜 · 左文右题" };
+export const metadata = { title: "排行榜 · 阅栈 AI" };
 
 // 排行榜 + 打卡页
 export default async function LeaderboardPage() {

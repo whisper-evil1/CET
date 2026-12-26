@@ -1,6 +1,8 @@
-import Link from "next/link";
+import { Link } from "next-view-transitions";
+import { Activity, ArrowRight, CalendarCheck, Database, Download, FileText, PenLine, TrendingUp, UserPlus, Users } from "lucide-react";
 import { prisma } from "@/lib/prisma";
-import { AdminHeader } from "@/components/admin-header";
+import { AdminHudHeader } from "@/components/admin-hud-header";
+import { ANALYTICS_CSS, ANALYTICS_FONTS } from "@/components/admin-analytics-dark";
 import { ResetPasswordButton } from "@/components/reset-password-button";
 import { ADMIN_PAGE_SIZE, accuracyOf, getAdminEmails, requireAdminPage } from "@/lib/admin";
 import {
@@ -19,10 +21,15 @@ import {
   type UserState,
 } from "@/lib/admin-stats";
 
+import { Input } from "@/components/ui/input";
+import { Button } from "@/components/ui/button";
 export const dynamic = "force-dynamic";
 
 /** 这一页就是站点首页，标签页名字也据实写「用户数据」 */
-export const metadata = { title: "用户数据 · 左文右题" };
+export const metadata = { title: "用户数据 · 阅栈 AI" };
+
+/** 图标线宽：与「数据分析」页共用同一视觉语言 */
+const ICON_STROKE = 1.7;
 
 type Search = {
   q?: string;
@@ -374,70 +381,88 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
     { key: "never", value: stateCount.never },
   ];
 
-  return (
-    <div className="min-h-screen">
-      <AdminHeader email={admin.email} />
+  /** KPI 图标与配色：与「数据分析」页的 KPI 卡同一套视觉语言 */
+  const kpiMeta: { icon: typeof Users; cls: string; accent: string }[] = [
+    { icon: Users, cls: "c-cyan", accent: "var(--an-cyan)" },
+    { icon: UserPlus, cls: "c-blue", accent: "var(--an-blue)" },
+    { icon: Activity, cls: "c-green", accent: "var(--an-green)" },
+    { icon: CalendarCheck, cls: "c-amber", accent: "var(--an-amber)" },
+    { icon: TrendingUp, cls: "c-cyan", accent: "var(--an-cyan)" },
+  ];
 
-      <main className="mx-auto max-w-[1180px] px-5 pb-24">
-        <section className="flex flex-wrap items-end justify-between gap-4 border-b border-line py-8">
-          <div>
-            <h1 className="font-serif text-[26px] text-ink">用户数据</h1>
-            <p className="mt-1 text-[12.5px] text-ink-mute">
-              当前账号 {admin.email} · 活跃 = 期间有作答 / 签到 / 生词 / 收藏 / 创作
-            </p>
+  return (
+    <div className="hud-root">
+      <style dangerouslySetInnerHTML={{ __html: ANALYTICS_FONTS + ANALYTICS_CSS }} />
+
+      <div className="an-shell">
+        <AdminHudHeader active="users" />
+
+        <section className="an-head">
+          <div className="left">
+            <div className="an-eyebrow">Platform Overview</div>
+            <h1>用户数据</h1>
+            <p>当前账号 {admin.email} · 活跃 = 期间有作答 / 签到 / 生词 / 收藏 / 创作</p>
           </div>
-          <div className="flex items-center gap-3">
-            <a
-              href="/api/admin/export?type=users"
-              className="rounded-full border border-line px-4 py-1.5 text-[12px] text-ink-soft transition hover:border-ink-mute"
-            >
+          <div className="right">
+            {/* 时间窗：只影响「新增」类指标与图表，活跃固定给 7 天口径 */}
+            <div className="an-seg" role="tablist" aria-label="统计窗口">
+              {RANGE_OPTIONS.map((r) => (
+                <Link
+                  key={r}
+                  href={href({ range: String(r), page: "1" })}
+                  className={r === range ? "on" : ""}
+                  role="tab"
+                  aria-selected={r === range}
+                  title={`切换到近 ${r} 天窗口`}
+                >
+                  近 {r} 天
+                </Link>
+              ))}
+            </div>
+            <a className="an-linkbtn" href="/api/admin/export?type=users" title="导出注册用户明细为 CSV">
+              <Download size={13} strokeWidth={ICON_STROKE} aria-hidden="true" />
               导出用户 CSV
+              <ArrowRight size={12} strokeWidth={2} className="ar" aria-hidden="true" />
             </a>
           </div>
         </section>
 
-        {/* 时间窗：只影响「新增」类指标与图表，活跃固定给 7 天口径 */}
-        <div className="flex items-center gap-2 pt-5 text-[12px]">
-          <span className="text-ink-mute">时间窗</span>
-          {RANGE_OPTIONS.map((r) => (
-            <Link
-              key={r}
-              href={href({ range: String(r), page: "1" })}
-              className={`rounded-full border px-3 py-1 transition ${
-                r === range
-                  ? "border-ink bg-ink text-paper"
-                  : "border-line text-ink-soft hover:border-ink-mute"
-              }`}
-            >
-              近 {r} 天
-            </Link>
-          ))}
+        <div className="an-row0 an-row5">
+          {kpis.map((kpi, i) => {
+            const meta = kpiMeta[i] ?? kpiMeta[1];
+            const Icon = meta.icon;
+            return (
+              <div
+                key={kpi.label}
+                className={`an-panel no-corner an-kpi an-kpi-card ${meta.cls}`}
+                style={{ "--an-k": meta.accent, animationDelay: `${i * 50}ms` } as React.CSSProperties}
+                title={`${kpi.label}：${kpi.value}（${kpi.hint}）`}
+              >
+                <div className="lb">
+                  <span className="an-kic" aria-hidden="true"><Icon size={14} strokeWidth={ICON_STROKE} /></span>
+                  {kpi.label}
+                </div>
+                <div className="v">{kpi.value}</div>
+                <div className="hint">{kpi.hint}</div>
+              </div>
+            );
+          })}
         </div>
 
-        <section className="mt-5 grid grid-cols-2 gap-y-6 border-b border-line pb-6 sm:grid-cols-3 lg:grid-cols-5">
-          {kpis.map((kpi) => (
-            <div key={kpi.label} className="px-1">
-              <p className="text-[11px] tracking-[0.12em] text-ink-mute">{kpi.label}</p>
-              <p className="mt-1.5 font-serif text-[28px] leading-none text-ink">{kpi.value}</p>
-              <p className="mt-1.5 text-[10.5px] text-ink-mute">{kpi.hint}</p>
+        <section className="mt-3 grid gap-3 lg:grid-cols-[1.65fr_1fr]">
+          <div className="an-panel">
+            <div className="an-ptitle">
+              <h3>近 30 天走势</h3>
+              <div className="tail">{dayKey(now)}</div>
             </div>
-          ))}
-        </section>
-
-        <section className="mt-8 grid gap-8 lg:grid-cols-[1.65fr_1fr]">
-          <div className="rounded-[10px] border border-line px-5 py-4">
-            <div className="flex items-baseline justify-between">
-              <h2 className="font-serif text-[16px] text-ink">近 30 天走势</h2>
-              <span className="font-mono text-[10.5px] text-ink-mute">{dayKey(now)}</span>
-            </div>
-            <div className="mt-3">
-              <TrendChart series={series} />
-            </div>
+            <TrendChart series={series} />
           </div>
 
-          <div className="rounded-[10px] border border-line px-5 py-4">
-            <h2 className="font-serif text-[16px] text-ink">用户状态分布</h2>
-            <div className="mt-4 flex h-2.5 w-full overflow-hidden rounded-full bg-paper-deep">
+          <div className="an-panel">
+            <div className="an-ptitle">
+              <h3>用户状态分布</h3>
+            </div>
+            <div className="mt-1 flex h-2.5 w-full overflow-hidden rounded-full bg-paper-deep">
               {stateBar.map((s) => (
                 <span
                   key={s.key}
@@ -501,41 +526,40 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
           </div>
         </section>
 
-        <section className="mt-10">
-          <div className="flex flex-wrap items-end justify-between gap-3">
-            <h2 className="font-serif text-[18px] text-ink">
-              用户明细
-              <span className="ml-2 font-mono text-[12px] text-ink-mute">
+        <section className="mt-3">
+          <div className="an-panel">
+            <div className="an-ptitle">
+              <h3>用户明细</h3>
+              <div className="sub">
                 {filtered.length === users.length ? users.length : `${filtered.length} / ${users.length}`}
-              </span>
-            </h2>
+              </div>
 
-            <form action="/admin" method="get" className="flex items-center gap-2">
-              <input type="hidden" name="range" value={range} />
-              {status !== "all" && <input type="hidden" name="status" value={status} />}
-              {sort !== "registered" && <input type="hidden" name="sort" value={sort} />}
-              <input
-                type="search"
-                name="q"
-                defaultValue={q}
-                placeholder="搜邮箱 / 昵称 / 手机号"
-                className="w-[220px] rounded-full border border-line bg-transparent px-3.5 py-1.5 text-[12.5px] text-ink outline-none placeholder:text-ink-mute focus:border-ink-mute"
-              />
-              <button
-                type="submit"
-                className="rounded-full bg-ink px-4 py-1.5 text-[12px] text-white transition hover:opacity-85"
-              >
-                搜索
-              </button>
-              {q && (
-                <Link href={href({ q: "", page: "1" })} className="text-[12px] text-ink-mute underline-offset-2 hover:underline">
-                  清除
-                </Link>
-              )}
-            </form>
-          </div>
+              <form action="/admin" method="get" className="ml-auto flex items-center gap-2">
+                <input type="hidden" name="range" value={range} />
+                {status !== "all" && <input type="hidden" name="status" value={status} />}
+                {sort !== "registered" && <input type="hidden" name="sort" value={sort} />}
+                <Input
+                  type="search"
+                  name="q"
+                  defaultValue={q}
+                  placeholder="搜邮箱 / 昵称 / 手机号"
+                  className="h-auto w-[220px] rounded-full border border-line bg-transparent px-3.5 py-1.5 text-[12.5px] text-ink outline-none placeholder:text-ink-mute focus:border-ink-mute"
+                />
+                <Button variant="bare" size="auto"
+                  type="submit"
+                  className="rounded-full bg-ink px-4 py-1.5 text-[12px] text-paper transition hover:opacity-85"
+                >
+                  搜索
+                </Button>
+                {q && (
+                  <Link href={href({ q: "", page: "1" })} className="text-[12px] text-ink-mute underline-offset-2 hover:underline">
+                    清除
+                  </Link>
+                )}
+              </form>
+            </div>
 
-          <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
+          <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex flex-wrap items-center gap-1.5 text-[12px]">
               {STATUS_TABS.map((t) => (
                 <Link
@@ -592,7 +616,7 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
                   const state = stateOf(u);
                   const last = lastActiveMap.get(u.id) ?? null;
                   return (
-                    <tr key={u.id} className="border-b border-line/60 hover:bg-black/[0.02]">
+                    <tr key={u.id} className="hud-row border-b border-line/60">
                       <td className="py-2.5 pr-4">
                         {/* 详情页入口恢复（2026-12）：后台的职责是「看清每个学生」，
                             只给一行汇总会让「他到底错在哪类题」无处可查。
@@ -698,8 +722,9 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
             站内会话是 JWT，登录不落库，所以没有「登录次数」这一项；用行为代替登录，
             是这里唯一可靠的口径。D7 留存只算注册后 1~7 天的回访，注册当天不计。
           </p>
+          </div>
         </section>
-      </main>
+      </div>
     </div>
   );
 }

@@ -8,7 +8,7 @@
  *    标题改为「日程表」并删掉书名/副标题；连续登录天数为服务端真实数据（LoginDay 表）；
  *    约 N 分钟 = 任务时长实时合计
  *  - 首页环境背景：动态柔光画布（持续变形）+ 跟随鼠标的浅天蓝光晕；静态纸感光斑已隐藏
- *  - 零作答示例图改为淡黄奶油立体框（纸白→淡黄渐变 + 琥珀金曲线 + 浅黄远山），不再用暖棕/深蓝黑
+ *  - 零作答示例图改为暖棕（黄棕→红褐）配色，不再用深蓝黑
  *  - 语言：默认中文、顶部无切换；切换按钮只在登录页；首页无星点、无鼠标拖尾
  *  - GET /api/stats/daily 真值与柱图从 0 长高、日程交互/持久化、6 视口、英文版
  *
@@ -347,7 +347,6 @@ const s = await page.evaluate(() => {
         heroBg: hc.backgroundColor,
         heroBgImg: hc.backgroundImage.slice(0, 300),
         heroBackdrop: hc.backdropFilter || "none",
-        heroShadow: hc.boxShadow,
         headerBg: hd ? hd.backgroundColor : null,
         headerBd: hd ? hd.backdropFilter || "none" : null,
       };
@@ -362,7 +361,6 @@ const s = await page.evaluate(() => {
         heroBg: hc.backgroundColor,
         heroBgImg: hc.backgroundImage.slice(0, 300),
         heroBackdrop: hc.backdropFilter || "none",
-        heroShadow: hc.boxShadow,
         headerBg: hd ? hd.backgroundColor : null,
         headerBd: hd ? hd.backdropFilter || "none" : null,
       };
@@ -409,15 +407,6 @@ check(
     s.homePage.heroBackdrop === "none" &&
     /^rgb\(250, 248, 243\)$/.test(s.homePage.headerBg || "") && s.homePage.headerBd === "none",
   s.homePage,
-);
-check(
-  "首页大框（hero 卡）立体纸板：3px/5px 厚边台阶 + 顶内高光 + 奶油外晕，比平面卡醒目",
-  !!s.homePage && /rgb\(253, 248, 238\) 0px 1px 0px/.test(s.homePage.heroShadow || "") &&
-    /rgb\(241, 229, 206\) 0px 4px 0px/.test(s.homePage.heroShadow || "") &&
-    /rgb\(232, 217, 188\) 0px 7px 0px/.test(s.homePage.heroShadow || "") &&
-    /rgba\(255, 246, 224, 0\.42\) 0px 0px 0px 5px/.test(s.homePage.heroShadow || "") &&
-    /inset/.test(s.homePage.heroShadow || ""),
-  { shadow: s.homePage?.heroShadow },
 );
 check("日程卡内部可上下滑动（内容高于可视区、overflow-y auto）", s.scroll?.overflowY === "auto" && s.scroll.sh > s.scroll.ch + 10, s.scroll);
 check("1440 无横向溢出", s.overflowX <= 1, { overflowX: s.overflowX });
@@ -1044,9 +1033,7 @@ const emptyDom = await empty.evaluate(() => {
     demo: !!demo,
     demoTag: sl?.querySelector(".ai-demo-tag")?.textContent?.trim() || null,
     headBadge: sl?.querySelector(".ai-demo-badge")?.textContent?.trim() || null,
-    demoBg: demo ? getComputedStyle(demo).backgroundImage.slice(0, 1000) : null,
-    demoShadow: demo ? getComputedStyle(demo).boxShadow : null,
-    demoBgColor: demo ? getComputedStyle(demo).backgroundColor : null,
+    demoBg: demo ? getComputedStyle(demo).backgroundImage.slice(0, 400) : null,
     lineStop: document.querySelector("#aiDemoLine stop") ? getComputedStyle(document.querySelector("#aiDemoLine stop")).stopColor : null,
     areaStop: document.querySelector("#aiDemoOrange stop") ? getComputedStyle(document.querySelector("#aiDemoOrange stop")).stopColor : null,
     ridgeStop: document.querySelector("#aiDemoTeal stop") ? getComputedStyle(document.querySelector("#aiDemoTeal stop")).stopColor : null,
@@ -1064,15 +1051,14 @@ check(
     rEmpty.body.data.days.every((d) => d.accuracy === null) &&
     emptyHover && emptyDom.idx === 1 && emptyDom.cols === 0 && emptyDom.demo === true &&
     emptyDom.demoTag === "示例图" && emptyDom.headBadge === "示例图" &&
-    /linear-gradient\(150deg, rgb\(255, 253, 245\).*rgb\(255, 248, 223\).*rgb\(251, 238, 195\)/.test(emptyDom.demoBg || "") &&
-    !/17, 28, 41|34, 42, 59|125, 90, 58|74, 44, 26/.test(emptyDom.demoBg || "") &&
-    emptyDom.lineStop === "rgb(234, 169, 47)" && emptyDom.ridgeStop === "rgb(255, 233, 166)" &&
+    /linear-gradient\(150deg, rgb\(125, 90, 58\)/.test(emptyDom.demoBg || "") &&
+    !/17, 28, 41|34, 42, 59/.test(emptyDom.demoBg || "") &&
+    emptyDom.lineStop === "rgb(255, 204, 133)" && emptyDom.ridgeStop === "rgb(232, 178, 108)" &&
     /近 7 天还没有作答记录/.test(emptyDom.note || "") && /示例/.test(emptyDom.note || "") &&
     /近 7 天还没有作答记录/.test(emptyDom.cap || "") && /—/.test(emptyDom.cap || ""),
   { api: { answered: rEmpty.body?.data?.answered, accuracy: rEmpty.body?.data?.accuracy, days: rEmpty.body?.data?.days?.map((d) => d.accuracy) }, dom: emptyDom, emptyHover },
 );
-check("零作答示例图为淡黄奶油配色（纸白→淡黄渐变底 + 琥珀金线 + 浅黄远山，非暖棕/深蓝黑）", /linear-gradient\(150deg, rgb\(255, 253, 245\).*rgb\(255, 248, 223\).*rgb\(251, 238, 195\)/.test(emptyDom.demoBg || "") && !/17, 28, 41|34, 42, 59|125, 90, 58|74, 44, 26/.test(emptyDom.demoBg || "") && emptyDom.lineStop === "rgb(234, 169, 47)" && emptyDom.areaStop === "rgb(255, 232, 143)" && emptyDom.ridgeStop === "rgb(255, 233, 166)", { bg: emptyDom.demoBg, lineStop: emptyDom.lineStop, areaStop: emptyDom.areaStop, ridgeStop: emptyDom.ridgeStop });
-check("零作答示例图大框立体：顶内高光 + 3px/5px 暖黄底边台阶 + 外晕阴影", /rgb\(245, 231, 192\) 0px 3px 0px/.test(emptyDom.demoShadow || "") && /rgb\(239, 220, 174\) 0px 5px 0px/.test(emptyDom.demoShadow || "") && /inset/.test(emptyDom.demoShadow || "") && /rgba\(255, 240, 190, 0\.4\) 0px 0px 0px 4px/.test(emptyDom.demoShadow || ""), { shadow: emptyDom.demoShadow });
+check("零作答示例图为暖棕配色（黄棕→红褐渐变底 + 金线 + 暖赭远山，非深蓝黑）", /linear-gradient\(150deg, rgb\(125, 90, 58\)/.test(emptyDom.demoBg || "") && !/17, 28, 41|34, 42, 59/.test(emptyDom.demoBg || "") && emptyDom.lineStop === "rgb(255, 204, 133)" && emptyDom.ridgeStop === "rgb(232, 178, 108)", { bg: emptyDom.demoBg, lineStop: emptyDom.lineStop, areaStop: emptyDom.areaStop, ridgeStop: emptyDom.ridgeStop });
 check("零作答账号连续登录 1 天（回填只补了注册日与今天，昨天无记录）", emptyDom.streak === "连续 1 天", { streak: emptyDom.streak });
 check(
   "零作答示例曲线从 0 描出（早期 dashoffset 大 → 终态 0；面积与节点淡入）",

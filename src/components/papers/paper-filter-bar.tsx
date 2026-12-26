@@ -3,6 +3,7 @@
 import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useState, useTransition } from "react";
 
+import { Input } from "@/components/ui/input";
 type Props = {
   /** 可选的年份（升序），来自数据库，避免写死 */
   years: number[];
@@ -76,11 +77,11 @@ export function PaperFilterBar({ years, total, shown, basePath }: Props) {
 
         <label className="ml-auto flex min-w-[190px] flex-1 items-center gap-2 rounded-full border border-white/80 bg-white/60 px-3 py-1.5 sm:max-w-[280px]">
           <span className="text-[12px] text-ink-mute">搜</span>
-          <input
+          <Input
             value={keyword}
             onChange={(event) => setKeyword(event.target.value)}
             placeholder="年份 / 月份 / 四级 / 六级"
-            className="min-w-0 flex-1 bg-transparent text-[12px] text-ink outline-none placeholder:text-ink-mute/70"
+            className="min-w-0 flex-1 bg-transparent text-[12px] text-ink outline-none placeholder:text-ink-mute/70 h-auto"
             aria-label="搜索试卷"
           />
           {keyword && (

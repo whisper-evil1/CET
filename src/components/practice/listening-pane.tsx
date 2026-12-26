@@ -14,6 +14,7 @@ import {
 } from "@/lib/listening-audio-client";
 import { ListeningTranscript } from "./listening-transcript";
 
+import { Button } from "@/components/ui/button";
 type Props = {
   paperId: string;
   /** 这一段的库内 id：拉原文用 */
@@ -98,14 +99,14 @@ export function ListeningPane({
 
         <div className="mt-4 rounded-[12px] border border-line bg-paper-deep px-4 py-4">
           <div className="flex items-center gap-3">
-            <button
+            <Button variant="bare" size="auto"
               type="button"
               onClick={begin}
               aria-label={playing ? "暂停" : "播放"}
               className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-ink text-[15px] text-paper transition-transform hover:scale-[1.03] active:scale-95"
             >
               {playing ? "❚❚" : "▶"}
-            </button>
+            </Button>
 
             <div className="min-w-0 flex-1">
               <div className="flex items-baseline justify-between gap-2 font-mono text-[11px] text-ink-mute">
@@ -149,13 +150,13 @@ export function ListeningPane({
           </div>
 
           <div className="mt-3 flex flex-wrap items-center gap-1.5">
-            <button
+            <Button variant="bare" size="auto"
               type="button"
               onClick={() => restart(key)}
               className="rounded-full border border-line px-2.5 py-1 text-[11.5px] text-ink-soft transition-colors hover:border-accent hover:text-accent"
             >
               ⟲ 从头重播
-            </button>
+            </Button>
             <span className="ml-2 text-[11px] text-ink-mute">语速</span>
             {RATES.map((rate) => (
               <button
@@ -172,13 +173,13 @@ export function ListeningPane({
               </button>
             ))}
             {state.error && (
-              <button
+              <Button variant="bare" size="auto"
                 type="button"
                 onClick={() => retry(key)}
                 className="ml-auto rounded-full bg-accent px-3 py-1 text-[11.5px] text-paper"
               >
                 重试
-              </button>
+              </Button>
             )}
           </div>
         </div>

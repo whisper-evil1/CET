@@ -5,6 +5,8 @@ import type { AnswerResult, PracticeQuestion } from "@/lib/types";
 import { AnalysisPanel } from "./analysis-panel";
 import { OptionList } from "./option-list";
 
+import { Button } from "@/components/ui/button";
+import { BookOpen, Bot, MessageSquareText } from "lucide-react";
 type Props = {
   question: PracticeQuestion;
   index: number;
@@ -115,7 +117,7 @@ export function QuestionPane({
           {/* 提交 / 判题结果 */}
           <div className="mt-5 flex items-center gap-3">
             {!submitted ? (
-              <button
+              <Button variant="bare" size="auto"
                 type="button"
                 onClick={onSubmit}
                 disabled={!canSubmit}
@@ -123,7 +125,7 @@ export function QuestionPane({
               >
                 {submitting ? "提交中…" : "提交答案"}
                 <kbd className="ml-2 hidden font-mono text-[10px] opacity-60 sm:inline">Enter</kbd>
-              </button>
+              </Button>
             ) : (
               <div className="flex items-center gap-2.5">
                 <span
@@ -152,7 +154,7 @@ export function QuestionPane({
               onClick={onToggleAnalysis}
               className="flex w-full items-center gap-2 rounded-[6px] border border-line px-3.5 py-2.5 text-left transition-colors hover:border-ink-mute/60 hover:bg-paper-deep/40"
             >
-              <span className="text-[13px] text-ink">📖 答案与解析</span>
+              <span className="flex items-center gap-1.5 text-[13px] text-ink"><BookOpen className="size-3.5" aria-hidden /> 答案与解析</span>
               <span className="text-[11px] text-ink-mute">
                 {analysisOpen ? "收起" : "展开后可看错项分析"}
               </span>
@@ -174,20 +176,20 @@ export function QuestionPane({
 
           {/* 工具入口 */}
           <div className="mt-6 flex flex-wrap gap-2 border-t border-line-soft pt-5">
-            <button
+            <Button variant="bare" size="auto"
               type="button"
               onClick={onOpenAI}
               className="rounded-full border border-line px-3.5 py-1.5 text-[12.5px] text-ink-soft transition-colors hover:border-accent hover:text-accent"
             >
-              🤖 问 AI
-            </button>
-            <button
+              <Bot className="size-3.5" aria-hidden /> 问 AI
+            </Button>
+            <Button variant="bare" size="auto"
               type="button"
               onClick={onOpenComments}
               className="rounded-full border border-line px-3.5 py-1.5 text-[12.5px] text-ink-soft transition-colors hover:border-accent hover:text-accent"
             >
-              💬 笔记与讨论
-            </button>
+              <MessageSquareText className="size-3.5" aria-hidden /> 笔记与讨论
+            </Button>
             <span className="ml-auto self-center text-[11px] text-ink-mute">
               ← → 切题 · 1-4 选项 · Space 解析
             </span>

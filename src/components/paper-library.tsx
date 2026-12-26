@@ -1,4 +1,4 @@
-import Link from "next/link";
+import { Link } from "next-view-transitions";
 import { PaperFilterBar } from "@/components/papers/paper-filter-bar";
 import { YearDrawer, type PaperItem } from "@/components/papers/year-drawer";
 

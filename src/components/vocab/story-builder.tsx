@@ -8,6 +8,9 @@ import type { VocabItem } from "@/lib/types";
 import { shortGloss, type StoryWord } from "@/lib/word-story";
 import { WordStoryPlayer } from "./word-story-player";
 
+import { Input } from "@/components/ui/input";
+import { Button } from "@/components/ui/button";
+import { Dices } from "lucide-react";
 type Props = {
   vocabWords: VocabItem[];
   onExit: () => void;
@@ -153,14 +156,14 @@ export function StoryBuilder({ vocabWords, onExit }: Props) {
       {/* 提示 + 快捷操作 */}
       <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2 text-[12px] text-ink-mute">
         <span>勾选 {MIN_WORDS}–{MAX_WORDS} 个词，按勾选顺序串成故事</span>
-        <button
+        <Button variant="bare" size="auto"
           type="button"
           onClick={randomPick}
           disabled={candidates.length === 0}
           className="rounded-full border border-line px-3 py-1 text-ink-soft hover:border-accent hover:text-accent disabled:opacity-35"
         >
-          🎲 随机选 8 个
-        </button>
+          <Dices className="size-3.5" aria-hidden /> 随机选 8 个
+        </Button>
         {selected.length > 0 && (
           <button
             type="button"
@@ -174,12 +177,12 @@ export function StoryBuilder({ vocabWords, onExit }: Props) {
 
       {/* 搜索 */}
       <div className="mt-3">
-        <input
+        <Input
           type="text"
           value={query}
           onChange={(e) => setQuery(e.target.value)}
           placeholder="搜索单词或释义…"
-          className="w-full rounded-[8px] border border-line bg-surface px-4 py-2 text-[13px] text-ink outline-none transition-colors placeholder:text-ink-mute/60 focus:border-accent"
+          className="w-full rounded-[8px] border border-line bg-surface px-4 py-2 text-[13px] text-ink outline-none transition-colors placeholder:text-ink-mute/60 focus:border-accent h-auto"
         />
       </div>
 
@@ -248,7 +251,7 @@ export function StoryBuilder({ vocabWords, onExit }: Props) {
             disabled={candidates.length === 0}
             className="rounded-[10px] border border-line px-4 py-2.5 text-[13.5px] text-ink-soft hover:border-accent hover:text-accent disabled:opacity-35"
           >
-            🎲 随机选 8 个
+            <Dices className="size-3.5" aria-hidden /> 随机选 8 个
           </button>
           <button
             type="button"

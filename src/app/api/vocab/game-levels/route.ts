@@ -2,6 +2,7 @@ import { prisma } from "@/lib/prisma";
 import { ok, withApi } from "@/lib/api-helpers";
 import { currentUserId } from "@/lib/auth";
 import { takeWordbook } from "@/lib/wordbook";
+import { shortDef } from "@/lib/card-text";
 import type { Definition } from "@/lib/types";
 
 /**
@@ -77,6 +78,11 @@ export const GET = withApi(async (request: Request) => {
 
   const entries = takeWordbook(bookId, 1500);
   const seen = new Set<string>();
+  // 牌面文案去重：同一个中文牌面不能在同一关出现两次。
+  // 例：第 8 关原本同时有 towards / toward，shortDef(16) 都是「对于，为了」——
+  // 两张一模一样的中文牌摆在场上，玩家点哪张都像点错了。词池模式有 pickDistinct
+  // 换词规避，关卡词是固定的换不了，只能在切关前把撞车的（词频靠后的那个）剔掉。
+  const seenCards = new Set<string>();
   const candidates: { word: LevelWord; diff: number }[] = [];
 
   for (const entry of entries) {
@@ -85,6 +91,9 @@ export const GET = withApi(async (request: Request) => {
     if (seen.has(lower) || word.length < 4 || EASY_WORDS.has(lower)) continue;
     const cleaned = firstDef(entry.definitions);
     if (!cleaned) continue;
+    const cardText = shortDef({ definition: cleaned.definition }, 16);
+    if (seenCards.has(cardText)) continue;
+    seenCards.add(cardText);
     seen.add(lower);
     // 难度 ≈ 词长 + 生僻度。rank 越大越生僻，/60 把 1~1500 压到 0~25 分量级
     const diff = word.length + Math.min(25, entry.rank / 60);

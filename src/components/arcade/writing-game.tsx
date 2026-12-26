@@ -1,14 +1,17 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import Link from "next/link";
+import { Link } from "next-view-transitions";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 import { apiFetch } from "@/lib/api-client";
 import { withSharecode, isPlatformBlock } from "@/lib/share-code";
 import { prepareMarkdown } from "@/lib/markdown";
+import { GameLoading } from "./match-ui";
 import type { PaperSummary, PracticePaper, PracticeQuestion } from "@/lib/types";
 
+import { Textarea } from "@/components/ui/textarea";
+import { Button } from "@/components/ui/button";
 /**
  * 趣味写作 / 翻译挑战。
  *
@@ -186,7 +189,7 @@ export function WritingGame() {
 
   if (phase === "loading") {
     return (
-      <div className="card-soft mt-5 p-10 text-center text-[13px] text-ink-mute">正在找题目…</div>
+      <GameLoading text="正在找题目…" />
     );
   }
 
@@ -194,13 +197,13 @@ export function WritingGame() {
     return (
       <div className="card-soft mt-5 p-8 text-center">
         <p className="text-[13.5px] text-wrong">{errorText || "加载失败"}</p>
-        <button
+        <Button variant="bare" size="auto"
           type="button"
           onClick={() => void load()}
           className="mt-4 rounded-full bg-ink px-5 py-2 text-[13px] text-paper"
         >
           重试
-        </button>
+        </Button>
       </div>
     );
   }
@@ -269,39 +272,39 @@ export function WritingGame() {
           {current.question.stem}
         </p>
 
-        <textarea
+        <Textarea
           value={answer}
           onChange={(e) => setAnswer(e.target.value)}
           placeholder={isTranslation ? "Write your translation here…" : "Write your response here…"}
           rows={7}
-          className="mt-4 w-full resize-y rounded-[11px] border border-line bg-surface px-3.5 py-3 text-[13.5px] leading-[1.8] text-ink outline-none transition-colors placeholder:text-ink-mute/60 focus:border-accent"
+          className="field-sizing-fixed min-h-0 mt-4 w-full resize-y rounded-[11px] border border-line bg-surface px-3.5 py-3 text-[13.5px] leading-[1.8] text-ink outline-none transition-colors placeholder:text-ink-mute/60 focus:border-accent"
         />
 
         {notice && <p className="mt-2 text-[12px] text-wrong">{notice}</p>}
 
         <div className="mt-3 flex flex-wrap items-center gap-2.5">
-          <button
+          <Button variant="bare" size="auto"
             type="button"
             onClick={() => void grade()}
             disabled={grading}
             className="min-h-[42px] rounded-full bg-ink px-5 py-2 text-[13px] text-paper transition-opacity hover:opacity-85 disabled:opacity-50"
           >
             {grading ? "批改中…" : "让 AI 批改"}
-          </button>
-          <button
+          </Button>
+          <Button variant="bare" size="auto"
             type="button"
             onClick={() => setShowReference((v) => !v)}
             className="min-h-[42px] rounded-full border border-line px-4 py-2 text-[12.5px] text-ink-soft transition-colors hover:border-accent hover:text-accent"
           >
             {showReference ? "收起参考" : "先看参考"}
-          </button>
-          <button
+          </Button>
+          <Button variant="bare" size="auto"
             type="button"
             onClick={next}
             className="min-h-[42px] rounded-full border border-line px-4 py-2 text-[12.5px] text-ink-soft transition-colors hover:border-accent hover:text-accent"
           >
             换一题
-          </button>
+          </Button>
         </div>
 
         {showReference && (

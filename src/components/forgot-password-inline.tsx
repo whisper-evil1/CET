@@ -5,6 +5,8 @@ import { postJson } from "@/lib/api-client";
 import { PASSWORD_HINT, passwordIssue } from "@/lib/password-policy";
 import { ForgotPasswordPhone } from "@/components/forgot-password-phone";
 
+import { Input } from "@/components/ui/input";
+import { Button } from "@/components/ui/button";
 /**
  * 「我的 → 修改密码」里的找回通道。
  *
@@ -176,13 +178,13 @@ export function ForgotPasswordInline({
         <p className="mt-1.5 text-[11.5px] leading-relaxed text-ink-mute">
           这个浏览器还登着，不用重新登录；别的设备下次登录要用新密码。
         </p>
-        <button
+        <Button variant="bare" size="auto"
           type="button"
           onClick={onDone}
           className="mt-3 rounded-full bg-ink px-4 py-2 text-[12.5px] text-paper"
         >
           知道了
-        </button>
+        </Button>
       </div>
     );
   }
@@ -240,13 +242,13 @@ export function ForgotPasswordInline({
               之后忘密码用短信或邮箱都能自己找回。
             </p>
             <div className="mt-3 flex items-center gap-3">
-              <button
+              <Button variant="bare" size="auto"
                 type="button"
                 onClick={onBindEmail}
                 className="rounded-full bg-ink px-4 py-2 text-[12.5px] text-paper"
               >
                 去绑定邮箱
-              </button>
+              </Button>
               <button
                 type="button"
                 onClick={onCancel}
@@ -259,12 +261,12 @@ export function ForgotPasswordInline({
         ) : (
           <form onSubmit={submit} className="mt-0">
             <div className="flex flex-wrap items-center gap-2">
-              <input
+              <Input
                 value={email}
                 name="resetEmail"
                 readOnly
                 aria-label="接收验证码的邮箱"
-                className="min-w-0 flex-1 cursor-default rounded-[6px] border border-line bg-paper px-3 py-2 font-mono text-[12.5px] text-ink-soft outline-none"
+                className="min-w-0 flex-1 cursor-default rounded-[6px] border border-line bg-paper px-3 py-2 font-mono text-[12.5px] text-ink-soft outline-none h-auto"
               />
               <button
                 type="button"
@@ -298,7 +300,7 @@ export function ForgotPasswordInline({
             )}
 
             <div className="mt-2 flex flex-wrap gap-2">
-              <input
+              <Input
                 value={code}
                 name="resetCode"
                 onChange={(e) => setCode(e.target.value.replace(/\D/g, "").slice(0, 6))}
@@ -306,28 +308,28 @@ export function ForgotPasswordInline({
                 maxLength={6}
                 placeholder="6 位验证码"
                 autoComplete="one-time-code"
-                className="min-w-0 flex-1 rounded-[6px] border border-line bg-paper px-3 py-2 font-mono text-[13px] tracking-[0.3em] text-ink outline-none focus:border-accent"
+                className="min-w-0 flex-1 rounded-[6px] border border-line bg-paper px-3 py-2 font-mono text-[13px] tracking-[0.3em] text-ink outline-none focus:border-accent h-auto"
               />
-              <input
+              <Input
                 value={next}
                 name="resetNewPassword"
                 onChange={(e) => setNext(e.target.value)}
                 type="password"
                 placeholder="新密码"
                 autoComplete="new-password"
-                className="min-w-0 flex-1 rounded-[6px] border border-line bg-paper px-3 py-2 text-[13px] text-ink outline-none focus:border-accent"
+                className="min-w-0 flex-1 rounded-[6px] border border-line bg-paper px-3 py-2 text-[13px] text-ink outline-none focus:border-accent h-auto"
               />
             </div>
 
             <div className="mt-2 flex flex-wrap gap-2">
-              <input
+              <Input
                 value={confirm}
                 name="resetConfirm"
                 onChange={(e) => setConfirm(e.target.value)}
                 type="password"
                 placeholder="再输一次新密码"
                 autoComplete="new-password"
-                className="min-w-0 flex-1 rounded-[6px] border border-line bg-paper px-3 py-2 text-[13px] text-ink outline-none focus:border-accent"
+                className="min-w-0 flex-1 rounded-[6px] border border-line bg-paper px-3 py-2 text-[13px] text-ink outline-none focus:border-accent h-auto"
               />
               <button
                 type="submit"

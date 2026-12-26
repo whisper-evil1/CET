@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import Link from "next/link";
+import { Link } from "next-view-transitions";
 import { apiFetch } from "@/lib/api-client";
 import { ComboBadge, TimerRing } from "./game-hud";
 import { GameError, GameIntro, GameLoading } from "./match-ui";

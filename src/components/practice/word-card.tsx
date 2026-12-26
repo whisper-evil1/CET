@@ -10,6 +10,8 @@ import type { WordEntry } from "@/lib/types";
 import { usePracticeStore } from "@/stores/practice";
 import type { WordClickPayload } from "./article-pane";
 
+import { Input } from "@/components/ui/input";
+import { Volume2 } from "lucide-react";
 type LookupResponse = { found: boolean; entry: WordEntry | null; hint: string | null };
 type BookList = { books: BookSummary[] };
 
@@ -282,7 +284,7 @@ export function WordCard({ payload, passageId, onClose }: Props) {
             speaking ? "animate-pulse text-accent" : "text-ink-soft"
           }`}
         >
-          🔊 {accent === "us" ? "US" : "UK"}
+          <Volume2 className="inline size-3.5" aria-hidden /> {accent === "us" ? "US" : "UK"}
         </button>
         <button
           type="button"
@@ -440,7 +442,7 @@ export function WordCard({ payload, passageId, onClose }: Props) {
             )}
 
             <div className="mt-1.5 flex gap-1.5">
-              <input
+              <Input
                 value={newBookName}
                 onChange={(event) => setNewBookName(event.target.value)}
                 onKeyDown={(event) => {
@@ -448,7 +450,7 @@ export function WordCard({ payload, passageId, onClose }: Props) {
                 }}
                 maxLength={24}
                 placeholder="新建一本，如「第三单元」"
-                className="min-w-0 flex-1 rounded-[5px] border border-line bg-surface px-2 py-1 text-[11.5px] text-ink outline-none focus:border-accent"
+                className="min-w-0 flex-1 rounded-[5px] border border-line bg-surface px-2 py-1 text-[11.5px] text-ink outline-none focus:border-accent h-auto"
               />
               <button
                 type="button"

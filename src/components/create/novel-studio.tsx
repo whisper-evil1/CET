@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import Link from "next/link";
+import { Link } from "next-view-transitions";
 import { apiFetch } from "@/lib/api-client";
 import { withSharecode } from "@/lib/share-code";
 import { generateNovel, MODE_LABEL, warmUpCloud, type GenMode } from "@/lib/creation-client";
@@ -19,6 +19,8 @@ import {
   type NovelStyle,
 } from "@/lib/creation";
 
+import { Textarea } from "@/components/ui/textarea";
+import { Button } from "@/components/ui/button";
 /**
  * 小说英译改编工作台。
  *
@@ -293,22 +295,22 @@ export function NovelStudio({ workId }: { workId?: string }) {
         </button>
         {ingestNote && <p className="mt-1.5 text-[11px] leading-[1.6] text-correct">{ingestNote}</p>}
 
-        <textarea
+        <Textarea
           value={source}
           onChange={(e) => setSource(e.target.value.slice(0, MAX_SOURCE_CHARS))}
           rows={9}
           placeholder="粘贴一段中文小说/散文，一次建议 300–1500 字。"
-          className="mt-2 w-full resize-y rounded-[11px] border border-line bg-surface px-3.5 py-3 text-[13.5px] leading-[1.85] text-ink outline-none transition-colors placeholder:text-ink-mute/60 focus:border-accent"
+          className="field-sizing-fixed min-h-0 mt-2 w-full resize-y rounded-[11px] border border-line bg-surface px-3.5 py-3 text-[13.5px] leading-[1.85] text-ink outline-none transition-colors placeholder:text-ink-mute/60 focus:border-accent"
         />
         <div className="mt-2 flex flex-wrap items-center gap-2">
-          <button
+          <Button variant="bare" size="auto"
             type="button"
             onClick={() => setSource(SAMPLE)}
             className="rounded-full border border-line px-3 py-1 text-[11.5px] text-ink-soft transition-colors hover:border-accent hover:text-accent"
           >
             填入示例（《故乡》）
-          </button>
-          <button
+          </Button>
+          <Button variant="bare" size="auto"
             type="button"
             onClick={() => {
               setSource("");
@@ -320,7 +322,7 @@ export function NovelStudio({ workId }: { workId?: string }) {
             className="rounded-full border border-line px-3 py-1 text-[11.5px] text-ink-mute transition-colors hover:text-ink"
           >
             清空
-          </button>
+          </Button>
         </div>
 
         <div className="mt-4 space-y-3">
@@ -455,42 +457,42 @@ export function NovelStudio({ workId }: { workId?: string }) {
                 </p>
               </div>
               <div className="flex flex-wrap gap-2">
-                <button
+                <Button variant="bare" size="auto"
                   type="button"
                   onClick={() => setPreviewOpen(true)}
                   className="rounded-full border border-accent px-3 py-1.5 text-[11.5px] text-accent transition-colors hover:bg-accent-soft"
                 >
                   预览 / 存 PDF
-                </button>
-                <button
+                </Button>
+                <Button variant="bare" size="auto"
                   type="button"
                   onClick={() => void copyEnglish()}
                   className="rounded-full border border-line px-3 py-1.5 text-[11.5px] text-ink-soft transition-colors hover:border-accent hover:text-accent"
                 >
                   {copied ? "已复制" : "复制英文"}
-                </button>
-                <button
+                </Button>
+                <Button variant="bare" size="auto"
                   type="button"
                   onClick={() => void save()}
                   className="rounded-full bg-ink px-3 py-1.5 text-[11.5px] text-paper"
                 >
                   保存
-                </button>
-                <button
+                </Button>
+                <Button variant="bare" size="auto"
                   type="button"
                   onClick={() => void exportDocx()}
                   disabled={exporting}
                   className="rounded-full border border-line px-3 py-1.5 text-[11.5px] text-ink-soft transition-colors hover:border-accent hover:text-accent disabled:opacity-50"
                 >
                   {exporting ? "导出中…" : "导出 Word"}
-                </button>
-                <button
+                </Button>
+                <Button variant="bare" size="auto"
                   type="button"
                   onClick={download}
                   className="rounded-full border border-line px-3 py-1.5 text-[11.5px] text-ink-soft transition-colors hover:border-accent hover:text-accent"
                 >
                   导出 .md
-                </button>
+                </Button>
               </div>
             </div>
 
@@ -561,20 +563,20 @@ export function NovelStudio({ workId }: { workId?: string }) {
           <div className="novel-preview-bar no-print">
             <span className="text-[12px] text-ink-soft">预览 · 排版即最终导出样式</span>
             <div className="flex gap-2">
-              <button
+              <Button variant="bare" size="auto"
                 type="button"
                 onClick={() => window.print()}
                 className="rounded-full bg-ink px-4 py-1.5 text-[12px] text-paper"
               >
                 打印 / 存为 PDF
-              </button>
-              <button
+              </Button>
+              <Button variant="bare" size="auto"
                 type="button"
                 onClick={() => setPreviewOpen(false)}
                 className="rounded-full border border-line px-4 py-1.5 text-[12px] text-ink-soft"
               >
                 关闭
-              </button>
+              </Button>
             </div>
           </div>
           <div className="novel-preview-scroll">

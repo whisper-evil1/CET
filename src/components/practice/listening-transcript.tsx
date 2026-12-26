@@ -10,6 +10,7 @@ import {
 import { apiFetch } from "@/lib/api-client";
 import type { TranscriptLine } from "@/lib/types";
 
+import { Button } from "@/components/ui/button";
 type Payload = {
   passageId: string;
   title: string | null;
@@ -137,13 +138,13 @@ export function ListeningTranscript({ paperId, passageId, passageIndex, graded }
           {error ? (
             <div className="flex items-center gap-3 px-3.5 py-3 text-[12px] text-wrong">
               <span className="min-w-0 flex-1">{error}</span>
-              <button
+              <Button variant="bare" size="auto"
                 type="button"
                 onClick={() => void load()}
                 className="shrink-0 rounded-full border border-line px-2.5 py-0.5 text-[11.5px] text-ink-soft hover:border-accent hover:text-accent"
               >
                 重试
-              </button>
+              </Button>
             </div>
           ) : loading ? (
             <div className="space-y-2 px-3.5 py-3">

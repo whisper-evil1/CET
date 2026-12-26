@@ -348,10 +348,31 @@ function prismaReady() {
    */
   if (process.platform !== "linux") return true;
   try {
-    return fs.readdirSync(dir).some((f) => f.endsWith(".so.node"));
+    if (!fs.readdirSync(dir).some((f) => f.endsWith(".so.node"))) return false;
   } catch {
     return false;
   }
+
+  /**
+   * 还要看生成的 Client 是否认得「当前 schema」的模型。
+   *
+   * 2026-12-25 线上事故：沙箱复用了上一次的 node_modules，里面的 Prisma Client
+   * 是旧 schema 生成的 —— 引擎 .so.node 在、平台也对，prismaReady() 判「已生成」
+   * 跳过 prisma generate。db push 把新表（ClassRoom / ClassReport / PlatformReport）
+   * 建了出来，可运行时的 Client 里根本没有这些模型：/admin 正常，
+   * /admin/analytics 与 /admin/classes 一读就抛「Cannot read properties of undefined」，
+   * 页面 500。判据改成「schema.prisma 里的每个 model 名都能在生成的 schema 副本里找到」，
+   * 缺一个就重新 generate（幂等，多花几秒换不白屏）。
+   */
+  try {
+    const src = fs.readFileSync(path.join("prisma", "schema.prisma"), "utf8");
+    const gen = fs.readFileSync(path.join(dir, "schema.prisma"), "utf8");
+    const models = [...src.matchAll(/^model\s+(\w+)\s*\{/gm)].map((m) => m[1]);
+    if (models.some((m) => !new RegExp(`^model\\s+${m}\\s*\\{`, "m").test(gen))) return false;
+  } catch {
+    return false;
+  }
+  return true;
 }
 
 /**
@@ -1028,7 +1049,7 @@ function holdingPage() {
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>正在启动 · 左文右题</title>
+<title>正在启动 · 阅栈 AI</title>
 <style>
   :root { color-scheme: light; }
   * { margin: 0; padding: 0; box-sizing: border-box; }
@@ -1037,33 +1058,80 @@ function holdingPage() {
     background: #faf8f3; color: #17181a; padding: 24px;
     font-family: "Microsoft YaHei", "PingFang SC", "Hiragino Sans GB", -apple-system, sans-serif;
   }
-  .boot { width: 100%; max-width: 660px; }
+  /* position:relative 是给窗外的百分比贴纸定位用的，见 .pct */
+  .boot { width: 100%; max-width: 660px; position: relative; }
 
-  /* 胶囊窗口：像素场景装在一条细框里，像一扇横向的取景窗 */
+  /* 胶囊窗口：像素场景装在一条细框里，像一扇横向的取景窗。
+     ------------------------------------------------------------
+     高度不能用 aspect-ratio 定：那是 Chrome 88+ 才有的属性，
+     而本站在 layout.tsx 里明确要兼容 Chrome 80 / 各类国产内置浏览器
+     （走 app-bundle 的场景里这些内核很常见）。老内核上 aspect-ratio
+     被整条丢弃，窗口高度退化为由内容撑开，取景窗会变形。
+     这里用 padding-bottom 百分比（按 238/640 = 37.1875%）做兜底，
+     现代内核再用 @supports 切回 aspect-ratio —— 两条路结果一致。 */
   .window {
-    position: relative; width: 100%; aspect-ratio: 640 / 260;
+    position: relative; width: 100%; padding-bottom: 37.1875%;
     border: 3px solid #d9cfbb; border-radius: 40px; overflow: hidden;
     background: #f7f2e7;
     box-shadow: inset 0 0 0 4px #fbf7ee, 0 10px 30px -18px rgba(23, 24, 26, .45);
   }
-  .window svg { display: block; width: 100%; height: 100%; }
+  @supports (aspect-ratio: 1 / 1) {
+    .window { aspect-ratio: 640 / 238; padding-bottom: 0; }
+  }
+  /* 绝对定位而不是 height:100%：兜底分支下父级只有 padding 撑高，
+     子元素按 100% 取不到内容高度，必须靠定位铺满。 */
+  .window svg { display: block; position: absolute; top: 0; left: 0; width: 100%; height: 100%; }
 
-  /* 未加载部分蒙一层纸雾，已经「点亮」的左侧保持原色 */
+  /* 未读部分压一层暖灰，读到的部分保持原色。
+     ------------------------------------------------------------
+     原来用的是 rgba(247,242,231,.46) —— 那是纸底自己的颜色，
+     混上去等于什么都没做：整幅画是浅米色系，盖一层同样是浅米色的
+     46% 半透明，合成结果与底色的差值只有个位数，肉眼分不出。
+     截图对比 12% 与 72% 两张，画面几乎完全一样，说明「进度」这件事
+     在视觉上只剩右上角那个数字在说。
+     现在改成压暗：未读部分沉下去，读到哪儿亮到哪儿 ——
+     方向与夜读场景一致（灯照亮的是已经读到的地方），
+     且与浅色底之间有 10+ 的明度差，任何阶段都读得出边界在哪。 */
   .veil {
     position: absolute; top: 0; right: 0; height: 100%; width: 100%;
-    background: rgba(247, 242, 231, .46);
+    background: rgba(208, 194, 168, .58);
     transition: width 1s cubic-bezier(.22, .61, .36, 1);
   }
-  /* 边界那道朱砂细线：读到这里的意思 */
+  /* 边界那道朱砂细线：读到这里的意思。
+     ------------------------------------------------------------
+     它必须横贯整个窗口 —— 横切试卷是本意，不是 bug：
+     这道线表示"就绪的部分到此为止"，切过去才读得出边界。
+     问题是原来通体实色 2px，像一堵墙把画面劈成两半。
+     改成上下两端渐隐、中间略宽，读起来是一次扫描而不是一道隔断。 */
   .edge {
     position: absolute; top: 0; height: 100%; width: 2px; left: 0;
-    background: #a6392b; opacity: .8;
+    opacity: .8;
+    background: linear-gradient(
+      to bottom,
+      rgba(166, 57, 43, 0) 0%,
+      rgba(166, 57, 43, .85) 12%,
+      rgba(166, 57, 43, .95) 50%,
+      rgba(166, 57, 43, .85) 88%,
+      rgba(166, 57, 43, 0) 100%
+    );
     transition: left 1s cubic-bezier(.22, .61, .36, 1), opacity .4s ease;
   }
+  /* 线上一粒小光点，像扫描头 */
+  .edge::after {
+    content: ""; position: absolute; left: -3px; top: 50%; margin-top: -4px;
+    width: 8px; height: 8px; border-radius: 50%;
+    background: #a6392b; box-shadow: 0 0 0 2px rgba(166, 57, 43, .16);
+  }
 
-  /* 右上角像素百分比牌 */
+  /* 右上角像素百分比牌。
+     ------------------------------------------------------------
+     原来它贴在窗内 top:16 right:20，正好压住窗户里那轮月亮 ——
+     月亮是整幅画唯一的光源，被一块牌子盖掉，画面读起来就"坏"了。
+     现在改成贴在窗口外沿右上角（负偏移挂到边框上），像贴在取景框上的标签：
+     既不遮挡画面，又与窗口形成一体，还多了一点"正在冲印"的意味。
+     z-index 保证不被窗口的 overflow 裁切。 */
   .pct {
-    position: absolute; top: 16px; right: 20px;
+    position: absolute; top: -13px; right: 26px; z-index: 2;
     padding: 3px 9px; background: #f7f2e7;
     border: 2px solid #b9ac93; box-shadow: 2px 2px 0 0 rgba(185, 172, 147, .35);
     font-family: Consolas, "Courier New", monospace;
@@ -1073,7 +1141,7 @@ function holdingPage() {
   .pct b { font-weight: 700; color: #a6392b; }
 
   /* 像素动画：都用 steps 缓动，跳帧才像像素画，而不是平滑插值 */
-  .steam, .star, .tail, .pencil, .glow { will-change: transform, opacity; }
+  .steam, .star, .tail, .glow { will-change: transform, opacity; }
   .steam { transform-box: fill-box; animation: steam 3.2s steps(6) infinite; }
   .steam.s2 { animation-delay: 1.05s; }
   .steam.s3 { animation-delay: 2.1s; }
@@ -1088,135 +1156,339 @@ function holdingPage() {
   .star.t3 { animation-delay: 1.6s; }
   @keyframes twinkle { 0%, 100% { opacity: .32; } 50% { opacity: 1; } }
 
+  /* 尾巴的轴在左端（贴身体那一端），右端甩动 ——
+     尾巴从猫身右侧伸出，摆动应该发生在尖端。 */
   .tail {
-    transform-box: fill-box; transform-origin: 100% 50%;
+    transform-box: fill-box; transform-origin: 0% 50%;
     animation: wag 1.9s steps(3, jump-none) infinite;
   }
   @keyframes wag { 0%, 100% { transform: rotate(0deg); } 50% { transform: rotate(-14deg); } }
 
-  .pencil { transform-box: fill-box; animation: scribble 2.1s steps(2, jump-none) infinite; }
-  @keyframes scribble { 0%, 100% { transform: translate(0, 0); } 50% { transform: translate(-2px, -2px); } }
-
   .glow { animation: lampGlow 4.4s steps(4, jump-none) infinite; }
   @keyframes lampGlow { 0%, 100% { opacity: .42; } 50% { opacity: .2; } }
 
-  .mark {
-    margin-top: 18px; text-align: center;
-    font-size: 11.5px; letter-spacing: .32em; color: #a6392b; text-indent: .32em;
+  /* 批改标记：进度每推进三分之一，就有一道题被红笔划上。
+     ------------------------------------------------------------
+     这是本次重做的核心 —— 原来进度只体现为一条竖线从左往右走，
+     它和画面内容没有关系，读者看到的只是"一条线在动"。
+     现在把进度接回语义：试卷上三道题被逐题批改，
+     进度条走完 = 一份卷子批完，正好对应"进去就能刷题"。
+     scale 从 .4 弹到 1 用了一点回弹（cubic-bezier 的过冲），
+     像笔尖按下去的手感；reduced-motion 下直接显示，不做过渡。 */
+  .mk {
+    opacity: 0; transform: scale(.4);
+    transform-box: fill-box; transform-origin: center;
+    transition: opacity .28s ease, transform .34s cubic-bezier(.34, 1.56, .64, 1);
   }
-  .status { margin-top: 8px; text-align: center; font-size: 12.5px; color: #8a8479; }
-  .status .sep { margin: 0 7px; color: #d8d2c7; }
+  .mk.on { opacity: 1; transform: scale(1); }
+  /* reduced-motion 下取消弹出与雾的平移，只保留终态。
+     这一段是被实测揪出来的：注释里写了「reduced-motion 下直接显示」，
+     但代码里原本没有对应规则 —— 用 emulateMediaFeatures 实测，
+     reduce 模式下 .mk 的 transition 仍为 opacity .28s / transform .34s，
+     40ms 采样的中间态是 opacity .079、scale .585，即动画照常播放。
+     注释与实现不符比没有注释更糟，所以要么删注释要么补实现；
+     这里选补实现：前庭敏感用户对缩放弹跳更敏感。
+     窗口内的雾与朱砂线同样是位移动画，一并停掉。 */
+  @media (prefers-reduced-motion: reduce) {
+    .mk { transition: none; }
+    .veil, .edge { transition: none; }
+    .steam, .star, .tail, .glow { animation: none; }
+  }
+
+  /* 品牌名：站内大标题用衬线（--font-serif），这里跟上。
+     原来只有 11.5px + .32em 字距，字小到只剩一个红点，
+     撑不起"整站加载中唯一的一句话"。放到 13px、字距收到 .26em，
+     衬线 + 朱砂，读起来像书的扉页题签而不是一行提示。 */
+  .mark {
+    margin-top: 22px; text-align: center;
+    font-family: "Iowan Old Style", "Palatino Linotype", Palatino, "Songti SC", Georgia, serif;
+    font-size: 13px; letter-spacing: .26em; color: #a6392b; text-indent: .26em;
+  }
+
+  /* 定位副标题：冷启动第一屏，第一次来的人此刻还不知道这是什么站。
+     「左文章 / 右题目 / 各滚各的」既是 slogan，也正是产品结构本身。 */
+  .tagline {
+    margin-top: 9px; text-align: center;
+    font-size: 11px; letter-spacing: .12em; color: #8a8479;
+  }
+  .tagline .dot {
+    display: inline-block; width: 3px; height: 3px; margin: 0 9px 2px;
+    background: #c9c0ae; vertical-align: middle;
+  }
+
+  /* 状态行。分隔点原来用 #d8d2c7，在纸底上几乎不可见，
+     整行读起来像"正在把台灯拧亮4 秒"粘在一起。加深到 #b3aa99 并与数字拉开。 */
+  .status { margin-top: 10px; text-align: center; font-size: 12.5px; color: #8a8479; }
+  .status .sep { margin: 0 8px; color: #b3aa99; }
   .status b { color: #43454a; font-weight: 600; font-variant-numeric: tabular-nums; }
   .err { margin-top: 10px; text-align: center; font-size: 11.5px; color: #a6392b; word-break: break-all; }
+
+  /* 窄屏：保持 640/238 原比例，不用 slice 裁切。
+     ------------------------------------------------------------
+     试过给窗口抬高度（342×190）再靠 slice 裁掉两侧空白，
+     结果左右各裁约 86 单位 —— 正好切掉书堆左缘和窗户的右半边。
+     这画面里书堆（x 32–120）和窗（x 516–620）分踞两端，
+     中间没有可以安全裁掉的区域，任何 slice 都必然切主景。
+     所以窄屏就让画面整体缩小、完整显示：它是"取景窗"而不是大图，
+     342×139 下仍然看得出夜读书桌的轮廓，而真正的信息（品牌、
+     定位句、阶段、秒数）都在下方文字里。
+     只在这一档收圆角与字号，避免小屏上留白比例失控。 */
+  @media (max-width: 560px) {
+    .boot { max-width: 100%; }
+    .window { border-radius: 26px; }
+    .pct { top: -11px; right: 16px; font-size: 11.5px; padding: 2px 7px; }
+    .mark { margin-top: 16px; font-size: 12.5px; }
+    .tagline { font-size: 10.5px; letter-spacing: .08em; }
+    .tagline .dot { margin: 0 7px 2px; }
+    .status { margin-top: 8px; font-size: 11.5px; }
+  }
 </style>
 </head>
 <body>
   <main class="boot">
     <div class="window">
-      <svg viewBox="0 0 640 260" shape-rendering="crispEdges" aria-hidden="true">
-        <!-- 墙面 -->
-        <rect width="640" height="260" fill="#f4eee1"/>
-        <rect width="640" height="160" fill="#f7f2e7"/>
+      <!-- 不用 slice：这画面书堆与窗分踞左右两端，中间无可裁区域，
+       任何横向裁切都会切到主景（详见 .window 上方注释）。 -->
+      <svg viewBox="0 0 640 238" shape-rendering="crispEdges" preserveAspectRatio="xMidYMid meet" aria-hidden="true">
+        <!-- 墙面：上浅下深两层，给纵深 -->
+        <rect width="640" height="238" fill="#f4eee1"/>
+        <rect width="640" height="164" fill="#f8f3e9"/>
+        <!-- 墙面底部一道极淡的暗部，把桌沿和墙分开 -->
+        <rect x="0" y="150" width="640" height="14" fill="#f1ead9"/>
 
-        <!-- 背景书架：低饱和，退到后面去 -->
-        <rect x="0" y="32" width="640" height="6" fill="#ddcfb6"/>
-        <rect x="0" y="88" width="640" height="6" fill="#ddcfb6"/>
-        <rect x="0" y="154" width="640" height="6" fill="#d3c4a9"/>
-        <rect x="20" y="44" width="12" height="44" fill="#d8b9a8"/>
-        <rect x="36" y="52" width="10" height="36" fill="#bcc9d4"/>
-        <rect x="50" y="44" width="12" height="44" fill="#c4cdb8"/>
-        <rect x="66" y="56" width="10" height="32" fill="#d8c39a"/>
-        <rect x="330" y="48" width="12" height="40" fill="#c7b8cd"/>
-        <rect x="346" y="44" width="10" height="44" fill="#d8b9a8"/>
-        <rect x="360" y="56" width="12" height="32" fill="#bcc9d4"/>
-        <rect x="20" y="100" width="12" height="54" fill="#bcc9d4"/>
-        <rect x="36" y="108" width="10" height="46" fill="#c4cdb8"/>
-        <rect x="50" y="100" width="12" height="54" fill="#d8b9a8"/>
-        <rect x="330" y="104" width="12" height="50" fill="#c4cdb8"/>
-        <rect x="346" y="112" width="10" height="42" fill="#d8c39a"/>
-        <rect x="600" y="100" width="12" height="54" fill="#d8b9a8"/>
-        <rect x="616" y="108" width="10" height="46" fill="#bcc9d4"/>
+        <!-- 两层书架 -->
+        <rect x="0" y="34" width="640" height="5" fill="#ddcfb6"/>
+        <rect x="0" y="39" width="640" height="3" fill="#cbbda2"/>
+        <rect x="0" y="90" width="640" height="5" fill="#d3c4a9"/>
+        <rect x="0" y="95" width="640" height="3" fill="#c2b299"/>
 
-        <!-- 窗：夜与月，几点星在闪 -->
-        <rect x="516" y="24" width="104" height="120" fill="#2b3a55"/>
-        <rect x="540" y="40" width="16" height="16" fill="#f2e6b8"/>
-        <rect x="548" y="36" width="8" height="8" fill="#f2e6b8"/>
-        <rect class="star" x="568" y="56" width="6" height="6" fill="#f2e6b8"/>
-        <rect class="star t2" x="592" y="40" width="6" height="6" fill="#f2e6b8"/>
-        <rect class="star t3" x="524" y="104" width="6" height="6" fill="#f2e6b8"/>
-        <rect class="star t2" x="584" y="96" width="6" height="6" fill="#f2e6b8"/>
-        <rect x="516" y="24" width="104" height="6" fill="#c9b48f"/>
-        <rect x="516" y="138" width="104" height="6" fill="#c9b48f"/>
-        <rect x="516" y="24" width="6" height="120" fill="#c9b48f"/>
-        <rect x="614" y="24" width="6" height="120" fill="#c9b48f"/>
-        <rect x="564" y="24" width="6" height="120" fill="#c9b48f"/>
-        <rect x="516" y="80" width="104" height="6" fill="#c9b48f"/>
-
-        <!-- 桌面 -->
-        <rect x="0" y="160" width="640" height="30" fill="#dfcead"/>
-        <rect x="0" y="160" width="640" height="6" fill="#efe2c8"/>
-        <rect x="0" y="190" width="640" height="52" fill="#cbb794"/>
-        <rect x="0" y="242" width="640" height="18" fill="#f4eee1"/>
-
-        <!-- 书堆 -->
-        <rect x="32" y="144" width="88" height="16" fill="#a6392b"/>
-        <rect x="32" y="144" width="8" height="16" fill="#8e3025"/>
-        <rect x="40" y="128" width="80" height="16" fill="#4a6fa5"/>
-        <rect x="40" y="128" width="8" height="16" fill="#3d5c8a"/>
-        <rect x="36" y="112" width="72" height="16" fill="#2f6b51"/>
-        <rect x="36" y="112" width="8" height="16" fill="#275a44"/>
-
-        <!-- 猫：趴在书堆边打盹，尾巴一晃一晃 -->
-        <rect x="124" y="144" width="48" height="16" fill="#c98a4b"/>
-        <rect x="124" y="144" width="48" height="6" fill="#d99a5b"/>
-        <rect x="168" y="132" width="20" height="20" fill="#c98a4b"/>
-        <rect x="168" y="124" width="8" height="8" fill="#c98a4b"/>
-        <rect x="180" y="124" width="8" height="8" fill="#c98a4b"/>
-        <rect x="184" y="138" width="4" height="4" fill="#4a4640"/>
-        <rect x="170" y="150" width="8" height="4" fill="#e8b179"/>
-        <rect class="tail" x="110" y="148" width="14" height="6" fill="#c98a4b"/>
-
-        <!-- 咖啡杯：热气一格一格往上飘 -->
-        <rect x="200" y="136" width="24" height="24" fill="#fffdf8"/>
-        <rect x="200" y="136" width="24" height="6" fill="#efe7d6"/>
-        <rect x="224" y="144" width="6" height="10" fill="#fffdf8"/>
-        <rect class="steam" x="204" y="124" width="6" height="6" fill="#cfc6b4"/>
-        <rect class="steam s2" x="214" y="118" width="6" height="6" fill="#cfc6b4"/>
-        <rect class="steam s3" x="208" y="110" width="6" height="6" fill="#cfc6b4"/>
-
-        <!-- 摊开的试卷：朱砂划过一道 -->
-        <rect x="232" y="128" width="184" height="32" fill="#fffdf8"/>
-        <rect x="240" y="136" width="136" height="4" fill="#e6dfd0"/>
-        <rect x="240" y="148" width="168" height="4" fill="#e6dfd0"/>
-        <rect x="240" y="148" width="104" height="4" fill="#a6392b"/>
-
-        <!-- 铅笔：微微起伏，像正被人握着写 -->
-        <g class="pencil">
-          <rect x="424" y="144" width="40" height="8" fill="#e0b34a"/>
-          <rect x="424" y="144" width="40" height="4" fill="#efc766"/>
-          <rect x="464" y="144" width="8" height="8" fill="#8a7c66"/>
-          <rect x="416" y="144" width="8" height="8" fill="#a6392b"/>
+        <!-- 上层书：每本都留 2px 亮面在顶部，避免整块纯色 -->
+        <g>
+          <rect x="18" y="8" width="13" height="26" fill="#d8b9a8"/><rect x="18" y="8" width="13" height="3" fill="#e6cbbd"/>
+          <rect x="33" y="15" width="10" height="19" fill="#bcc9d4"/><rect x="33" y="15" width="10" height="2" fill="#cfdbe4"/>
+          <rect x="45" y="8" width="12" height="26" fill="#c4cdb8"/><rect x="45" y="8" width="12" height="3" fill="#d6ddcd"/>
+          <rect x="59" y="19" width="9" height="15" fill="#d8c39a"/><rect x="59" y="19" width="9" height="2" fill="#e7d6b4"/>
+          <rect x="70" y="12" width="11" height="22" fill="#c7b8cd"/><rect x="70" y="12" width="11" height="3" fill="#d8cbe0"/>
+        </g>
+        <g>
+          <rect x="322" y="13" width="12" height="21" fill="#c7b8cd"/><rect x="322" y="13" width="12" height="3" fill="#d8cbe0"/>
+          <rect x="336" y="8" width="10" height="26" fill="#d8b9a8"/><rect x="336" y="8" width="10" height="3" fill="#e6cbbd"/>
+          <rect x="348" y="16" width="12" height="18" fill="#bcc9d4"/><rect x="348" y="16" width="12" height="2" fill="#cfdbe4"/>
         </g>
 
-        <!-- 台灯：光在桌面上一呼一吸 -->
+        <!-- 下层书：左侧一摞，右侧几本竖着 -->
+        <g>
+          <rect x="16" y="64" width="12" height="26" fill="#bcc9d4"/><rect x="16" y="64" width="12" height="3" fill="#cfdbe4"/>
+          <rect x="30" y="70" width="10" height="20" fill="#c4cdb8"/><rect x="30" y="70" width="10" height="2" fill="#d6ddcd"/>
+          <rect x="42" y="62" width="13" height="28" fill="#d8b9a8"/><rect x="42" y="62" width="13" height="3" fill="#e6cbbd"/>
+        </g>
+        <g>
+          <rect x="320" y="68" width="12" height="22" fill="#c4cdb8"/><rect x="320" y="68" width="12" height="3" fill="#d6ddcd"/>
+          <rect x="334" y="64" width="10" height="26" fill="#d8c39a"/><rect x="334" y="64" width="10" height="3" fill="#e7d6b4"/>
+          <rect x="346" y="72" width="11" height="18" fill="#bcc9d4"/><rect x="346" y="72" width="11" height="2" fill="#cfdbe4"/>
+        </g>
+        <!-- 窗边两本，补住右上的空 -->
+        <g>
+          <rect x="622" y="60" width="10" height="30" fill="#d8b9a8"/><rect x="622" y="60" width="10" height="3" fill="#e6cbbd"/>
+        </g>
+
+        <!-- 窗：夜与月。
+             月亮用「方形削四角」的八角形，而不是挖缺口的月牙 ——
+             试过月牙，像素网格上一挖就容易歪成别的形状（上一版成了一只鸟）。
+             八角形在任何尺寸下都稳定读作「圆」，且正是像素画的常见做法。 -->
+        <rect x="508" y="18" width="116" height="124" fill="#2b3a55"/>
+        <rect x="508" y="18" width="116" height="7" fill="#22304a"/>
+        <rect x="541" y="46" width="16" height="16" fill="#f2e6b8"/>
+        <rect x="545" y="42" width="8" height="4" fill="#f2e6b8"/>
+        <rect x="545" y="62" width="8" height="4" fill="#f2e6b8"/>
+        <rect x="537" y="50" width="4" height="8" fill="#f2e6b8"/>
+        <rect x="557" y="50" width="4" height="8" fill="#f2e6b8"/>
+        <!-- 月面保持纯净：加暗影反而在像素网格上糊成一团 -->
+        <rect class="star" x="572" y="56" width="4" height="4" fill="#f2e6b8"/>
+        <rect class="star t2" x="592" y="40" width="4" height="4" fill="#f2e6b8"/>
+        <rect class="star t3" x="526" y="104" width="4" height="4" fill="#f2e6b8"/>
+        <rect class="star t2" x="586" y="92" width="4" height="4" fill="#f2e6b8"/>
+        <rect class="star t3" x="602" y="70" width="4" height="4" fill="#f2e6b8"/>
+        <!-- 窗框：先竖后横，压住夜色边缘 -->
+        <rect x="508" y="18" width="7" height="124" fill="#c9b48f"/>
+        <rect x="617" y="18" width="7" height="124" fill="#c9b48f"/>
+        <rect x="508" y="18" width="116" height="7" fill="#c9b48f"/>
+        <rect x="508" y="135" width="116" height="7" fill="#c9b48f"/>
+        <rect x="562" y="18" width="6" height="124" fill="#c9b48f"/>
+        <rect x="508" y="76" width="116" height="6" fill="#c9b48f"/>
+
+        <!-- 桌面：台面 → 台沿暗线 → 侧面 → 亮线 → 底部反光。
+             原来画到 260，台面以下占了 96px（37%），整块是平色，
+             截图上一片空 —— 桌面只是托住静物，不该占画面这么大比例。
+             整幅高度收到 238，台面以下压到 48px：
+             侧面 34px、亮线 4px、底部 10px，仍有厚度但不留空。 -->
+        <rect x="0" y="164" width="640" height="26" fill="#dfcead"/>
+        <rect x="0" y="164" width="640" height="4" fill="#efe2c8"/>
+        <rect x="0" y="190" width="640" height="34" fill="#cbb794"/>
+        <rect x="0" y="190" width="640" height="4" fill="#bda987"/>
+        <rect x="0" y="224" width="640" height="4" fill="#d9c8a6"/>
+        <rect x="0" y="228" width="640" height="10" fill="#f4eee1"/>
+
+        <!-- 左侧书堆：三层色，每层左脊压暗、顶面提亮，才有厚度 -->
+        <rect x="24" y="148" width="92" height="16" fill="#a6392b"/>
+        <rect x="24" y="148" width="92" height="4" fill="#bf4b3b"/>
+        <rect x="24" y="148" width="7" height="16" fill="#8e3025"/>
+        <rect x="28" y="132" width="84" height="16" fill="#4a6fa5"/>
+        <rect x="28" y="132" width="84" height="4" fill="#5d84b8"/>
+        <rect x="28" y="132" width="7" height="16" fill="#3d5c8a"/>
+        <rect x="32" y="116" width="76" height="16" fill="#2f6b51"/>
+        <rect x="32" y="116" width="76" height="4" fill="#3d8063"/>
+        <rect x="32" y="116" width="7" height="16" fill="#275a44"/>
+
+        <!-- 猫：坐姿，面朝左看着书堆，尾巴从后背向右上翘起。
+             这一处反复改了几轮，每次失败的原因值得记下来：
+             ① 尾巴与身体同色（都是 #c98a4b）→ 分不清哪块是尾巴；
+             ② 猫脸朝右时尾巴只能从头部正下方伸出 → 读成前腿；
+             ③ 把头画在身体左前方、且头比身体矮 → 读成四条腿的脖子。
+             现在按「坐姿猫的解剖约定」重画：
+             头压在身体顶部（重叠 2px，不留脖子）、头比身体窄、
+             身体上窄下宽（三行阶梯外扩）、尾巴压深一档落在背侧。
+             像素画里这四条做到，34px 高也能读成猫。 -->
+        <!-- 尾巴：三级阶梯向右上递进。
+             前面试过「一横 + 一竖」的直角折线，像素网格上那个折角太硬，
+             读成一把扳手；坐着的猫尾巴是缓缓垂下去再翘起末梢的。
+             阶梯（每级右移 + 上移 6px、互相咬合）在像素画里等于斜线，
+             不使用抗锯齿也能画出连续弧度。 -->
+        <g class="tail">
+          <rect x="156" y="154" width="13" height="7" fill="#a86c33"/>
+          <rect x="166" y="148" width="9" height="8" fill="#a86c33"/>
+          <rect x="173" y="141" width="7" height="8" fill="#a86c33"/>
+          <rect x="176" y="137" width="6" height="5" fill="#b0783c"/>
+          <rect x="156" y="154" width="13" height="2" fill="#b0783c"/>
+          <rect x="166" y="148" width="9" height="2" fill="#b0783c"/>
+        </g>
+        <!-- 身体：上窄下宽，三行阶梯 -->
+        <rect x="129" y="132" width="26" height="6" fill="#c98a4b"/>
+        <rect x="126" y="138" width="32" height="26" fill="#c98a4b"/>
+        <rect x="126" y="138" width="7" height="26" fill="#b0783c"/>
+        <!-- 头：压在身体顶部，比身体窄 6px，不留脖子 -->
+        <rect x="126" y="114" width="20" height="5" fill="#c98a4b"/>
+        <rect x="123" y="118" width="26" height="20" fill="#c98a4b"/>
+        <rect x="123" y="118" width="26" height="3" fill="#dda05f"/>
+        <!-- 双耳：三角形分两行收窄 -->
+        <rect x="126" y="108" width="7" height="7" fill="#c98a4b"/>
+        <rect x="127" y="105" width="5" height="3" fill="#c98a4b"/>
+        <rect x="127" y="109" width="5" height="3" fill="#e8b179"/>
+        <rect x="137" y="108" width="7" height="7" fill="#c98a4b"/>
+        <rect x="138" y="105" width="5" height="3" fill="#c98a4b"/>
+        <rect x="138" y="109" width="5" height="3" fill="#e8b179"/>
+        <!-- 双眼偏左，视线落在书堆上 -->
+        <rect x="126" y="126" width="4" height="4" fill="#4a4640"/>
+        <rect x="136" y="126" width="4" height="4" fill="#4a4640"/>
+
+        <!-- 咖啡杯已删除。
+             它原本在 x168–190，正卡在猫（右缘 x166）与试卷（左缘 x200）
+             之间：桌面这一带只剩 34px，塞下杯子后两个物件相距 2px，
+             蒸汽升上去正好贴着猫头，读起来像猫在吐泡泡。
+             再说画面已有书堆 / 猫 / 试卷 / 台灯 / 窗五组静物，
+             试卷才是主体，第六个物件只会稀释它。
+             挪走之后猫与试卷之间留出 34px，主体反而更立得住 ——
+             这一轮的美化是减法。 -->
+
+        <!-- ============ 摊开的试卷：整幅画的主体 ============
+             原来是 184×32 的一条窄纸，在 640×260 的画面里几乎看不见，
+             可它才是"双栏对照"的核心隐喻 —— 左边文章、右边题目。
+             现在放大到 244×78，并真正分成左右两栏：
+             左栏是正文段落，右栏是三道题，右栏边缘留出批改的位置。 -->
+        <!-- 纸下阴影：错开 3px，纸才有离开桌面的厚度 -->
+        <rect x="203" y="113" width="244" height="78" fill="#ded3be"/>
+        <rect x="200" y="110" width="244" height="78" fill="#fffdf8"/>
+        <rect x="200" y="110" width="244" height="4" fill="#ffffff"/>
+
+        <!-- 左栏：标题 + 两段正文。
+             左侧一道极淡的竖边线，这一栏的「文章」属性才立得住，
+             否则只是一堆等长短线的堆叠，看不出是正文。
+             行距原来一律 7px、行长都在 58–104 之间均匀分布，
+             放大看是一排等距的横条 —— 现在按真实排版重排：
+             段内 6px、段间空 12px，每段末行短一截，
+             段落之间的呼吸一出来，才读得出「两段话」。 -->
+        <rect x="206" y="118" width="2" height="62" fill="#f0e9d9"/>
+        <rect x="214" y="120" width="60" height="4" fill="#c9bda3"/>
+        <!-- 第一段：4 行，末行短 -->
+        <rect x="214" y="130" width="100" height="3" fill="#e6dfd0"/>
+        <rect x="214" y="136" width="104" height="3" fill="#e6dfd0"/>
+        <rect x="214" y="142" width="96" height="3" fill="#e6dfd0"/>
+        <rect x="214" y="148" width="62" height="3" fill="#e6dfd0"/>
+        <!-- 第二段：5 行，首行缩进 4px -->
+        <rect x="218" y="160" width="98" height="3" fill="#e6dfd0"/>
+        <rect x="214" y="166" width="104" height="3" fill="#e6dfd0"/>
+        <rect x="214" y="172" width="88" height="3" fill="#e6dfd0"/>
+        <rect x="214" y="178" width="100" height="3" fill="#e6dfd0"/>
+        <rect x="214" y="184" width="54" height="3" fill="#e6dfd0"/>
+
+        <!-- 中缝：把「左文」「右题」分开 -->
+        <rect x="326" y="118" width="1" height="62" fill="#eee7d8"/>
+
+        <!-- 右栏：三个题号 + 题干 + 两行选项。
+             原来每道题只有一条横线，看不出是「选择题」；
+             题干下再排两小段，选项的节奏一出来，这栏就明确是题目了。 -->
+        <g>
+          <rect x="336" y="120" width="6" height="6" fill="#a6392b"/>
+          <rect x="346" y="121" width="48" height="3" fill="#d8cfba"/>
+          <rect x="346" y="128" width="22" height="2" fill="#efe9dc"/>
+          <rect x="346" y="133" width="30" height="2" fill="#efe9dc"/>
+
+          <rect x="336" y="144" width="6" height="6" fill="#a6392b"/>
+          <rect x="346" y="145" width="52" height="3" fill="#d8cfba"/>
+          <rect x="346" y="152" width="26" height="2" fill="#efe9dc"/>
+          <rect x="346" y="157" width="20" height="2" fill="#efe9dc"/>
+
+          <rect x="336" y="168" width="6" height="6" fill="#a6392b"/>
+          <rect x="346" y="169" width="44" height="3" fill="#d8cfba"/>
+          <rect x="346" y="176" width="24" height="2" fill="#efe9dc"/>
+          <rect x="346" y="181" width="28" height="2" fill="#efe9dc"/>
+        </g>
+
+        <!-- 批改的红勾：由脚本按进度逐个点亮，见 .mk 与 show() -->
+        <g fill="none" stroke="#a6392b" stroke-width="2.4" stroke-linecap="butt" stroke-linejoin="miter">
+          <path class="mk" d="M408 123 l3 3.6 l7 -8"/>
+          <path class="mk" d="M408 147 l3 3.6 l7 -8"/>
+          <path class="mk" d="M408 171 l3 3.6 l7 -8"/>
+        </g>
+
+        <!-- 台灯：铜绿梯形灯罩，上窄下宽；光在桌面上呼吸。
+             灯罩原来是 48×18 的一个矩形 —— 放大截图看像一块牙签顶着的绿板，
+             完全读不出「灯」。改成逐行外扩的梯形（32→38→44→48），
+             每行 4px 高，像素画里这就是标准的喇叭形灯罩：
+             行宽的变化本身就是「斜面」，不需要抗锯齿。
+             颜色也从朱红 #c0503f 换成铜绿 #4a7c6f ——
+             原来灯罩与红书脊、朱砂题号、红勾、朱砂线撞成同色，
+             五处朱红谁也强调不了；改成铜绿后与窗外夜蓝冷暖呼应，
+             朱红重新只属于「批改」这一件事。 -->
         <g class="glow">
-          <rect x="462" y="112" width="40" height="8" fill="#e6c98b" opacity=".5"/>
-          <rect x="454" y="120" width="56" height="8" fill="#e6c98b" opacity=".34"/>
-          <rect x="446" y="128" width="72" height="8" fill="#e6c98b" opacity=".18"/>
+          <rect x="458" y="120" width="32" height="6" fill="#e6c98b" opacity=".40"/>
+          <rect x="452" y="126" width="44" height="6" fill="#e6c98b" opacity=".26"/>
+          <rect x="446" y="132" width="56" height="6" fill="#e6c98b" opacity=".14"/>
         </g>
-        <rect x="474" y="96" width="48" height="16" fill="#c0503f"/>
-        <rect x="474" y="96" width="48" height="4" fill="#d96a56"/>
-        <rect x="496" y="112" width="4" height="48" fill="#8a7c66"/>
-        <rect x="482" y="160" width="32" height="8" fill="#8a7c66"/>
+        <!-- 灯罩：四行梯形，上行最窄 -->
+        <rect x="458" y="96" width="32" height="4" fill="#5f9484"/>
+        <rect x="455" y="100" width="38" height="4" fill="#4a7c6f"/>
+        <rect x="452" y="104" width="44" height="4" fill="#4a7c6f"/>
+        <rect x="450" y="108" width="48" height="6" fill="#3a6357"/>
+        <!-- 灯口一线暖光，说明灯是亮的 -->
+        <rect x="460" y="114" width="28" height="2" fill="#e6c98b"/>
+        <rect x="470" y="116" width="5" height="48" fill="#8a7c66"/>
+        <rect x="470" y="116" width="2" height="48" fill="#a2947c"/>
+        <!-- 底座：三段收边，不是一块平板 -->
+        <rect x="458" y="160" width="32" height="4" fill="#8a7c66"/>
+        <rect x="454" y="164" width="40" height="3" fill="#7d6f5a"/>
+        <rect x="458" y="160" width="32" height="2" fill="#a2947c"/>
       </svg>
 
       <div class="veil" id="veil"></div>
       <div class="edge" id="edge"></div>
-      <div class="pct"><b id="pct">0</b>%</div>
     </div>
 
-    <p class="mark">左文右题</p>
-    <p class="status"><span id="phase">正在把台灯拧亮</span><span class="sep">·</span><b id="secs">${secs}</b> 秒</p>
+    <div class="pct"><b id="pct">0</b>%</div>
+
+    <p class="mark">阅栈 AI</p>
+    <p class="tagline">左文章<span class="dot"></span>右题目<span class="dot"></span>各滚各的</p>
+    <p class="status"><span id="phase">正在把台灯拧亮</span><span class="sep">·</span>已等 <b id="secs">${secs}</b> 秒</p>
     <p class="err" id="err" hidden>${esc(errMsg)}</p>
   </main>
 <script>
@@ -1237,6 +1509,8 @@ function holdingPage() {
     error: "灯丝晃了一下，再试一次"
   };
   var last = "boot";
+  var marks = document.querySelectorAll(".mk");
+  var litCount = -1;
 
   function progress(p, t) {
     if (p === "installing") return Math.min(58, 8 + 50 * (1 - Math.exp(-t / 240)));
@@ -1245,11 +1519,40 @@ function holdingPage() {
     return 8;
   }
 
-  // 进度 → 雾从左往右退、朱砂线跟着走、右上角数字跳
+  /**
+   * 进度 → 雾从左往右退、朱砂线跟着走、右上角数字跳，
+   * 以及试卷上第几道题被批上了红勾。
+   *
+   * 红勾是这次重做的重点：进度不再只是一条线在走，
+   * 而是"一份卷子被逐题批完"。试卷上画了三道题，
+   * 就按题数等分推进，勾的数量与题目数量必须一致 ——
+   * 这里刻意用 marks.length 做分母，而不是写死 3：
+   * 以后增减题目不用再改脚本。
+   *
+   * 分母摊到 94 而不是 100：progress() 里 starting 阶段的基线就是 94，
+   * 而它的上限是 99（渐近，永远到不了 100）。若按 100 分，
+   * 第三勾只会在 enter() 的 show(100) 里亮起 —— 那时距跳转只剩 320ms，
+   * 等于白画。改成 94，第三个勾在「马上翻到第一页」亮起，
+   * 收官动作看得见，剩下的 5% 正好是"已批完、还在进门"的缓冲。
+   *
+   * litCount 记上一轮的值，只在真正变化时改 class ——
+   * 否则每 1.2s 轮询重绘都会重置 transition，勾会闪一下。
+   */
   function show(p) {
     veil.style.width = Math.max(0, 100 - p).toFixed(2) + "%";
     edge.style.left = p.toFixed(2) + "%";
     pct.textContent = String(Math.round(p));
+
+    var n = marks.length || 1;
+    var target = Math.floor((p / 94) * n);
+    if (target > n) target = n;
+    if (target !== litCount) {
+      for (var i = 0; i < n; i++) {
+        if (i < target) marks[i].classList.add("on");
+        else marks[i].classList.remove("on");
+      }
+      litCount = target;
+    }
   }
 
   function paint(j) {
@@ -1265,7 +1568,10 @@ function holdingPage() {
   }
 
   function enter() {
+    // 进门前把三个勾全部点亮：show(100) 的 target 已经是 n，
+    // 但这里不再依赖浮点推算 —— 即将跳转，直接把终态写死更稳。
     show(100);
+    for (var i = 0; i < marks.length; i++) marks[i].classList.add("on");
     edge.style.opacity = "0";
     phaseEl.textContent = "已就绪，正在进入";
     /**

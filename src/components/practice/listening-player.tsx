@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import { getSnapshot, speech, subscribe, type SpeechLine } from "@/lib/speech";
 
+import { Button } from "@/components/ui/button";
 /** 做题目板与闯关游戏共用：读同一份播放状态，才能做到「还在播就别切题」 */
 export function useSpeech() {
   return useSyncExternalStore(subscribe, getSnapshot, getSnapshot);
@@ -105,7 +106,7 @@ export function ListeningPlayer({
   return (
     <div className="rounded-[10px] border border-line bg-paper-deep p-4">
       <div className="flex items-center gap-2">
-        <button
+        <Button variant="bare" size="auto"
           type="button"
           onClick={() => {
             if (playing) speech.pause();
@@ -116,7 +117,7 @@ export function ListeningPlayer({
           aria-label={playing ? "暂停" : "播放"}
         >
           {playing ? "❚❚" : "▶"}
-        </button>
+        </Button>
 
         <div className="min-w-0 flex-1">
           <div className="flex items-baseline justify-between gap-2">
@@ -140,13 +141,13 @@ export function ListeningPlayer({
           </div>
         </div>
 
-        <button
+        <Button variant="bare" size="auto"
           type="button"
           onClick={() => speech.play(passageId, lines, 0)}
           className="shrink-0 rounded-full border border-line px-2.5 py-1 text-[11.5px] text-ink-soft transition-colors hover:border-accent hover:text-accent"
         >
           从头整段
-        </button>
+        </Button>
       </div>
 
       {/* 正在读的那一句：让「整段在播」这件事看得见，不用展开原文也能跟读 */}

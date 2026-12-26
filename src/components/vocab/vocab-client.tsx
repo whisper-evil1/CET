@@ -4,11 +4,15 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import useSWR from "swr";
 import { del, patchJson, postJson, swrFetcher } from "@/lib/api-client";
 import type { VocabItem } from "@/lib/types";
+import { useConfirm } from "@/components/ui/confirm-dialog";
+import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 
+import { Button } from "@/components/ui/button";
 type ReviewResponse = { id: string; reviewCount: number; status: string; justMastered: boolean };
 
 /** 生词复习：卡片翻面 + 认识/不认识 + 认识三次自动移入已掌握 */
 export function VocabClient() {
+  const { confirm, dialog } = useConfirm();
   const [tab, setTab] = useState<"learning" | "mastered">("learning");
   const { data, isLoading, error, mutate } = useSWR<VocabItem[]>(
     `/api/vocab?status=${tab}`,
@@ -64,7 +68,14 @@ export function VocabClient() {
   };
 
   const removeWord = async (id: string) => {
-    if (!window.confirm("从生词本移除这个单词？")) return;
+    if (
+      !(await confirm({
+        title: "从生词本移除这个单词？",
+        description: "移除后它不会再出现在复习队列里，需要的话可以重新点词加入。",
+        confirmText: "移除",
+      }))
+    )
+      return;
     await del(`/api/vocab/${id}`);
     await mutate();
     setQueue(null);
@@ -74,28 +85,29 @@ export function VocabClient() {
     <div className="mx-auto max-w-[720px] px-5 pb-24">
       <div className="flex items-baseline justify-between border-b border-line py-6">
         <h1 className="font-serif text-[26px] text-ink">生词本</h1>
-        <div className="flex gap-1">
-          {(
-            [
-              { key: "learning", label: `学习中 ${tab === "learning" ? words.length : ""}` },
-              { key: "mastered", label: `已掌握 ${tab === "mastered" ? words.length : ""}` },
-            ] as const
-          ).map((item) => (
-            <button
-              key={item.key}
-              type="button"
-              onClick={() => {
-                setTab(item.key);
-                setQueue(null);
-              }}
-              className={`rounded-full px-3 py-1.5 text-[12px] transition-colors ${
-                tab === item.key ? "bg-ink text-paper" : "text-ink-soft hover:bg-paper-deep"
-              }`}
+        <Tabs
+          value={tab}
+          onValueChange={(v) => {
+            setTab(v as "learning" | "mastered");
+            setQueue(null);
+          }}
+          className="flex-none"
+        >
+          <TabsList className="flex h-auto gap-1 rounded-none bg-transparent p-0 group-data-horizontal/tabs:h-auto">
+            <TabsTrigger
+              value="learning"
+              className="flex-none rounded-full px-3 py-1.5 text-[12px] text-ink-soft hover:bg-paper-deep data-active:bg-ink data-active:text-paper"
             >
-              {item.label}
-            </button>
-          ))}
-        </div>
+              学习中 {tab === "learning" ? words.length : ""}
+            </TabsTrigger>
+            <TabsTrigger
+              value="mastered"
+              className="flex-none rounded-full px-3 py-1.5 text-[12px] text-ink-soft hover:bg-paper-deep data-active:bg-ink data-active:text-paper"
+            >
+              已掌握 {tab === "mastered" ? words.length : ""}
+            </TabsTrigger>
+          </TabsList>
+        </Tabs>
       </div>
 
       {isLoading && <p className="py-16 text-center text-[13px] text-ink-mute">加载中…</p>}
@@ -232,7 +244,7 @@ export function VocabClient() {
                 认识满 3 次的词已经自动移到「已掌握」，不再出现在复习队列里
               </p>
               <div className="mt-8 flex justify-center gap-3">
-                <button
+                <Button variant="bare" size="auto"
                   type="button"
                   onClick={() => {
                     setQueue(null);
@@ -244,14 +256,14 @@ export function VocabClient() {
                   className="rounded-full bg-ink px-5 py-2 text-[13px] text-paper"
                 >
                   再来一轮
-                </button>
-                <button
+                </Button>
+                <Button variant="bare" size="auto"
                   type="button"
                   onClick={() => setTab("mastered")}
                   className="rounded-full border border-line px-5 py-2 text-[13px] text-ink-soft"
                 >
                   看看已掌握
-                </button>
+                </Button>
               </div>
             </div>
           )}
@@ -297,6 +309,7 @@ export function VocabClient() {
           ))}
         </ul>
       )}
+      {dialog}
     </div>
   );
 }

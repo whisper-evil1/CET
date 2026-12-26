@@ -15,6 +15,7 @@ import {
   type PoolWord,
 } from "./word-pool";
 
+import { Input } from "@/components/ui/input";
 /**
  * 拼写达人（移植自参考站的 spell）。
  *
@@ -237,7 +238,7 @@ export function SpellGame() {
         </p>
 
         <div className="mt-5 flex flex-wrap items-stretch gap-2">
-          <input
+          <Input
             ref={inputRef}
             value={value}
             onChange={(event) => setValue(event.target.value)}
@@ -251,7 +252,7 @@ export function SpellGame() {
             autoCapitalize="none"
             spellCheck={false}
             placeholder="在这里拼写，回车提交"
-            className={`min-w-0 flex-1 rounded-[10px] border bg-white px-3 py-2.5 font-mono text-[14px] outline-none transition-colors ${
+            className={`h-auto min-w-0 flex-1 rounded-[10px] border bg-white px-3 py-2.5 font-mono text-[14px] outline-none transition-colors ${
               flash === "ok"
                 ? "border-[#0f766e] text-[#0f766e]"
                 : flash === "bad"

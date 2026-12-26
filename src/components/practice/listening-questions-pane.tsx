@@ -6,6 +6,8 @@ import type { AnswerEntry } from "@/stores/practice";
 import { AnalysisPanel } from "./analysis-panel";
 import { ChoiceList, StarButton } from "./reading-pane";
 
+import { Button } from "@/components/ui/button";
+import { Bot, MessageSquareText } from "lucide-react";
 type Props = {
   /** 这一段材料的标题，如 News Report One */
   title: string | null;
@@ -229,7 +231,7 @@ export function ListeningQuestionsPane({
                         与阅读面板同因：按钮在题目卡片 <li> 内，<li> 绑了「点击激活此题」，
                         冒泡会把刚打开的抽屉再关掉。这里拦住，点击只作用于按钮自身。
                       */}
-                      <button
+                      <Button variant="bare" size="auto"
                         type="button"
                         onClick={(event) => {
                           event.stopPropagation();
@@ -237,9 +239,9 @@ export function ListeningQuestionsPane({
                         }}
                         className="rounded-full border border-line px-3 py-1 text-[11.5px] text-ink-soft hover:border-accent hover:text-accent"
                       >
-                        🤖 问 AI
-                      </button>
-                      <button
+                        <Bot className="size-3.5" aria-hidden /> 问 AI
+                      </Button>
+                      <Button variant="bare" size="auto"
                         type="button"
                         onClick={(event) => {
                           event.stopPropagation();
@@ -247,8 +249,8 @@ export function ListeningQuestionsPane({
                         }}
                         className="rounded-full border border-line px-3 py-1 text-[11.5px] text-ink-soft hover:border-accent hover:text-accent"
                       >
-                        💬 笔记
-                      </button>
+                        <MessageSquareText className="size-3.5" aria-hidden /> 笔记
+                      </Button>
                     </div>
                   </div>
                 )}
@@ -280,14 +282,14 @@ export function ListeningQuestionsPane({
         <span className="ml-auto hidden font-mono text-[11px] text-ink-mute sm:block">
           {answeredCount}/{questions.length}
         </span>
-        <button
+        <Button variant="bare" size="auto"
           type="button"
           onClick={onSubmitAll}
           disabled={submitting || answeredCount === 0}
           className="rounded-full bg-ink px-5 py-2 text-[13px] text-paper transition-opacity hover:opacity-85 disabled:opacity-35"
         >
           {submitting ? "判分中…" : graded ? "重新交本段" : "交本段"}
-        </button>
+        </Button>
       </div>
     </section>
   );

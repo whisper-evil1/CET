@@ -101,7 +101,7 @@ export async function apiFetch<T>(
     }
     const isBootPage =
       response.headers.get("x-boot-state") !== null ||
-      /正在启动\s*·\s*左文右题|id="boot-veil"/.test(bodyText);
+      /正在启动\s*·\s*阅栈 AI|id="boot-veil"/.test(bodyText);
     if (isBootPage) {
       throw new ApiError("服务正在唤醒，请稍候再试", WAKING_CODE);
     }

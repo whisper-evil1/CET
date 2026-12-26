@@ -1,18 +1,55 @@
 /**
- * 自绘 SVG 图标库（无外部依赖、无图片请求）。
+ * 图标库：通用图标走 lucide，垂直语义图标自绘。
  *
- * 为什么不用图标字体或图片：
- *   - 图标字体要多一次字体请求，且老内核里 FOUT 会让图标闪成方块；
- *   - 图片图标在高分屏发虚，还要为每种颜色各备一份；
- *   - 内联 SVG 随 HTML 一起到，颜色走 currentColor，一个路径适配所有场合。
+ * 为什么不全换成 lucide，也不全自绘：
+ *   1) 通用图标（首页/搜索/星标/相机/时钟…）语义全世界共通，lucide 那套是
+ *      打磨过的，笔画间距和视觉重量比手绘稳。自己再画一遍只是重复劳动，
+ *      而且我画的版本在 16px 下明显不如它干净。
+ *   2) 十四个闯关图标不是装饰，是「这一关的身份」。换成通用手柄或书本，
+ *      十四关会长得一样 —— 玩家靠图标认关，认不出来就等于丢了导航。
+ *      这类只能自绘。
+ *   3) 奖牌要分金银铜三档，lucide 的 Medal 是单色线条，做不出来，保留自绘。
  *
- * 统一规格：24×24 viewBox、stroke 1.7、round 线帽。
- * 尺寸由 size 控制，颜色由父级 text-* 或 currentColor 决定，
- * 不在图标内部写死颜色 —— 否则在深色/玻璃底上会打架。
+ * 于是这份文件变成两层：wrap() 包出来的 lucide 图标 + 原来那批自绘 SVG。
+ * 对外导出名一个没变，37 个名字、入参形状都没动，页面那边不用改。
  *
- * 老内核提示：只用了 path/circle/line/rect 与 stroke-* 属性，
- * 不用 CSS 变量、不用 mask，Chrome 60 起就能正确渲染。
+ * 规格统一：两边都是 24×24 viewBox、stroke 1.7、round 线帽、currentColor。
+ * lucide 默认 strokeWidth 是 2，比这里的自绘粗一档，两套并排会一眼看出
+ * 「这批重、那批轻」，所以下面统一压到 1.7。
+ *
+ * 不用图标字体、不用图片图标：图标字体多一次请求且老内核 FOUT 会闪成方块；
+ * 图片图标高分屏发虚，还得每种颜色各备一份。内联 SVG 随 HTML 一起到，
+ * 颜色走 currentColor，一套路径适配所有场合。
+ *
+ * 老内核提示：只用 path/circle/line/rect 与 stroke-* 属性，不用 CSS 变量、
+ * 不用 mask。lucide 1.94 的 ESM 产物已核过，Chrome 80 起可跑。
  */
+import type { LucideIcon } from "lucide-react";
+import {
+  House,
+  Gamepad2,
+  PenLine,
+  BookOpen,
+  Search,
+  FileText,
+  CircleAlert,
+  Star,
+  User,
+  Camera,
+  ChartColumn,
+  ChartNoAxesColumn,
+  Target,
+  Flame,
+  Clock,
+  Check,
+  ArrowRight,
+  Sparkles,
+  BookMarked,
+  Play,
+  Volume2,
+  Lock,
+} from "lucide-react";
+
 type IconProps = {
   size?: number;
   className?: string;
@@ -20,6 +57,31 @@ type IconProps = {
   decorative?: boolean;
 };
 
+/** 与自绘那批对齐的笔画粗细。lucide 默认 2，一起用会显重。 */
+const STROKE = 1.7;
+
+/**
+ * 把 lucide 图标包成和自绘图标同一种签名（size / className / decorative）。
+ *
+ * 为什么包一层而不是让调用处直接写 <House size={20} strokeWidth={1.7} />：
+ *   调用点有 100 多处，散写 strokeWidth 必然漏几个，漏掉的那几个就粗一档，
+ *   插在一排图标里非常刺眼。包一层之后「粗细」只在这一个常量上定义。
+ */
+function wrap(Icon: LucideIcon) {
+  return function WrappedIcon({ size = 20, className, decorative = true }: IconProps) {
+    return (
+      <Icon
+        size={size}
+        strokeWidth={STROKE}
+        className={className}
+        aria-hidden={decorative ? true : undefined}
+        focusable="false"
+      />
+    );
+  };
+}
+
+/* 以下仍保留给自绘图标用：统一 24 网格、1.7 笔画、圆线帽、currentColor。 */
 function base(props: IconProps) {
   const { size = 20, className, decorative = true } = props;
   return {
@@ -37,194 +99,36 @@ function base(props: IconProps) {
   };
 }
 
-/* ---------------- 导航类 ---------------- */
+/* ---------------- 导航类（lucide） ---------------- */
 
-export function IconHome(p: IconProps) {
-  return (
-    <svg {...base(p)}>
-      <path d="M3.5 10.5 12 3.5l8.5 7" />
-      <path d="M5.5 9.5V20h13V9.5" />
-      <path d="M9.5 20v-5.5h5V20" />
-    </svg>
-  );
-}
+export const IconHome = wrap(House);
+export const IconArcade = wrap(Gamepad2);
+export const IconCreate = wrap(PenLine);
+export const IconVocab = wrap(BookOpen);
+export const IconSearch = wrap(Search);
+export const IconPapers = wrap(FileText);
+export const IconMistake = wrap(CircleAlert);
+export const IconStar = wrap(Star);
+export const IconRank = wrap(ChartNoAxesColumn);
+export const IconUser = wrap(User);
 
-export function IconArcade(p: IconProps) {
-  return (
-    <svg {...base(p)}>
-      <rect x="3" y="7" width="18" height="12" rx="3.5" />
-      <path d="M9 7V5.2A1.2 1.2 0 0 1 10.2 4h3.6A1.2 1.2 0 0 1 15 5.2V7" />
-      <path d="M7.5 12.5v3M6 14h3" />
-      <circle cx="16" cy="13" r="1.05" fill="currentColor" stroke="none" />
-      <circle cx="18" cy="15.5" r="1.05" fill="currentColor" stroke="none" />
-    </svg>
-  );
-}
+/* ---------------- 功能类（lucide） ---------------- */
 
-export function IconCreate(p: IconProps) {
-  return (
-    <svg {...base(p)}>
-      <path d="M4 20h4.2L19 9.2a2.1 2.1 0 0 0 0-3L17.8 5a2.1 2.1 0 0 0-3 0L4 15.8V20Z" />
-      <path d="M13.8 6.2 17.8 10.2" />
-    </svg>
-  );
-}
+export const IconCamera = wrap(Camera);
+export const IconChart = wrap(ChartColumn);
+export const IconTarget = wrap(Target);
+export const IconFlame = wrap(Flame);
+export const IconClock = wrap(Clock);
+export const IconCheck = wrap(Check);
+export const IconArrowRight = wrap(ArrowRight);
+export const IconSparkle = wrap(Sparkles);
+export const IconBook = wrap(BookMarked);
+export const IconPlay = wrap(Play);
 
-export function IconVocab(p: IconProps) {
-  return (
-    <svg {...base(p)}>
-      <path d="M5 4.5h9.5A3.5 3.5 0 0 1 18 8v11.5H8.5A3.5 3.5 0 0 1 5 16V4.5Z" />
-      <path d="M5 16a3.5 3.5 0 0 1 3.5-3.5H18" />
-      <path d="M8.8 8h5.4" />
-    </svg>
-  );
-}
+/* ---------------- 状态类（lucide） ---------------- */
 
-export function IconSearch(p: IconProps) {
-  return (
-    <svg {...base(p)}>
-      <circle cx="10.8" cy="10.8" r="6.3" />
-      <path d="m15.6 15.6 4.1 4.1" />
-    </svg>
-  );
-}
-
-export function IconPapers(p: IconProps) {
-  return (
-    <svg {...base(p)}>
-      <path d="M7 3.5h7l4 4V20a1 1 0 0 1-1 1H7a1 1 0 0 1-1-1V4.5a1 1 0 0 1 1-1Z" />
-      <path d="M14 3.5V8h4" />
-      <path d="M9 12.5h6M9 16h4.5" />
-    </svg>
-  );
-}
-
-export function IconMistake(p: IconProps) {
-  return (
-    <svg {...base(p)}>
-      <circle cx="12" cy="12" r="8.5" />
-      <path d="m9.2 9.2 5.6 5.6M14.8 9.2l-5.6 5.6" />
-    </svg>
-  );
-}
-
-export function IconStar(p: IconProps) {
-  return (
-    <svg {...base(p)}>
-      <path d="m12 3.8 2.6 5.3 5.9.86-4.25 4.14 1 5.87L12 17.2l-5.25 2.77 1-5.87L3.5 9.96l5.9-.86L12 3.8Z" />
-    </svg>
-  );
-}
-
-export function IconRank(p: IconProps) {
-  return (
-    <svg {...base(p)}>
-      <rect x="4" y="12" width="4.4" height="8" rx="1.2" />
-      <rect x="9.8" y="7.5" width="4.4" height="12.5" rx="1.2" />
-      <rect x="15.6" y="10" width="4.4" height="10" rx="1.2" />
-    </svg>
-  );
-}
-
-export function IconUser(p: IconProps) {
-  return (
-    <svg {...base(p)}>
-      <circle cx="12" cy="8.3" r="3.9" />
-      <path d="M4.8 20.2a7.2 7.2 0 0 1 14.4 0" />
-    </svg>
-  );
-}
-
-/* ---------------- 功能类 ---------------- */
-
-export function IconCamera(p: IconProps) {
-  return (
-    <svg {...base(p)}>
-      <path d="M3.5 9.2A2.2 2.2 0 0 1 5.7 7h1.9l1.2-2h6.4l1.2 2h1.9a2.2 2.2 0 0 1 2.2 2.2v8.1a2.2 2.2 0 0 1-2.2 2.2H5.7a2.2 2.2 0 0 1-2.2-2.2V9.2Z" />
-      <circle cx="12" cy="13.2" r="3.3" />
-    </svg>
-  );
-}
-
-export function IconChart(p: IconProps) {
-  return (
-    <svg {...base(p)}>
-      <path d="M4 20V4" />
-      <path d="M4 20h16" />
-      <path d="M8 16v-4M12.5 16V8M17 16v-6" />
-    </svg>
-  );
-}
-
-export function IconTarget(p: IconProps) {
-  return (
-    <svg {...base(p)}>
-      <circle cx="12" cy="12" r="8.2" />
-      <circle cx="12" cy="12" r="4.2" />
-      <circle cx="12" cy="12" r="1.1" fill="currentColor" stroke="none" />
-    </svg>
-  );
-}
-
-export function IconFlame(p: IconProps) {
-  return (
-    <svg {...base(p)}>
-      <path d="M12 3.5c3.4 3 5.2 5.6 5.2 8.4a5.2 5.2 0 0 1-10.4 0c0-1.3.5-2.5 1.5-3.7.5 1.2 1.2 1.9 2 2.1-.4-2.3 0-4.4 1.7-6.8Z" />
-    </svg>
-  );
-}
-
-export function IconClock(p: IconProps) {
-  return (
-    <svg {...base(p)}>
-      <circle cx="12" cy="12" r="8.3" />
-      <path d="M12 7.4V12l3.1 1.9" />
-    </svg>
-  );
-}
-
-export function IconCheck(p: IconProps) {
-  return (
-    <svg {...base(p)}>
-      <path d="m5 12.5 4.4 4.4L19 7.3" />
-    </svg>
-  );
-}
-
-export function IconArrowRight(p: IconProps) {
-  return (
-    <svg {...base(p)}>
-      <path d="M4.5 12h14" />
-      <path d="m13 6.5 5.5 5.5L13 17.5" />
-    </svg>
-  );
-}
-
-export function IconSparkle(p: IconProps) {
-  return (
-    <svg {...base(p)}>
-      <path d="M12 3.6c.7 3.6 1.8 4.7 5.4 5.4-3.6.7-4.7 1.8-5.4 5.4-.7-3.6-1.8-4.7-5.4-5.4 3.6-.7 4.7-1.8 5.4-5.4Z" />
-      <path d="M17.8 15c.35 1.8.9 2.35 2.7 2.7-1.8.35-2.35.9-2.7 2.7-.35-1.8-.9-2.35-2.7-2.7 1.8-.35 2.35-.9 2.7-2.7Z" />
-    </svg>
-  );
-}
-
-export function IconBook(p: IconProps) {
-  return (
-    <svg {...base(p)}>
-      <path d="M12 6.5C10.3 5.2 8.4 4.6 6 4.6v13c2.4 0 4.3.6 6 1.9 1.7-1.3 3.6-1.9 6-1.9v-13c-2.4 0-4.3.6-6 1.9Z" />
-      <path d="M12 6.5v13" />
-    </svg>
-  );
-}
-
-export function IconPlay(p: IconProps) {
-  return (
-    <svg {...base(p)}>
-      <path d="M8.5 5.6 18 12l-9.5 6.4V5.6Z" />
-    </svg>
-  );
-}
+export const IconLock = wrap(Lock);
+export const IconSpeaker = wrap(Volume2);
 
 /* ---------------- 闯关十四关 ----------------
    emoji 在不同系统上字形完全不同（Windows 是平面彩色方块，iOS 是拟物，
@@ -405,34 +309,6 @@ export function IconGameWriting(p: IconProps) {
       <path d="M5 3.8h9.6l4 4v12.4H5V3.8Z" />
       <path d="M14.4 3.8v4.2h4.2" />
       <path d="M8.2 12.4h7M8.2 16h4.6" />
-    </svg>
-  );
-}
-
-/* ---------------- 状态类 ----------------
-   这几个原先用 emoji（🔒 / 🔊），问题和大图标一样：跨系统字形不一致，
-   Windows 上是彩色方块、Linux 容器里可能直接缺字变成了豆腐块。
-   锁还带语义（未解锁），缺字就等于把功能说明也一起丢了。 */
-
-/** 未解锁 —— 挂锁 */
-export function IconLock(p: IconProps) {
-  return (
-    <svg {...base(p)}>
-      <rect x="4.6" y="10.4" width="14.8" height="10" rx="2.4" />
-      <path d="M8 10.4V7.6a4 4 0 0 1 8 0v2.8" />
-      <circle cx="12" cy="15.2" r="1.1" fill="currentColor" stroke="none" />
-      <path d="M12 16v1.8" />
-    </svg>
-  );
-}
-
-/** 播放发音 —— 喇叭 + 声波 */
-export function IconSpeaker(p: IconProps) {
-  return (
-    <svg {...base(p)}>
-      <path d="M4 9.4h3.2L12 5.8v12.4L7.2 14.6H4V9.4Z" />
-      <path d="M15.4 9.2a3.8 3.8 0 0 1 0 5.6" />
-      <path d="M17.8 6.8a7.2 7.2 0 0 1 0 10.4" />
     </svg>
   );
 }

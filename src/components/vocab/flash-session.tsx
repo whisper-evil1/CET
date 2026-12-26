@@ -8,6 +8,7 @@ import { praiseFor, PRAISE_LINES, type Praise } from "@/lib/praise";
 import { createVoiceQueue, sleep } from "@/lib/voice-queue";
 import type { VocabItem } from "@/lib/types";
 
+import { Button } from "@/components/ui/button";
 type Props = {
   words: VocabItem[];
   onExit: () => void;
@@ -248,7 +249,7 @@ export function FlashSession({ words, onExit }: Props) {
             </p>
           )}
           <div className="flex gap-3">
-            <button
+            <Button variant="bare" size="auto"
               type="button"
               onClick={() => {
                 // 保持优先级顺序再来一轮，只是把进度与连对归零
@@ -264,14 +265,14 @@ export function FlashSession({ words, onExit }: Props) {
               className="rounded-full bg-ink px-5 py-2 text-[13px] text-paper"
             >
               再来一轮
-            </button>
-            <button
+            </Button>
+            <Button variant="bare" size="auto"
               type="button"
               onClick={onExit}
               className="rounded-full border border-line px-5 py-2 text-[13px] text-ink-soft"
             >
               返回词表
-            </button>
+            </Button>
           </div>
         </div>
       ) : current ? (

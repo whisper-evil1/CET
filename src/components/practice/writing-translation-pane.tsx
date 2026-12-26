@@ -10,6 +10,9 @@ import { prepareMarkdown } from "@/lib/markdown";
 import { buildGradePrompt, type GradeType } from "@/lib/writing-grade";
 import type { PracticeSection, PracticePassage } from "@/lib/types";
 
+import { Textarea } from "@/components/ui/textarea";
+import { Button } from "@/components/ui/button";
+import { Bot } from "lucide-react";
 type Props = {
   section: PracticeSection;
   passage: PracticePassage;
@@ -236,11 +239,11 @@ export function WritingTranslationPane({ section, passage, paperId, level, onNot
             </label>
             <span className="font-mono text-[11px] text-ink-mute">{wordCount} 词</span>
           </div>
-          <textarea
+          <Textarea
             value={answer}
             onChange={(e) => handleChange(e.target.value)}
             placeholder={isTranslation ? "在此输入你的英文译文…" : "在此输入你的作文…"}
-            className="h-56 w-full resize-y rounded-lg border border-line bg-surface p-4 font-serif text-[14px] leading-[1.8] text-ink outline-none transition-colors focus:border-accent"
+            className="field-sizing-fixed min-h-0 h-56 w-full resize-y rounded-lg border border-line bg-surface p-4 font-serif text-[14px] leading-[1.8] text-ink outline-none transition-colors focus:border-accent"
           />
 
           <div className="mt-3 flex flex-wrap items-center gap-3">
@@ -253,23 +256,23 @@ export function WritingTranslationPane({ section, passage, paperId, level, onNot
                 停止批改
               </button>
             ) : (
-              <button
+              <Button variant="bare" size="auto"
                 type="button"
                 onClick={() => void handleGrade()}
                 disabled={!answer.trim()}
                 className="rounded-full bg-accent px-5 py-2 text-[13px] text-white transition-opacity hover:opacity-90 disabled:opacity-35"
               >
-                🤖 AI 批改
-              </button>
+                <Bot className="size-3.5" aria-hidden /> AI 批改
+              </Button>
             )}
 
-            <button
+            <Button variant="bare" size="auto"
               type="button"
               onClick={() => setShowReference((v) => !v)}
               className="rounded-full border border-line px-4 py-2 text-[13px] text-ink-soft transition-colors hover:border-ink-mute hover:text-ink"
             >
               {showReference ? "收起参考要点" : "📖 参考要点"}
-            </button>
+            </Button>
 
             <button
               type="button"

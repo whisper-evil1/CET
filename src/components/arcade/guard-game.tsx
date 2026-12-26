@@ -5,6 +5,7 @@ import { GameError, GameIntro, GameLoading, GameResult } from "./match-ui";
 import { speakText } from "@/lib/pronounce";
 import { firstSense, getBest, reviewPoolWord, saveBest, useWordPool, type PoolWord } from "./word-pool";
 
+import { Input } from "@/components/ui/input";
 /**
  * 单词保卫战（移植自参考站的 guard：打字击落陨石）。
  *
@@ -298,7 +299,7 @@ export function GuardGame() {
             input.focus();
           }}
         >
-          <input
+          <Input
             ref={inputRef}
             type="text"
             autoComplete="off"
@@ -306,7 +307,7 @@ export function GuardGame() {
             spellCheck={false}
             placeholder="输入陨石上的单词 →"
             aria-label="输入陨石上的单词"
-            className="min-w-0 flex-1 rounded-[10px] border border-[#e6e9ef] bg-white px-3 py-2.5 font-mono text-[13.5px] g-ink outline-none transition-colors focus:border-[var(--game-blue)]"
+            className="min-w-0 flex-1 rounded-[10px] border border-[#e6e9ef] bg-white px-3 py-2.5 font-mono text-[13.5px] g-ink outline-none transition-colors focus:border-[var(--game-blue)] h-auto"
           />
           <button type="submit" className="btn-game shrink-0">
             击落

@@ -1,6 +1,14 @@
 import type { Metadata } from "next";
 import "./globals.css";
 import "./legacy.css";
+// 骨架屏库的样式：库本体不带 CSS 注入，必须显式引入。
+// 放在 layout 而不是各 loading.tsx —— 只此一份，且在首屏样式表里就有了，
+// 导航时不必等一个新的 css 请求回来骨架才成形（否则会先看到无色块再上底色）。
+//
+// 必须排在 globals.css 之后：Next 按 import 顺序切 CSS chunk，
+// 放最前面会被拆成独立的首个 <link>（约 1KB），
+// 使「首个样式表即主样式表」这个常见假设失效（scripts/e2e-pages.mjs 就是据此判定的）。
+import "react-loading-skeleton/dist/skeleton.css";
 import { ShareCodeSync } from "@/components/share-code-sync";
 import { BootSplash } from "@/components/boot-splash";
 import { AccentCursor } from "@/components/cursor-dot";
@@ -9,13 +17,14 @@ import { NavWatchdog } from "@/components/nav-watchdog";
 import { PetAssistant } from "@/components/pet/pet-assistant";
 import { HomeAmbient } from "@/components/home/home-ambient";
 import { POLYFILLS, FLOOR_CHECK } from "@/lib/compat-scripts";
+import { ViewTransitions } from "next-view-transitions";
 
 /**
  * 不引 next/font/google：设计上正文用系统衬线 + 中文黑体栈（见 globals.css 的 --font-serif / --font-sans），
  * 好处是零字体请求、构建不依赖外网，首屏不闪字。
  */
 export const metadata: Metadata = {
-  title: "左文右题 · 四六级阅读刷题",
+  title: "阅栈 AI · 边读边学",
   description:
     "左边滚动原文，右边答题，两栏互不干扰。点词即查、生词自动进库循环复习，每题都能问 AI、写笔记。",
 };
@@ -40,7 +49,8 @@ export default function RootLayout({
     // 给 <html> 补 data-css-fallback 属性，React 19 生产模式把根元素属性差异
     // 当成 hydration mismatch 抛 #418，登录态首屏白白多一次客户端重渲染。
     // 只抑制根元素自身的属性差异，子树照常严格校验。
-    <html lang="zh-CN" suppressHydrationWarning>
+    <ViewTransitions>
+      <html lang="zh-CN" suppressHydrationWarning>
       <head>
         {/* 必须排在所有应用脚本之前：老内核缺 Array.prototype.at / Object.hasOwn 等内置方法，
             Next 自己的运行时就会抛 TypeError，页面直接失去交互（见 lib/compat-scripts.ts）。 */}
@@ -89,6 +99,7 @@ export default function RootLayout({
         <HomeAmbient />
         {children}
       </body>
-    </html>
+      </html>
+    </ViewTransitions>
   );
 }

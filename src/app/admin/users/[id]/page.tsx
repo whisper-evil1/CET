@@ -1,7 +1,8 @@
-import Link from "next/link";
+import { Link } from "next-view-transitions";
 import { notFound } from "next/navigation";
 import { prisma } from "@/lib/prisma";
-import { AdminHeader } from "@/components/admin-header";
+import { AdminHudHeader } from "@/components/admin-hud-header";
+import { ANALYTICS_CSS, ANALYTICS_FONTS } from "@/components/admin-analytics-dark";
 import { accuracyOf, requireAdminPage } from "@/lib/admin";
 import {
   STATE_LABEL,
@@ -244,111 +245,109 @@ export default async function AdminUserPage({ params }: { params: Promise<{ id: 
   ];
 
   return (
-    <div className="min-h-screen">
-      <AdminHeader email={admin.email} />
+    <div className="hud-root">
+      <style dangerouslySetInnerHTML={{ __html: ANALYTICS_FONTS + ANALYTICS_CSS }} />
 
-      <main className="mx-auto max-w-[1180px] px-5 pb-24">
-        <section className="flex flex-wrap items-end justify-between gap-4 border-b border-line py-8">
-          <div className="min-w-0">
-            <Link href="/admin" className="text-[11.5px] text-ink-mute hover:text-ink">
-              ← 返回用户列表
-            </Link>
-            <div className="mt-2 flex items-center gap-2.5">
-              <h1 className="truncate font-serif text-[24px] text-ink">{user.name ?? "未命名用户"}</h1>
-              <span
-                className={`shrink-0 rounded-full border px-2 py-0.5 text-[10.5px] ${STATE_STYLE[state]}`}
-              >
-                {STATE_LABEL[state]}
-              </span>
-            </div>
-            <p className="mt-1 font-mono text-[12px] text-ink-mute">
-              {user.email}
-              {user.phone && <span className="ml-3">{maskPhone(user.phone)}</span>}
-            </p>
-            <p className="mt-1 text-[11.5px] text-ink-mute">
-              注册于 {fmt(user.createdAt)} · 最近活跃 {fmt(lastActive)}（{ago(lastActive)}）·{" "}
+      <div className="an-shell">
+        <AdminHudHeader active="users" />
+
+        <section className="an-head">
+          <div className="left">
+            <div className="an-eyebrow">User Detail</div>
+            <h1 className="truncate">{user.name ?? "未命名用户"}</h1>
+            <p>
+              <Link href="/admin" className="an-inline-link">← 返回用户列表</Link>
+              {" · "}
+              <span className="font-mono">{user.email}</span>
+              {user.phone && <span className="ml-3 font-mono">{maskPhone(user.phone)}</span>}
+              {" · "}注册于 {fmt(user.createdAt)} · 最近活跃 {fmt(lastActive)}（{ago(lastActive)}）·{" "}
               {user.passwordSet ? "已设置密码" : "验证码账号（未设密码）"} · uid{" "}
               <span className="font-mono">{user.id}</span>
             </p>
           </div>
-          <div className="flex items-center gap-3">
+          <div className="right">
+            <span className={`shrink-0 rounded-full border px-2 py-0.5 text-[10.5px] ${STATE_STYLE[state]}`}>
+              {STATE_LABEL[state]}
+            </span>
             <span className="text-[11.5px] text-ink-mute">管理员 {admin.email}</span>
           </div>
         </section>
 
-        <section className="grid grid-cols-2 gap-y-6 border-b border-line py-6 sm:grid-cols-4 lg:grid-cols-8">
+        <section className="an-row0 an-row5">
           {stats.map((s) => (
-            <div key={s.label} className="px-1">
-              <p className="text-[11px] tracking-[0.12em] text-ink-mute">{s.label}</p>
-              <p className="mt-1.5 font-serif text-[22px] leading-none text-ink">{s.value}</p>
+            <div key={s.label} className="an-panel no-corner an-kpi an-kpi-card">
+              <div className="lb">{s.label}</div>
+              <div className="v">{s.value}</div>
             </div>
           ))}
         </section>
 
         {/* 近 30 天活跃热力：一行看完「这个人是持续在练，还是三天热度」 */}
-        <section className="mt-6 grid gap-6 lg:grid-cols-[1fr_auto]">
-          <div>
-            <h2 className="font-serif text-[15px] text-ink">
-              近 30 天练习情况
-              <span className="ml-2 font-mono text-[11px] text-ink-mute">
-                共 {recentAnswers.length} 题 · 活跃 {heat.filter((h) => h.count > 0).length} 天
-              </span>
-            </h2>
-            <div className="mt-3 flex items-end gap-[3px]">
-              {heat.map((h) => {
-                const ratio = h.count / heatPeak;
-                return (
-                  <span
-                    key={h.day}
-                    title={`${h.day} · ${h.count} 题`}
-                    className="h-7 flex-1 rounded-[2px]"
-                    style={{
-                      background:
-                        h.count === 0
-                          ? "var(--color-line-soft)"
-                          : `color-mix(in srgb, var(--color-correct) ${35 + Math.round(ratio * 65)}%, white)`,
-                    }}
-                  />
-                );
-              })}
-            </div>
-            <div className="mt-1.5 flex justify-between font-mono text-[10px] text-ink-mute">
-              <span>{dayKey(since30)}</span>
-              <span>{dayKey(new Date())}</span>
+        <section className="an-panel mt-3">
+          <div className="an-ptitle">
+            <h3>近 30 天练习情况</h3>
+            <div className="tail">
+              共 {recentAnswers.length} 题 · 活跃 {heat.filter((h) => h.count > 0).length} 天
             </div>
           </div>
-          <div className="flex items-end gap-4 text-[11px] text-ink-mute">
-            <div>
-              <p className="text-[10px] tracking-[0.12em]">连续活跃</p>
-              <p className="mt-1 font-serif text-[20px] leading-none text-ink">
-                {(() => {
-                  let run = 0;
-                  for (let i = heat.length - 1; i >= 0; i--) {
-                    if (heat[i].count > 0) run += 1;
-                    else break;
-                  }
-                  return run;
-                })()}
-                <span className="ml-1 text-[11px] text-ink-mute">天</span>
-              </p>
+          <div className="mt-4 flex flex-col gap-5 lg:flex-row lg:items-end">
+            <div className="min-w-0 flex-1">
+              <div className="flex items-end gap-[3px]">
+                {heat.map((h) => {
+                  const ratio = h.count / heatPeak;
+                  return (
+                    <span
+                      key={h.day}
+                      title={`${h.day} · ${h.count} 题`}
+                      className="h-7 flex-1 rounded-[2px]"
+                      style={{
+                        background:
+                          h.count === 0
+                            ? "rgba(78,140,190,.12)"
+                            : `rgba(61,227,161,${(0.22 + ratio * 0.78).toFixed(2)})`,
+                      }}
+                    />
+                  );
+                })}
+              </div>
+              <div className="mt-1.5 flex justify-between font-mono text-[10px] text-ink-mute">
+                <span>{dayKey(since30)}</span>
+                <span>{dayKey(new Date())}</span>
+              </div>
             </div>
-            <div>
-              <p className="text-[10px] tracking-[0.12em]">30 天活跃</p>
-              <p className="mt-1 font-serif text-[20px] leading-none text-ink">
-                {heat.filter((h) => h.count > 0).length}
-                <span className="ml-1 text-[11px] text-ink-mute">/ 30 天</span>
-              </p>
+            <div className="flex shrink-0 items-end gap-6 text-[11px] text-ink-mute">
+              <div>
+                <p className="text-[10px] tracking-[0.12em]">连续活跃</p>
+                <p className="hud-num mt-1 text-[22px] leading-none text-ink">
+                  {(() => {
+                    let run = 0;
+                    for (let i = heat.length - 1; i >= 0; i--) {
+                      if (heat[i].count > 0) run += 1;
+                      else break;
+                    }
+                    return run;
+                  })()}
+                  <span className="ml-1 text-[11px] text-ink-mute">天</span>
+                </p>
+              </div>
+              <div>
+                <p className="text-[10px] tracking-[0.12em]">30 天活跃</p>
+                <p className="hud-num mt-1 text-[22px] leading-none text-ink">
+                  {heat.filter((h) => h.count > 0).length}
+                  <span className="ml-1 text-[11px] text-ink-mute">/ 30 天</span>
+                </p>
+              </div>
             </div>
           </div>
         </section>
 
         {/* 最近作答 */}
-        <section className="mt-10">
-          <h2 className="font-serif text-[17px] text-ink">
-            最近作答
-            <span className="ml-2 font-mono text-[11.5px] text-ink-mute">最近 20 条</span>
-          </h2>
-          <div className="mt-3 overflow-x-auto border-t border-line">
+        <section className="an-panel mt-3">
+          <div className="an-ptitle">
+            <h3>最近作答</h3>
+            <div className="tail">最近 20 条</div>
+          </div>
+          <div className="mt-1 overflow-x-auto">
             <table className="w-full text-left text-[12.5px]">
               <thead className="text-[11px] tracking-wider text-ink-mute">
                 <tr className="border-b border-line">
@@ -363,7 +362,7 @@ export default async function AdminUserPage({ params }: { params: Promise<{ id: 
               </thead>
               <tbody>
                 {answers.map((a) => (
-                  <tr key={a.id} className="border-b border-line/60">
+                  <tr key={a.id} className="hud-row border-b border-line/60">
                     <td className="py-2 pr-4 font-mono text-[11.5px] text-ink-mute">{fmt(a.createdAt)}</td>
                     <td className="max-w-[250px] py-2 pr-4 text-ink-soft">
                       <div className="truncate">
@@ -402,16 +401,16 @@ export default async function AdminUserPage({ params }: { params: Promise<{ id: 
           </div>
         </section>
 
-        <div className="mt-12 grid gap-12 lg:grid-cols-2">
+        <div className="mt-3 grid gap-3 lg:grid-cols-2">
           {/* 错题 */}
-          <section>
-            <h2 className="font-serif text-[17px] text-ink">
-              最近错题
-              <span className="ml-2 font-mono text-[11.5px] text-ink-mute">最近 10 条</span>
-            </h2>
-            <ul className="mt-3 border-t border-line">
+          <section className="an-panel">
+            <div className="an-ptitle">
+              <h3>最近错题</h3>
+              <div className="tail">最近 10 条</div>
+            </div>
+            <ul className="mt-1 border-t border-line">
               {wrongAnswers.map((a) => (
-                <li key={a.id} className="border-b border-line py-2.5 text-[12.5px]">
+                <li key={a.id} className="hud-row border-b border-line/60 py-2.5 text-[12.5px]">
                   <div className="flex items-baseline gap-2">
                     <span className="font-mono text-[11px] text-ink-mute">#{a.question.number}</span>
                     <span className="flex-1 truncate text-ink-soft" title={a.question.stem}>
@@ -433,14 +432,14 @@ export default async function AdminUserPage({ params }: { params: Promise<{ id: 
           </section>
 
           {/* 生词 */}
-          <section>
-            <h2 className="font-serif text-[17px] text-ink">
-              最近生词
-              <span className="ml-2 font-mono text-[11.5px] text-ink-mute">最近 12 个</span>
-            </h2>
-            <ul className="mt-3 border-t border-line">
+          <section className="an-panel">
+            <div className="an-ptitle">
+              <h3>最近生词</h3>
+              <div className="tail">最近 12 个</div>
+            </div>
+            <ul className="mt-1 border-t border-line">
               {vocab.map((w) => (
-                <li key={w.id} className="flex items-baseline gap-3 border-b border-line py-2.5 text-[12.5px]">
+                <li key={w.id} className="hud-row flex items-baseline gap-3 border-b border-line/60 py-2.5 text-[12.5px]">
                   <span className="w-[110px] shrink-0 font-serif text-[13.5px] text-ink">{w.word}</span>
                   <span className="flex-1 truncate text-ink-soft" title={w.definitions}>
                     {briefDefinition(w.definitions)}
@@ -451,7 +450,7 @@ export default async function AdminUserPage({ params }: { params: Promise<{ id: 
                   <span
                     className={
                       w.status === "mastered"
-                        ? "rounded-full border border-emerald-300 px-2 py-0.5 text-[10px] text-emerald-700"
+                        ? "rounded-full border border-correct/50 bg-correct-soft px-2 py-0.5 text-[10px] text-correct"
                         : "rounded-full border border-line px-2 py-0.5 text-[10px] text-ink-mute"
                     }
                   >
@@ -466,20 +465,18 @@ export default async function AdminUserPage({ params }: { params: Promise<{ id: 
           </section>
         </div>
 
-        <div className="mt-12 grid gap-12 lg:grid-cols-2">
+        <div className="mt-3 grid gap-3 lg:grid-cols-2">
           {/* 签到 */}
-          <section>
-            <h2 className="font-serif text-[17px] text-ink">
-              签到记录
-              <span className="ml-2 font-mono text-[11.5px] text-ink-mute">
-                共 {user._count.signIns} 天 · 最近 30 次
-              </span>
-            </h2>
-            <div className="mt-3 flex flex-wrap gap-1.5 border-t border-line pt-3">
+          <section className="an-panel">
+            <div className="an-ptitle">
+              <h3>签到记录</h3>
+              <div className="tail">共 {user._count.signIns} 天 · 最近 30 次</div>
+            </div>
+            <div className="mt-2 flex flex-wrap gap-1.5">
               {signIns.map((s) => (
                 <span
                   key={s.day}
-                  className="rounded-md border border-line px-2 py-1 font-mono text-[10.5px] text-ink-soft"
+                  className="rounded-md border border-line bg-paper-deep px-2 py-1 font-mono text-[10.5px] text-ink-soft"
                 >
                   {s.day}
                 </span>
@@ -489,16 +486,14 @@ export default async function AdminUserPage({ params }: { params: Promise<{ id: 
           </section>
 
           {/* 创作 */}
-          <section>
-            <h2 className="font-serif text-[17px] text-ink">
-              最近创作
-              <span className="ml-2 font-mono text-[11.5px] text-ink-mute">
-                共 {user._count.creations} 篇
-              </span>
-            </h2>
-            <ul className="mt-3 border-t border-line">
+          <section className="an-panel">
+            <div className="an-ptitle">
+              <h3>最近创作</h3>
+              <div className="tail">共 {user._count.creations} 篇</div>
+            </div>
+            <ul className="mt-1 border-t border-line">
               {creations.map((c) => (
-                <li key={c.id} className="flex items-baseline gap-3 border-b border-line py-2.5 text-[12.5px]">
+                <li key={c.id} className="hud-row flex items-baseline gap-3 border-b border-line/60 py-2.5 text-[12.5px]">
                   <span className="w-12 shrink-0 font-mono text-[10.5px] text-accent">
                     {c.kind === "novel" ? "小说" : "口播"}
                   </span>
@@ -512,7 +507,7 @@ export default async function AdminUserPage({ params }: { params: Promise<{ id: 
             </ul>
           </section>
         </div>
-      </main>
+      </div>
     </div>
   );
 }

@@ -6,7 +6,7 @@ import { PaperLibrary } from "@/components/paper-library";
 export const dynamic = "force-dynamic";
 
 export const metadata = {
-  title: "试卷库 · 左文右题",
+  title: "试卷库 · 阅栈 AI",
 };
 
 /**

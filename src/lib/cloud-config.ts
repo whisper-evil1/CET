@@ -36,7 +36,7 @@ const publishableKey =
   (process.env.NEXT_PUBLIC_CLOUD_PUBLISHABLE_KEY ?? "").trim() || FALLBACK_PUBLISHABLE_KEY;
 
 export const CLOUD_PUBLIC_CONFIG = {
-  /** 应用「左文右题」的数据面基址，与发布域名一致 */
+  /** 应用「阅栈 AI」的数据面基址，与发布域名一致 */
   endpoint,
   /** 应用标识，无权限 */
   publishableKey,

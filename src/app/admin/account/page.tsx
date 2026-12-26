@@ -1,12 +1,14 @@
-import Link from "next/link";
+import { Link } from "next-view-transitions";
+import { ArrowRight } from "lucide-react";
 import { prisma } from "@/lib/prisma";
-import { AdminHeader } from "@/components/admin-header";
+import { AdminHudHeader } from "@/components/admin-hud-header";
+import { ANALYTICS_CSS, ANALYTICS_FONTS } from "@/components/admin-analytics-dark";
 import { AccountSecurity } from "@/components/account-security";
 import { requireAdminPage } from "@/lib/admin";
 
 export const dynamic = "force-dynamic";
 
-export const metadata = { title: "管理员账号 · 左文右题" };
+export const metadata = { title: "管理员账号 · 阅栈 AI" };
 
 /**
  * 管理员的「我的」。
@@ -33,46 +35,50 @@ export default async function AdminAccountPage() {
   });
 
   return (
-    <div className="min-h-screen">
-      <AdminHeader email={admin.email} />
+    <div className="hud-root">
+      <style dangerouslySetInnerHTML={{ __html: ANALYTICS_FONTS + ANALYTICS_CSS }} />
 
-      <main className="mx-auto max-w-[1080px] px-5 pb-24">
-        <section className="flex flex-wrap items-end justify-between gap-y-4 border-b border-line py-8">
-          <div className="flex min-w-0 items-center gap-4">
-            <span className="grid h-12 w-12 shrink-0 place-items-center rounded-full bg-accent font-serif text-[19px] text-white">
-              管
-            </span>
-            <div className="min-w-0">
-              <div className="flex items-center gap-2.5">
-                <h1 className="font-serif text-[24px] text-ink">{user?.name ?? "管理员"}</h1>
-                <span className="shrink-0 rounded-full border border-accent/30 bg-accent-soft px-2 py-0.5 text-[10.5px] text-accent">
-                  管理员
-                </span>
-              </div>
-              <p className="mt-1 truncate font-mono text-[11.5px] text-ink-mute">{user?.email}</p>
-            </div>
+      <div className="an-shell">
+        <AdminHudHeader active="account" />
+
+        <section className="an-head">
+          <div className="left">
+            <div className="an-eyebrow">Admin Account</div>
+            <h1>
+              <span
+                className="mr-3 inline-grid h-11 w-11 shrink-0 place-items-center rounded-full align-middle text-[18px] font-semibold text-[#04151c]"
+                style={{ background: "var(--an-cyan)" }}
+              >
+                管
+              </span>
+              {user?.name ?? "管理员"}
+            </h1>
+            <p className="flex flex-wrap items-center gap-2">
+              <span className="an-chip" style={{ height: 22, fontSize: 10.5 }}>管理员</span>
+              <span className="font-mono">{user?.email}</span>
+            </p>
           </div>
-          <Link
-            href="/admin"
-            className="rounded-full border border-line px-4 py-1.5 text-[12px] text-ink-soft transition hover:border-ink-mute"
-          >
-            返回用户数据
-          </Link>
+          <div className="right">
+            <Link href="/admin" className="an-linkbtn">
+              <ArrowRight size={12} strokeWidth={2} className="ar" aria-hidden="true" />
+              返回用户数据
+            </Link>
+          </div>
         </section>
 
         {/* 说明条：告诉管理员他为什么看不到学生那套指标 */}
-        <section className="mt-6 rounded-[10px] border border-line bg-paper-deep/40 px-4 py-3">
+        <section className="an-panel mt-2 no-corner">
           <p className="text-[12px] leading-relaxed text-ink-soft">
             这是管理员账号，不参与学生学习统计，也不需要每日签到。
             要查看学生的学习情况、活跃度与账号状态，请到{" "}
-            <Link href="/admin" className="text-accent underline underline-offset-2">
+            <Link href="/admin" className="an-inline-link">
               用户数据
             </Link>
             。
           </p>
         </section>
 
-        <section className="mt-8">
+        <section className="mt-3">
           <AccountSecurity
             email={user?.email ?? ""}
             phone={user?.phone ?? null}
@@ -81,12 +87,12 @@ export default async function AdminAccountPage() {
           />
         </section>
 
-        <p className="mt-8 border-t border-line pt-4 text-[10.5px] leading-relaxed text-ink-mute">
+        <p className="mt-4 border-t border-line pt-4 text-[10.5px] leading-relaxed text-ink-mute">
           管理员身份由服务端环境变量 ADMIN_EMAILS 决定，不在数据库里存角色字段。
           要增减管理员，改那个白名单并重启服务即可 ——
           这样注册、找回密码这些用户侧流程无论如何都拿不到后台权限。
         </p>
-      </main>
+      </div>
     </div>
   );
 }

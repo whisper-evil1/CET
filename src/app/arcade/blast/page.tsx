@@ -1,4 +1,4 @@
-import Link from "next/link";
+import { Link } from "next-view-transitions";
 import { auth } from "@/lib/auth";
 import { BlastGame } from "@/components/arcade/blast-game";
 import { GamePage, LoginGate } from "@/components/arcade/game-page";

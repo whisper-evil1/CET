@@ -15,6 +15,7 @@ import {
 } from "@/lib/word-story";
 import type { VocabItem } from "@/lib/types";
 
+import { Button } from "@/components/ui/button";
 type Props = {
   words: VocabItem[];
   onExit: () => void;
@@ -287,7 +288,7 @@ export function WordStoryPlayer({ words, onExit, givenWords }: Props) {
       navigator.mediaSession.metadata = new MediaMetadata({
         title: "单词串联故事",
         artist: picked.map((item) => item.word).join(" · ") || "生词本词汇",
-        album: "左文右题",
+        album: "阅栈 AI",
       });
       navigator.mediaSession.setActionHandler("play", () => void togglePlay());
       navigator.mediaSession.setActionHandler("pause", () => {
@@ -428,7 +429,7 @@ export function WordStoryPlayer({ words, onExit, givenWords }: Props) {
 
         {/* 主按钮 */}
         <div className="flex items-center justify-center gap-3">
-          <button
+          <Button variant="bare" size="auto"
             type="button"
             onClick={replay}
             disabled={!audioUrl}
@@ -436,8 +437,8 @@ export function WordStoryPlayer({ words, onExit, givenWords }: Props) {
             aria-label="从头重听"
           >
             ↺
-          </button>
-          <button
+          </Button>
+          <Button variant="bare" size="auto"
             type="button"
             onClick={() => void togglePlay()}
             disabled={phase !== "ready"}
@@ -448,8 +449,8 @@ export function WordStoryPlayer({ words, onExit, givenWords }: Props) {
               : audioState === "playing"
                 ? "⏸ 暂停"
                 : "▶ 听故事"}
-          </button>
-          <button
+          </Button>
+          <Button variant="bare" size="auto"
             type="button"
             onClick={() => {
               // 选词页进来时「换一组」退回选词重新勾选；随机模式则再抽一组
@@ -464,7 +465,7 @@ export function WordStoryPlayer({ words, onExit, givenWords }: Props) {
             aria-label={givenWords ? "返回选词" : "换一组词重新串"}
           >
             ⟳
-          </button>
+          </Button>
         </div>
 
         {/* 选项行 */}

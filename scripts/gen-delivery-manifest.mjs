@@ -8,7 +8,7 @@
  * 文档只引用 manifest，不再出现第二份手抄的数字。
  *
  * 用法：
- *   node scripts/gen-delivery-manifest.mjs [--dir 交付/左文右题-v2.6.0] [--version 2.6.0]
+ *   node scripts/gen-delivery-manifest.mjs [--dir 交付/阅栈AI-v2.6.0] [--version 2.6.0]
  */
 import fs from "node:fs";
 import path from "node:path";
@@ -22,7 +22,7 @@ const argOf = (name, fallback) => {
 
 const ROOT = process.cwd();
 const VERSION = argOf("--version", "2.6.0");
-const DIR = path.resolve(ROOT, argOf("--dir", `交付/左文右题-v${VERSION}`));
+const DIR = path.resolve(ROOT, argOf("--dir", `交付/阅栈AI-v${VERSION}`));
 
 const md5 = (file) => crypto.createHash("md5").update(fs.readFileSync(file)).digest("hex");
 
@@ -69,7 +69,7 @@ for (const spec of SPEC) {
   });
 }
 
-const manifest = { delivery: `左文右题-v${VERSION}`, items };
+const manifest = { delivery: `阅栈AI-v${VERSION}`, items };
 fs.writeFileSync(path.join(DIR, "manifest.json"), `${JSON.stringify(manifest, null, 2)}\n`);
 
 /**

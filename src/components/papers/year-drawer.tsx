@@ -1,6 +1,6 @@
 "use client";
 
-import Link from "next/link";
+import { Link } from "next-view-transitions";
 import { useState } from "react";
 
 /** 一套卷在抽屉里要显示的全部信息，服务端算好再传进来（这里只负责展示） */

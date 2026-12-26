@@ -85,9 +85,9 @@ export function SiteHeaderBar({
           用 flex-wrap + order 控制换行，sm 以上恢复单行原布局。 */}
       <div className="mx-auto flex max-w-[1180px] flex-wrap items-center gap-x-3 gap-y-2 px-4 py-2 sm:py-1 lg:h-14 lg:flex-nowrap lg:gap-4 lg:px-5 lg:py-0 xl:gap-6">
         <Link href="/" className="group order-1 flex shrink-0 items-baseline gap-2 whitespace-nowrap">
-          <span className="font-serif text-[20px] tracking-tight text-ink">左文右题</span>
+          <span className="font-serif text-[20px] tracking-tight text-ink">阅栈 AI</span>
           <span className="site-brand-sub hidden text-[10px] tracking-[0.22em] text-ink-mute uppercase xl:inline">
-            CET Reading
+            ReadStack AI
           </span>
         </Link>
 

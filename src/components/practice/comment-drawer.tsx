@@ -4,8 +4,13 @@ import { useState } from "react";
 import useSWR from "swr";
 import { del, patchJson, postJson, swrFetcher } from "@/lib/api-client";
 import type { CommentItem } from "@/lib/types";
+import { useConfirm } from "@/components/ui/confirm-dialog";
+import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { ExperiencePackCard } from "./experience-pack-card";
 
+import { Input } from "@/components/ui/input";
+import { Textarea } from "@/components/ui/textarea";
+import { Button } from "@/components/ui/button";
 type Props = {
   questionId: string;
   onClose: () => void;
@@ -35,26 +40,24 @@ export function CommentDrawer({ questionId, onClose }: Props) {
         </button>
       </div>
 
-      <div className="flex shrink-0 gap-1 border-b border-line px-4 py-2">
-        {(
-          [
-            { key: "private", label: "我的笔记", hint: "仅自己可见" },
-            { key: "public", label: "公开讨论", hint: "所有人可见" },
-          ] as const
-        ).map((item) => (
-          <button
-            key={item.key}
-            type="button"
-            onClick={() => setTab(item.key)}
-            className={`rounded-[6px] px-3 py-1.5 text-[12.5px] transition-colors ${
-              tab === item.key ? "bg-ink text-paper" : "text-ink-soft hover:bg-paper-deep"
-            }`}
+      <Tabs value={tab} onValueChange={(v) => setTab(v as Tab)} className="shrink-0">
+        <TabsList className="flex h-auto w-full justify-start gap-1 rounded-none border-b border-line bg-transparent px-4 py-2 group-data-horizontal/tabs:h-auto">
+          <TabsTrigger
+            value="private"
+            className="flex-none rounded-[6px] px-3 py-1.5 text-[12.5px] text-ink-soft hover:bg-paper-deep data-active:bg-ink data-active:text-paper"
           >
-            {item.label}
-            <span className="ml-1.5 text-[10.5px] opacity-70">{item.hint}</span>
-          </button>
-        ))}
-      </div>
+            我的笔记
+            <span className="text-[10.5px] opacity-70">仅自己可见</span>
+          </TabsTrigger>
+          <TabsTrigger
+            value="public"
+            className="flex-none rounded-[6px] px-3 py-1.5 text-[12.5px] text-ink-soft hover:bg-paper-deep data-active:bg-ink data-active:text-paper"
+          >
+            公开讨论
+            <span className="text-[10.5px] opacity-70">所有人可见</span>
+          </TabsTrigger>
+        </TabsList>
+      </Tabs>
 
       <CommentList key={`${questionId}-${tab}`} questionId={questionId} tab={tab} />
     </aside>
@@ -62,6 +65,7 @@ export function CommentDrawer({ questionId, onClose }: Props) {
 }
 
 function CommentList({ questionId, tab }: { questionId: string; tab: Tab }) {
+  const { confirm, dialog } = useConfirm();
   const key = `/api/questions/${questionId}/comments?scope=${tab}`;
   const { data, error, isLoading, mutate } = useSWR<CommentItem[]>(key, swrFetcher, {
     revalidateOnFocus: false,
@@ -103,7 +107,14 @@ function CommentList({ questionId, tab }: { questionId: string; tab: Tab }) {
   };
 
   const remove = async (id: string) => {
-    if (!window.confirm("删除这条留言？删除后无法恢复。")) return;
+    if (
+      !(await confirm({
+        title: "删除这条留言？",
+        description: "删除后无法恢复，其他人的回复也会一起消失。",
+        confirmText: "删除",
+      }))
+    )
+      return;
     try {
       await del(`/api/comments/${id}`);
       await mutate();
@@ -243,12 +254,12 @@ function CommentList({ questionId, tab }: { questionId: string; tab: Tab }) {
 
               {replyTo === item.id && (
                 <div className="mt-2 flex gap-2">
-                  <input
+                  <Input
                     value={replyText}
                     onChange={(event) => setReplyText(event.target.value)}
                     maxLength={500}
                     placeholder="回复这条讨论…"
-                    className="min-w-0 flex-1 rounded-[6px] border border-line px-2.5 py-1.5 text-[12.5px] outline-none focus:border-accent"
+                    className="min-w-0 flex-1 rounded-[6px] border border-line px-2.5 py-1.5 text-[12.5px] outline-none focus:border-accent h-auto"
                   />
                   <button
                     type="button"
@@ -267,7 +278,7 @@ function CommentList({ questionId, tab }: { questionId: string; tab: Tab }) {
       {/* 发布区 */}
       <div className="shrink-0 border-t border-line px-4 py-3">
         {message && <p className="mb-2 text-[11.5px] text-wrong">{message}</p>}
-        <textarea
+        <Textarea
           value={content}
           onChange={(event) => setContent(event.target.value)}
           maxLength={500}
@@ -277,7 +288,7 @@ function CommentList({ questionId, tab }: { questionId: string; tab: Tab }) {
               ? "写下这题的易错点，只有你能看到…"
               : "说点什么，所有人可见…"
           }
-          className="w-full resize-none rounded-[8px] border border-line bg-paper px-3 py-2 text-[13px] leading-[1.7] outline-none focus:border-accent"
+          className="field-sizing-fixed min-h-0 w-full resize-none rounded-[8px] border border-line bg-paper px-3 py-2 text-[13px] leading-[1.7] outline-none focus:border-accent"
         />
         <div className="mt-2 flex items-center gap-3">
           <label className="flex items-center gap-1.5 text-[11.5px] text-ink-soft">
@@ -290,14 +301,14 @@ function CommentList({ questionId, tab }: { questionId: string; tab: Tab }) {
             公开这则留言
           </label>
           <span className="ml-auto font-mono text-[10.5px] text-ink-mute">{content.length}/500</span>
-          <button
+          <Button variant="bare" size="auto"
             type="button"
             onClick={submit}
             disabled={!content.trim() || posting}
             className="rounded-full bg-accent px-4 py-1.5 text-[12.5px] text-white transition-opacity hover:opacity-90 disabled:opacity-40"
           >
             {posting ? "发送中…" : "发布"}
-          </button>
+          </Button>
         </div>
         {makePublic && (
           <p className="mt-1.5 text-[11px] text-ink-mute">
@@ -305,6 +316,7 @@ function CommentList({ questionId, tab }: { questionId: string; tab: Tab }) {
           </p>
         )}
       </div>
+      {dialog}
     </>
   );
 }

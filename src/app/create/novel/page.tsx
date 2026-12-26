@@ -1,4 +1,4 @@
-import Link from "next/link";
+import { Link } from "next-view-transitions";
 import { auth } from "@/lib/auth";
 import { SiteHeader } from "@/components/site-header";
 import { NovelStudio } from "@/components/create/novel-studio";

@@ -299,3 +299,35 @@
     font-size: 11.5px;
   }
 }
+
+/* 品牌名下的对仗短句：左文章 / 右题目 / 各滚各的。
+   三个词用朱砂小点分隔，字号比 status 更小、字距更大，
+   读起来是一行「题记」，不与下面的进度文案抢注意力。 */
+.tagline {
+  margin-top: 10px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 9px;
+  font-size: 11px;
+  letter-spacing: 0.16em;
+  color: #a08d78;
+  text-indent: 0.16em;
+}
+
+.taglineDot {
+  width: 3px;
+  height: 3px;
+  border-radius: 50%;
+  background: #a6392b;
+  opacity: 0.5;
+}
+
+@media (max-width: 520px) {
+  .tagline {
+    margin-top: 7px;
+    gap: 7px;
+    font-size: 9.5px;
+    letter-spacing: 0.1em;
+  }
+}

@@ -1,8 +1,9 @@
 "use client";
 
 import { useEffect } from "react";
-import Link from "next/link";
+import { Link } from "next-view-transitions";
 
+import { Button } from "@/components/ui/button";
 /**
  * 全局 error boundary：兜底所有 page 子树的运行时异常。
  *
@@ -47,13 +48,13 @@ export default function Error({
       </p>
 
       <div className="mt-8 flex flex-wrap items-center justify-center gap-3">
-        <button
+        <Button variant="bare" size="auto"
           type="button"
           onClick={reset}
           className="rounded-full bg-ink px-5 py-2 text-[13px] text-paper transition-opacity hover:opacity-85"
         >
           重试当前页
-        </button>
+        </Button>
         <Link
           href={homeHref}
           className="rounded-full border border-line px-5 py-2 text-[13px] text-ink-soft transition-colors hover:border-ink-mute hover:text-ink"

@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import Link from "next/link";
+import { Link } from "next-view-transitions";
 import useSWR from "swr";
 import { postJson, swrFetcher } from "@/lib/api-client";
 import type { VocabItem, VocabQueue } from "@/lib/types";
@@ -12,7 +12,9 @@ import { StoryBuilder } from "./story-builder";
 import { WordbookShelf } from "./wordbook-shelf";
 import { ImportView } from "./import-view";
 import { ReviewGame } from "@/components/arcade/review-game";
+import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 
+import { Button } from "@/components/ui/button";
 type Section = "vocab" | "books" | "import";
 type View = "list" | "flash" | "audio" | "review" | "story";
 type SortKey = "recent" | "priority";
@@ -122,13 +124,13 @@ export function VocabApp() {
               全部过关后再走一轮回顾。答对答错都会回写记忆曲线。
             </p>
           </div>
-          <button
+          <Button variant="bare" size="auto"
             type="button"
             onClick={handleExit}
             className="shrink-0 rounded-full border border-line px-3.5 py-1.5 text-[12px] text-ink-soft transition-colors hover:border-ink-mute hover:text-ink"
           >
             ← 回词表
-          </button>
+          </Button>
         </div>
         <ReviewGame embedded onExit={handleExit} />
       </div>
@@ -147,18 +149,23 @@ export function VocabApp() {
       <div className="flex flex-wrap items-baseline justify-between gap-3 border-b border-line py-7">
         <h1 className="font-serif text-[30px] text-ink">{TITLES[section]}</h1>
         <div className="flex items-center gap-1.5">
-          {SECTIONS.map((item) => (
-            <button
-              key={item.key}
-              type="button"
-              onClick={() => setSection(item.key)}
-              className={`rounded-full px-4 py-2 text-[13.5px] transition-colors ${
-                section === item.key ? "bg-ink text-paper" : "text-ink-soft hover:bg-paper-deep"
-              }`}
-            >
-              {item.label}
-            </button>
-          ))}
+          <Tabs
+            value={section}
+            onValueChange={(v) => setSection(v as Section)}
+            className="flex-none"
+          >
+            <TabsList className="flex h-auto gap-1 rounded-none bg-transparent p-0 group-data-horizontal/tabs:h-auto">
+              {SECTIONS.map((item) => (
+                <TabsTrigger
+                  key={item.key}
+                  value={item.key}
+                  className="flex-none rounded-full px-4 py-2 text-[13.5px] text-ink-soft hover:bg-paper-deep data-active:bg-ink data-active:text-paper"
+                >
+                  {item.label}
+                </TabsTrigger>
+              ))}
+            </TabsList>
+          </Tabs>
           {/* 学习数据是「看结果」不是「切分区」，所以用描边按钮和上面三个页签区分开 */}
           <Link
             href="/vocab/stats"

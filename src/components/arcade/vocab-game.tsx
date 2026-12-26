@@ -2,15 +2,17 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { IconSpeaker } from "@/components/icons";
-import Link from "next/link";
+import { Link } from "next-view-transitions";
 import { apiFetch } from "@/lib/api-client";
 import type { VocabItem, VocabQueue } from "@/lib/types";
 import { speakText, VOCAB_RATE, prefetchSpeech } from "@/lib/pronounce";
 import type { PoolWord } from "./word-pool";
 import { ComboBurst, GameHud, StarRow } from "./game-hud";
+import { GameLoading } from "./match-ui";
 import { praiseFor, PRAISE_LINES } from "@/lib/praise";
 import { createVoiceQueue, sleep } from "@/lib/voice-queue";
 
+import { Button } from "@/components/ui/button";
 /**
  * 趣味背单词：释义四选一闯关。
  *
@@ -441,7 +443,7 @@ export function VocabGame() {
 
   if (phase === "loading") {
     return (
-      <div className="card-soft mt-5 p-10 text-center text-[13px] text-ink-mute">正在按优先级取词…</div>
+      <GameLoading text="正在按优先级取词…" />
     );
   }
 
@@ -449,13 +451,13 @@ export function VocabGame() {
     return (
       <div className="card-soft mt-5 p-8 text-center">
         <p className="text-[13.5px] text-wrong">{errorText || "加载失败"}</p>
-        <button
+        <Button variant="bare" size="auto"
           type="button"
           onClick={() => void load()}
           className="mt-4 rounded-full bg-ink px-5 py-2 text-[13px] text-paper"
         >
           重试
-        </button>
+        </Button>
       </div>
     );
   }
@@ -536,13 +538,13 @@ export function VocabGame() {
         )}
 
         <div className="mt-6 flex flex-wrap gap-3">
-          <button
+          <Button variant="bare" size="auto"
             type="button"
             onClick={() => void load()}
             className="rounded-full bg-ink px-5 py-2.5 text-[13px] text-paper transition-opacity hover:opacity-85"
           >
             再来一关
-          </button>
+          </Button>
           <Link
             href="/vocab/stats"
             className="rounded-full bg-tint-jade px-5 py-2.5 text-[13px] text-jade-ink transition-opacity hover:opacity-90"

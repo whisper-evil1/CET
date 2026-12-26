@@ -69,7 +69,7 @@ try {
     const r3 = await fetch(BASE + "/");
     const t3 = r3.headers.get("content-type") || "";
     const b3 = await r3.text();
-    const p3 = r3.status === 200 && /text\/html/.test(t3) && /正在启动\s*·\s*左文右题/.test(b3);
+    const p3 = r3.status === 200 && /text\/html/.test(t3) && /正在启动\s*·\s*阅栈 AI/.test(b3);
     results.push({ name: "文档请求 → 引导页 HTML", pass: !!p3 });
     console.log(`GET / -> ${r3.status} ${t3} bootPage=${p3}`);
   }

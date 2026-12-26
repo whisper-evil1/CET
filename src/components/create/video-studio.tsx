@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import Link from "next/link";
+import { Link } from "next-view-transitions";
 import { apiFetch } from "@/lib/api-client";
 import { withSharecode } from "@/lib/share-code";
 import { generateVideo, MODE_LABEL, warmUpCloud, type GenMode } from "@/lib/creation-client";
@@ -19,6 +19,8 @@ import {
   type VideoTone,
 } from "@/lib/creation";
 
+import { Textarea } from "@/components/ui/textarea";
+import { Button } from "@/components/ui/button";
 /**
  * 短视频出海工作台。
  *
@@ -507,48 +509,48 @@ export function VideoStudio({ workId }: { workId?: string }) {
                   src={`${videoUrl}#t=0.1`}
                   className="mt-2 max-h-[220px] w-full rounded-[10px] border border-line bg-black"
                 />
-                <button
+                <Button variant="bare" size="auto"
                   type="button"
                   onClick={() => setVideoPreviewKind("source")}
                   className="mt-2 w-full rounded-full border border-line px-3 py-1.5 text-[11.5px] text-ink-soft transition-colors hover:border-accent hover:text-accent"
                 >
                   放大预览原片
-                </button>
+                </Button>
               </>
             )}
           </div>
         )}
 
-        <textarea
+        <Textarea
           value={source}
           onChange={(e) => setSource(e.target.value.slice(0, MAX_SOURCE_CHARS))}
           rows={9}
           placeholder="粘贴一条中文口播稿/文案，一次建议 100–600 字。"
-          className="mt-2 w-full resize-y rounded-[11px] border border-line bg-surface px-3.5 py-3 text-[13.5px] leading-[1.85] text-ink outline-none transition-colors placeholder:text-ink-mute/60 focus:border-accent"
+          className="field-sizing-fixed min-h-0 mt-2 w-full resize-y rounded-[11px] border border-line bg-surface px-3.5 py-3 text-[13.5px] leading-[1.85] text-ink outline-none transition-colors placeholder:text-ink-mute/60 focus:border-accent"
         />
 
         {/* 需求描述：随报告一起导出，供剪辑时对照 */}
         <label htmlFor="video-need" className="mt-3 block text-[11px] tracking-[0.14em] text-ink-mute uppercase">
           需求描述（可选，写进报告）
         </label>
-        <textarea
+        <Textarea
           id="video-need"
           value={needText}
           onChange={(e) => setNeedText(e.target.value.slice(0, 2000))}
           rows={2}
           placeholder="例如：面向海外美食博主，突出成都火锅的仪式感，避免夸张承诺"
-          className="mt-1.5 w-full resize-y rounded-[11px] border border-line bg-surface px-3.5 py-2.5 text-[12.5px] leading-[1.75] text-ink outline-none transition-colors placeholder:text-ink-mute/60 focus:border-accent"
+          className="field-sizing-fixed min-h-0 mt-1.5 w-full resize-y rounded-[11px] border border-line bg-surface px-3.5 py-2.5 text-[12.5px] leading-[1.75] text-ink outline-none transition-colors placeholder:text-ink-mute/60 focus:border-accent"
         />
 
         <div className="mt-2 flex flex-wrap items-center gap-2">
-          <button
+          <Button variant="bare" size="auto"
             type="button"
             onClick={() => setSource(SAMPLE)}
             className="rounded-full border border-line px-3 py-1 text-[11.5px] text-ink-soft transition-colors hover:border-accent hover:text-accent"
           >
             填入示例（成都火锅）
-          </button>
-          <button
+          </Button>
+          <Button variant="bare" size="auto"
             type="button"
             onClick={() => {
               setSource("");
@@ -560,7 +562,7 @@ export function VideoStudio({ workId }: { workId?: string }) {
             className="rounded-full border border-line px-3 py-1 text-[11.5px] text-ink-mute transition-colors hover:text-ink"
           >
             清空
-          </button>
+          </Button>
         </div>
 
         <div className="mt-4 space-y-3">
@@ -677,28 +679,28 @@ export function VideoStudio({ workId }: { workId?: string }) {
                 </p>
               </div>
               <div className="flex flex-wrap gap-2">
-                <button
+                <Button variant="bare" size="auto"
                   type="button"
                   onClick={() => setPreviewOpen(true)}
                   className="rounded-full border border-accent px-3 py-1.5 text-[11.5px] text-accent transition-colors hover:bg-accent-soft"
                 >
                   预览 / 存 PDF
-                </button>
-                <button
+                </Button>
+                <Button variant="bare" size="auto"
                   type="button"
                   onClick={() => void copyAll()}
                   className="rounded-full border border-line px-3 py-1.5 text-[11.5px] text-ink-soft transition-colors hover:border-accent hover:text-accent"
                 >
                   {copied ? "已复制" : "复制全稿"}
-                </button>
-                <button
+                </Button>
+                <Button variant="bare" size="auto"
                   type="button"
                   onClick={() => void save()}
                   className="rounded-full bg-ink px-3 py-1.5 text-[11.5px] text-paper"
                 >
                   保存
-                </button>
-                <button
+                </Button>
+                <Button variant="bare" size="auto"
                   type="button"
                   onClick={() => void exportMp4("dub")}
                   disabled={muxing || exporting}
@@ -706,8 +708,8 @@ export function VideoStudio({ workId }: { workId?: string }) {
                   className="rounded-full bg-ink px-3 py-1.5 text-[11.5px] text-paper transition-opacity hover:opacity-90 disabled:opacity-50"
                 >
                   {muxing ? "配音渲染中…（可能需要几分钟）" : "英文配音成片"}
-                </button>
-                <button
+                </Button>
+                <Button variant="bare" size="auto"
                   type="button"
                   onClick={() => void exportMp4()}
                   disabled={muxing || exporting}
@@ -715,8 +717,8 @@ export function VideoStudio({ workId }: { workId?: string }) {
                   className="rounded-full bg-accent px-3 py-1.5 text-[11.5px] text-paper transition-opacity hover:opacity-90 disabled:opacity-50"
                 >
                   字幕视频 MP4
-                </button>
-                <button
+                </Button>
+                <Button variant="bare" size="auto"
                   type="button"
                   onClick={() => void exportMp4("soft")}
                   disabled={muxing || exporting}
@@ -724,38 +726,38 @@ export function VideoStudio({ workId }: { workId?: string }) {
                   className="rounded-full border border-line px-3 py-1.5 text-[11.5px] text-ink-soft transition-colors hover:border-accent hover:text-accent disabled:opacity-50"
                 >
                   软字幕版
-                </button>
-                <button
+                </Button>
+                <Button variant="bare" size="auto"
                   type="button"
                   onClick={() => void exportReport()}
                   disabled={exporting}
                   className="rounded-full border border-line px-3 py-1.5 text-[11.5px] text-ink-soft transition-colors hover:border-accent hover:text-accent disabled:opacity-50"
                 >
                   {exporting ? "导出中…" : "导出报告 Word"}
-                </button>
-                <button
+                </Button>
+                <Button variant="bare" size="auto"
                   type="button"
                   onClick={() => void exportSubs("srt")}
                   disabled={exporting}
                   className="rounded-full border border-line px-3 py-1.5 text-[11.5px] text-ink-soft transition-colors hover:border-accent hover:text-accent disabled:opacity-50"
                 >
                   字幕 .srt
-                </button>
-                <button
+                </Button>
+                <Button variant="bare" size="auto"
                   type="button"
                   onClick={() => void exportSubs("vtt")}
                   disabled={exporting}
                   className="rounded-full border border-line px-3 py-1.5 text-[11.5px] text-ink-soft transition-colors hover:border-accent hover:text-accent disabled:opacity-50"
                 >
                   字幕 .vtt
-                </button>
-                <button
+                </Button>
+                <Button variant="bare" size="auto"
                   type="button"
                   onClick={download}
                   className="rounded-full border border-line px-3 py-1.5 text-[11.5px] text-ink-soft transition-colors hover:border-accent hover:text-accent"
                 >
                   导出 .md
-                </button>
+                </Button>
               </div>
             </div>
 
@@ -769,13 +771,13 @@ export function VideoStudio({ workId }: { workId?: string }) {
                         ? "软字幕轨 · 可开关"
                         : "字幕已烧录进画面 · 保留原声"}
                   </p>
-                  <button
+                  <Button variant="bare" size="auto"
                     type="button"
                     onClick={() => setVideoPreviewKind("result")}
                     className="rounded-full border border-accent px-3 py-1 text-[11px] text-accent transition-colors hover:bg-accent-soft"
                   >
                     大窗预览成片
-                  </button>
+                  </Button>
                 </div>
                 <video
                   controls
@@ -904,20 +906,20 @@ export function VideoStudio({ workId }: { workId?: string }) {
           <div className="novel-preview-bar no-print">
             <span className="text-[12px] text-ink-soft">预览 · 排版即报告导出样式</span>
             <div className="flex gap-2">
-              <button
+              <Button variant="bare" size="auto"
                 type="button"
                 onClick={() => window.print()}
                 className="rounded-full bg-ink px-4 py-1.5 text-[12px] text-paper"
               >
                 打印 / 存为 PDF
-              </button>
-              <button
+              </Button>
+              <Button variant="bare" size="auto"
                 type="button"
                 onClick={() => setPreviewOpen(false)}
                 className="rounded-full border border-line px-4 py-1.5 text-[12px] text-ink-soft"
               >
                 关闭
-              </button>
+              </Button>
             </div>
           </div>
           <div className="novel-preview-scroll">

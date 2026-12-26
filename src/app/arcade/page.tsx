@@ -1,4 +1,4 @@
-import Link from "next/link";
+import { Link } from "next-view-transitions";
 import { SiteHeader } from "@/components/site-header";
 import { auth } from "@/lib/auth";
 import { loadVocabAnalytics, type VocabAnalytics } from "@/lib/vocab-analytics";

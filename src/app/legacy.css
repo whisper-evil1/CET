@@ -309,7 +309,7 @@ html[data-css-fallback] textarea {
   width: 100%;
 }
 
-/* ---------- 练习页：左文右题 ---------- */
+/* ---------- 练习页：双栏对照 ---------- */
 /* 两栏在小屏本来就该堆叠，这里只保证两栏能各自滚动、不被挤成一行 */
 html[data-css-fallback] article,
 html[data-css-fallback] [class*="overflow-y"],

@@ -4,7 +4,12 @@ import { useMemo, useState } from "react";
 import { delJson, patchJson } from "@/lib/api-client";
 import { VOCAB_RATE } from "@/lib/pronounce";
 import type { VocabItem, VocabQueue } from "@/lib/types";
+import { useConfirm } from "@/components/ui/confirm-dialog";
+import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 
+import { Input } from "@/components/ui/input";
+import { Button } from "@/components/ui/button";
+import { BookOpen, Brain, Headphones, Layers } from "lucide-react";
 type Props = {
   tab: "learning" | "mastered";
   sort: "recent" | "priority";
@@ -50,6 +55,7 @@ export function WordListView({
   onStartReview,
   onStartStory,
 }: Props) {
+  const { confirm, dialog } = useConfirm();
   const [query, setQuery] = useState("");
 
   const filtered = useMemo(() => {
@@ -73,7 +79,14 @@ export function WordListView({
   };
 
   const removeWord = async (word: string) => {
-    if (!window.confirm(`从生词本移除 "${word}"？`)) return;
+    if (
+      !(await confirm({
+        title: `从生词本移除 “${word}”？`,
+        description: "移除后不会再出现在复习队列里，需要的话可以重新点词加入。",
+        confirmText: "移除",
+      }))
+    )
+      return;
     await delJson("/api/vocab", { word });
     void onMutate();
   };
@@ -92,47 +105,47 @@ export function WordListView({
     <div>
       {/* 学习中 / 已掌握 + 排序 */}
       <div className="flex flex-wrap items-center justify-between gap-2 pt-4">
-        <div className="flex gap-1">
-          {(
-            [
-              { key: "learning" as const, label: `学习中 ${tab === "learning" ? words.length : ""}` },
-              { key: "mastered" as const, label: `已掌握 ${tab === "mastered" ? words.length : ""}` },
-            ]
-          ).map((item) => (
-            <button
-              key={item.key}
-              type="button"
-              onClick={() => onTabChange(item.key)}
-              className={`rounded-full px-4 py-2 text-[13.5px] transition-colors ${
-                tab === item.key ? "bg-ink text-paper" : "text-ink-soft hover:bg-paper-deep"
-              }`}
+        <Tabs
+          value={tab}
+          onValueChange={(v) => onTabChange(v as "learning" | "mastered")}
+          className="flex-none"
+        >
+          <TabsList className="flex h-auto gap-1 rounded-none bg-transparent p-0 group-data-horizontal/tabs:h-auto">
+            <TabsTrigger
+              value="learning"
+              className="flex-none rounded-full px-4 py-2 text-[13.5px] text-ink-soft hover:bg-paper-deep data-active:bg-ink data-active:text-paper"
             >
-              {item.label}
-            </button>
-          ))}
-        </div>
+              学习中 {tab === "learning" ? words.length : ""}
+            </TabsTrigger>
+            <TabsTrigger
+              value="mastered"
+              className="flex-none rounded-full px-4 py-2 text-[13.5px] text-ink-soft hover:bg-paper-deep data-active:bg-ink data-active:text-paper"
+            >
+              已掌握 {tab === "mastered" ? words.length : ""}
+            </TabsTrigger>
+          </TabsList>
+        </Tabs>
 
-        <div className="flex items-center gap-1 text-[12.5px]">
-          {(
-            [
-              { key: "recent" as const, label: "最近添加" },
-              { key: "priority" as const, label: "优先级" },
-            ]
-          ).map((item) => (
-            <button
-              key={item.key}
-              type="button"
-              onClick={() => onSortChange(item.key)}
-              className={`rounded-full px-3 py-1.5 transition-colors ${
-                sort === item.key
-                  ? "bg-paper-deep text-ink"
-                  : "text-ink-mute hover:text-ink-soft"
-              }`}
+        <Tabs
+          value={sort}
+          onValueChange={(v) => onSortChange(v as "recent" | "priority")}
+          className="flex-none text-[12.5px]"
+        >
+          <TabsList className="flex h-auto gap-1 rounded-none bg-transparent p-0 group-data-horizontal/tabs:h-auto">
+            <TabsTrigger
+              value="recent"
+              className="flex-none rounded-full px-3 py-1.5 text-[12.5px] text-ink-mute hover:text-ink-soft data-active:bg-paper-deep data-active:text-ink"
             >
-              {item.label}
-            </button>
-          ))}
-        </div>
+              最近添加
+            </TabsTrigger>
+            <TabsTrigger
+              value="priority"
+              className="flex-none rounded-full px-3 py-1.5 text-[12.5px] text-ink-mute hover:text-ink-soft data-active:bg-paper-deep data-active:text-ink"
+            >
+              优先级
+            </TabsTrigger>
+          </TabsList>
+        </Tabs>
       </div>
 
       {dueBadge && words.length > 0 && (
@@ -150,7 +163,7 @@ export function WordListView({
           onClick={onStartReview}
           className="group mt-3 flex w-full items-center gap-3 rounded-[12px] border border-line bg-paper-deep/50 px-4 py-3 text-left transition-colors hover:border-accent"
         >
-          <span aria-hidden="true" className="text-[19px]">🧠</span>
+          <Brain size={19} className="shrink-0 text-ink-mute" aria-hidden />
           <span className="min-w-0 flex-1">
             <span className="block text-[15px] font-medium text-ink">
               背单词 · 连对 3 次才算过
@@ -174,7 +187,7 @@ export function WordListView({
           onClick={onStartStory}
           className="group mt-3 flex w-full items-center gap-3 rounded-[12px] border border-line bg-paper-deep/50 px-4 py-3 text-left transition-colors hover:border-accent"
         >
-          <span aria-hidden="true" className="text-[19px]">📖</span>
+          <BookOpen size={19} className="shrink-0 text-ink-mute" aria-hidden />
           <span className="min-w-0 flex-1">
             <span className="block text-[15px] font-medium text-ink">
               单词串故事 · 边读边记
@@ -190,12 +203,12 @@ export function WordListView({
       {/* 搜索框 */}
       {words.length > 0 && (
         <div className="mt-3">
-          <input
+          <Input
             type="text"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             placeholder="搜索单词或释义…"
-            className="w-full rounded-[8px] border border-line bg-surface px-4 py-2.5 text-[14.5px] text-ink outline-none transition-colors placeholder:text-ink-mute/60 focus:border-accent"
+            className="w-full rounded-[8px] border border-line bg-surface px-4 py-2.5 text-[14.5px] text-ink outline-none transition-colors placeholder:text-ink-mute/60 focus:border-accent h-auto"
           />
         </div>
       )}
@@ -227,14 +240,14 @@ export function WordListView({
           {filtered.map((word) => (
             <li key={word.id} data-vl-row="" className="flex items-start gap-3.5 py-[18px]">
               {/* 发音 */}
-              <button
+              <Button variant="bare" size="auto"
                 type="button"
                 onClick={() => speak(word.word)}
                 aria-label={`朗读 ${word.word}`}
                 className="mt-0.5 h-9 w-9 shrink-0 rounded-full border border-line text-[14px] text-ink-soft transition-colors hover:border-accent hover:text-accent"
               >
                 🔊
-              </button>
+              </Button>
 
               {/* 单词 + 释义（全部直接可见） */}
               <div className="min-w-0 flex-1">
@@ -311,25 +324,26 @@ export function WordListView({
               onClick={onStartFlash}
               className="min-h-[46px] flex-1 rounded-[10px] bg-ink py-3 text-[13.5px] font-medium text-paper transition-opacity hover:opacity-90"
             >
-              🎴 刷词
+              <Layers className="inline size-4" aria-hidden /> 刷词
             </button>
             <button
               type="button"
               onClick={onStartReview}
               className="min-h-[46px] flex-1 rounded-[10px] border border-accent/55 bg-accent/[0.06] py-3 text-[13.5px] font-medium text-accent transition-colors hover:bg-accent/10"
             >
-              🧠 背单词
+              <Brain className="inline size-4" aria-hidden /> 背单词
             </button>
             <button
               type="button"
               onClick={onStartAudio}
               className="min-h-[46px] flex-1 rounded-[10px] border border-line py-3 text-[13.5px] font-medium text-ink-soft transition-colors hover:border-accent hover:text-accent"
             >
-              🎧 随身听
+              <Headphones className="inline size-4" aria-hidden /> 随身听
             </button>
           </div>
         </div>
       )}
+      {dialog}
     </div>
   );
 }

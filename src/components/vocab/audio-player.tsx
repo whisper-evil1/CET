@@ -5,7 +5,16 @@ import { postJson } from "@/lib/api-client";
 import { canPronounce, speakText, stopSpeaking } from "@/lib/pronounce";
 import type { VocabItem } from "@/lib/types";
 import { WordStoryPlayer } from "./word-story-player";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 
+import { Button } from "@/components/ui/button";
+import { BookOpen, Headphones } from "lucide-react";
 type Props = {
   words: VocabItem[];
   onExit: () => void;
@@ -56,8 +65,22 @@ function PanelTabs({ panel, onChange }: { panel: Panel; onChange: (p: Panel) => 
     <div className="mx-auto flex max-w-[720px] items-center gap-1 px-5 pt-4">
       {(
         [
-          { key: "words" as const, label: "🎧 单词连播" },
-          { key: "story" as const, label: "📖 故事串联" },
+          {
+            key: "words" as const,
+            label: (
+              <>
+                <Headphones className="inline size-3.5" aria-hidden /> 单词连播
+              </>
+            ),
+          },
+          {
+            key: "story" as const,
+            label: (
+              <>
+                <BookOpen className="inline size-3.5" aria-hidden /> 故事串联
+              </>
+            ),
+          },
         ]
       ).map((tab) => (
         <button
@@ -334,36 +357,48 @@ function WordLoopPlayer({ words, onExit }: { words: VocabItem[]; onExit: () => v
             ))}
           </div>
 
-          <label className="flex items-center gap-1 text-ink-mute">
+          <label className="flex items-center gap-1.5 text-ink-mute">
             语速
-            <select
-              value={rate}
-              onChange={(e) => setRate(Number(e.target.value))}
-              className="rounded border border-line bg-surface px-1.5 py-0.5 text-[12px] text-ink"
-            >
-              {RATE_OPTIONS.map((r) => (
-                <option key={r} value={r}>{r}x</option>
-              ))}
-            </select>
+            <Select value={String(rate)} onValueChange={(v) => setRate(Number(v))}>
+              <SelectTrigger
+                size="sm"
+                className="h-7 w-[68px] rounded-md border-line bg-surface px-2 text-[12px] text-ink"
+              >
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                {RATE_OPTIONS.map((r) => (
+                  <SelectItem key={r} value={String(r)} className="text-[12px]">
+                    {r}x
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
           </label>
 
-          <label className="flex items-center gap-1 text-ink-mute">
+          <label className="flex items-center gap-1.5 text-ink-mute">
             停顿
-            <select
-              value={pauseSec}
-              onChange={(e) => setPauseSec(Number(e.target.value))}
-              className="rounded border border-line bg-surface px-1.5 py-0.5 text-[12px] text-ink"
-            >
-              {PAUSE_OPTIONS.map((s) => (
-                <option key={s} value={s}>{s}s</option>
-              ))}
-            </select>
+            <Select value={String(pauseSec)} onValueChange={(v) => setPauseSec(Number(v))}>
+              <SelectTrigger
+                size="sm"
+                className="h-7 w-[68px] rounded-md border-line bg-surface px-2 text-[12px] text-ink"
+              >
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                {PAUSE_OPTIONS.map((s) => (
+                  <SelectItem key={s} value={String(s)} className="text-[12px]">
+                    {s}s
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
           </label>
         </div>
 
         {/* 播放按钮组 */}
         <div className="flex items-center justify-center gap-4">
-          <button
+          <Button variant="bare" size="auto"
             type="button"
             onClick={goPrev}
             disabled={index === 0}
@@ -371,29 +406,29 @@ function WordLoopPlayer({ words, onExit }: { words: VocabItem[]; onExit: () => v
             aria-label="上一个"
           >
             ⏮
-          </button>
+          </Button>
 
           {playState === "idle" ? (
-            <button
+            <Button variant="bare" size="auto"
               type="button"
               onClick={startPlaying}
               className="h-14 w-14 rounded-full bg-ink text-[20px] text-paper transition-opacity hover:opacity-90"
               aria-label="开始播放"
             >
               ▶
-            </button>
+            </Button>
           ) : (
-            <button
+            <Button variant="bare" size="auto"
               type="button"
               onClick={togglePause}
               className="h-14 w-14 rounded-full bg-ink text-[20px] text-paper transition-opacity hover:opacity-90"
               aria-label={playState === "playing" ? "暂停" : "继续"}
             >
               {playState === "playing" ? "⏸" : "▶"}
-            </button>
+            </Button>
           )}
 
-          <button
+          <Button variant="bare" size="auto"
             type="button"
             onClick={goNext}
             disabled={index >= words.length - 1}
@@ -401,7 +436,7 @@ function WordLoopPlayer({ words, onExit }: { words: VocabItem[]; onExit: () => v
             aria-label="下一个"
           >
             ⏭
-          </button>
+          </Button>
         </div>
 
         {/* 这个我认识 */}

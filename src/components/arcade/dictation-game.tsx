@@ -6,6 +6,7 @@ import { DICTATION_SENTENCES, type DictationSentence } from "./dictation-data";
 import { speech, type SpeechLine } from "@/lib/speech";
 import { useSpeech } from "@/components/practice/listening-player";
 
+import { Textarea } from "@/components/ui/textarea";
 /**
  * 听写填空（新关卡）。
  *
@@ -267,7 +268,7 @@ export function DictationGame() {
           </span>
         </p>
 
-        <textarea
+        <Textarea
           ref={inputRef}
           value={typed}
           onChange={(event) => setTyped(event.target.value)}
@@ -280,7 +281,7 @@ export function DictationGame() {
           }}
           rows={3}
           placeholder="听到什么就写什么，标点、大小写不计分"
-          className="mt-3 w-full resize-none rounded-[8px] border border-line bg-paper px-3 py-2.5 text-[14px] leading-[1.8] text-ink outline-none focus:border-accent"
+          className="field-sizing-fixed min-h-0 mt-3 w-full resize-none rounded-[8px] border border-line bg-paper px-3 py-2.5 text-[14px] leading-[1.8] text-ink outline-none focus:border-accent"
           readOnly={Boolean(verdict)}
         />
 

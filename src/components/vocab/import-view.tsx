@@ -4,6 +4,7 @@ import { useState } from "react";
 import { postJson } from "@/lib/api-client";
 import type { Definition, ImportResult } from "@/lib/types";
 
+import { Textarea } from "@/components/ui/textarea";
 type Props = { onImported: () => void };
 
 type IncomingWord = { word: string; definitions?: Definition[] };
@@ -137,7 +138,7 @@ export function ImportView({ onImported }: Props) {
         一次最多 800 个词。
       </p>
 
-      <textarea
+      <Textarea
         value={text}
         onChange={(e) => {
           setText(e.target.value);
@@ -147,7 +148,7 @@ export function ImportView({ onImported }: Props) {
         rows={9}
         spellCheck={false}
         placeholder={"abandon\t放弃\nambiguous  adj. 模糊的\ntake into account 把…考虑在内"}
-        className="mt-3 w-full resize-y rounded-[10px] border border-line bg-surface px-3.5 py-3 font-mono text-[13px] leading-[1.7] text-ink outline-none transition-colors placeholder:text-ink-mute/50 focus:border-accent"
+        className="field-sizing-fixed min-h-0 mt-3 w-full resize-y rounded-[10px] border border-line bg-surface px-3.5 py-3 font-mono text-[13px] leading-[1.7] text-ink outline-none transition-colors placeholder:text-ink-mute/50 focus:border-accent"
       />
 
       <div className="mt-3 flex flex-wrap items-center gap-2">

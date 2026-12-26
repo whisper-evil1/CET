@@ -24,9 +24,9 @@ import styles from "./boot-splash.module.css";
  */
 const DURATION = 820;
 
-/** 进度 → 文案。保留原作的三句，只是不再对应真实构建阶段 */
+/** 进度 → 文案。顺着「摊开试卷」这一幕往下说，不用技术词 */
 function phaseOf(pct: number) {
-  if (pct >= 88) return "马上翻到第一页";
+  if (pct >= 88) return "题也摆好了，进去吧";
   if (pct >= 45) return "正在铺开真题卷";
   return "正在把台灯拧亮";
 }
@@ -275,8 +275,20 @@ export function BootSplash() {
           </div>
         </div>
 
-        <p className={styles.mark}>左文右题</p>
+        <p className={styles.mark}>阅栈 AI</p>
         <p className={styles.status}>{phaseOf(pct)}</p>
+        {/*
+          一句话把「阅栈 AI」讲出来。原作只到品牌名就结束了，
+          但这是冷启动的第一屏 —— 第一次来的人此刻还不知道这是个什么站。
+          不加副标题，加一行对仗短句：左 … 右 …，恰好也是产品结构本身。
+        */}
+        <p className={styles.tagline}>
+          <span>左文章</span>
+          <span className={styles.taglineDot} aria-hidden="true" />
+          <span>右题目</span>
+          <span className={styles.taglineDot} aria-hidden="true" />
+          <span>各滚各的</span>
+        </p>
       </div>
     </div>
   );

@@ -7,6 +7,8 @@ import { makeAnswerLabeler } from "@/lib/reading-task";
 import type { AnswerEntry } from "@/stores/practice";
 import { AnalysisPanel } from "./analysis-panel";
 
+import { Button } from "@/components/ui/button";
+import { Bot, MessageSquareText } from "lucide-react";
 type Props = {
   task: ReadingTask;
   questions: PracticeQuestion[];
@@ -388,7 +390,7 @@ export function ReadingPane({
                         不拦截冒泡的话：按钮先打开抽屉，事件再冒到 li → goTo() 会把 drawer
                         重置成 null，同一帧内抽屉开了又关，表现出来就是「点了没反应」。
                       */}
-                      <button
+                      <Button variant="bare" size="auto"
                         type="button"
                         onClick={(event) => {
                           event.stopPropagation();
@@ -396,9 +398,9 @@ export function ReadingPane({
                         }}
                         className="rounded-full border border-line px-3 py-1 text-[11.5px] text-ink-soft hover:border-accent hover:text-accent"
                       >
-                        🤖 问 AI
-                      </button>
-                      <button
+                        <Bot className="size-3.5" aria-hidden /> 问 AI
+                      </Button>
+                      <Button variant="bare" size="auto"
                         type="button"
                         onClick={(event) => {
                           event.stopPropagation();
@@ -406,8 +408,8 @@ export function ReadingPane({
                         }}
                         className="rounded-full border border-line px-3 py-1 text-[11.5px] text-ink-soft hover:border-accent hover:text-accent"
                       >
-                        💬 笔记
-                      </button>
+                        <MessageSquareText className="size-3.5" aria-hidden /> 笔记
+                      </Button>
                     </div>
                   </div>
                 )}
@@ -432,7 +434,7 @@ export function ReadingPane({
         <span className="hidden font-mono text-[11px] text-ink-mute sm:block">
           ↑↓ 切题 · 1–{Math.max(4, task.letters.length)} 选项 · Space 解析
         </span>
-        <button
+        <Button variant="bare" size="auto"
           type="button"
           onClick={onSubmitAll}
           disabled={submitting || answeredCount === 0}
@@ -440,7 +442,7 @@ export function ReadingPane({
         >
           {submitting ? "判分中…" : graded ? "重新交卷" : "交卷判分"}
           <kbd className="ml-2 hidden font-mono text-[10px] opacity-60 sm:inline">Enter</kbd>
-        </button>
+        </Button>
       </div>
     </section>
   );

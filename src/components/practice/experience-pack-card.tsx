@@ -5,6 +5,7 @@ import useSWR from "swr";
 import { postJson, swrFetcher } from "@/lib/api-client";
 import type { ExperiencePack } from "@/lib/types";
 
+import { CircleCheck, Lightbulb, Pin, TriangleAlert } from "lucide-react";
 type Props = { questionId: string };
 type Resp = { pack: ExperiencePack | null };
 
@@ -61,18 +62,18 @@ export function ExperiencePackCard({ questionId }: Props) {
       {pack && (
         <div className="mt-2.5 space-y-2.5 text-[12.5px] leading-[1.7] text-ink-soft">
           <div className="rounded-[8px] bg-accent-soft px-3 py-2">
-            <span className="mr-1 font-medium text-accent">💡 这题的坑</span>
+            <span className="mr-1 font-medium text-accent"><Lightbulb className="mr-1 inline size-3.5" aria-hidden />这题的坑</span>
             {pack.pitfall}
           </div>
 
           <div>
-            <p className="font-medium text-ink">✅ 正确思路</p>
+            <p className="font-medium text-ink"><CircleCheck className="mr-1 inline size-3.5 text-correct" aria-hidden />正确思路</p>
             <p className="mt-0.5 whitespace-pre-wrap">{pack.correctApproach}</p>
           </div>
 
           {pack.commonMistakes.length > 0 && (
             <div>
-              <p className="font-medium text-ink">📌 常错原因</p>
+              <p className="font-medium text-ink"><Pin className="mr-1 inline size-3.5" aria-hidden />常错原因</p>
               <ul className="mt-0.5 list-disc space-y-0.5 pl-4">
                 {pack.commonMistakes.map((item, index) => (
                   <li key={index}>{item}</li>
@@ -83,7 +84,7 @@ export function ExperiencePackCard({ questionId }: Props) {
 
           {pack.keyVocab.length > 0 && (
             <div>
-              <p className="font-medium text-ink">⚠️ 高频生词</p>
+              <p className="font-medium text-ink"><TriangleAlert className="mr-1 inline size-3.5" aria-hidden />高频生词</p>
               <div className="mt-1 flex flex-wrap gap-1.5">
                 {pack.keyVocab.map((word, index) => (
                   <span

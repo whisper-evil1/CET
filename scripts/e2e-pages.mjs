@@ -61,7 +61,8 @@ const FAIL_MARKERS = ["Application error", "服务器开小差了", "missing req
 async function judge(name, path, { allowRedirect = false, expectLoginRedirect = false, expect = null } = {}) {
   let r = await req(path);
 
-  if (r.status >= 300 && r.status < 400) {
+  let hops = 0;
+  while (r.status >= 300 && r.status < 400 && hops < 4) {
     const to = r.location;
     const sameSite = to.startsWith("/") || to.startsWith(BASE);
     if (expectLoginRedirect && /\/login/.test(to)) {
@@ -72,8 +73,9 @@ async function judge(name, path, { allowRedirect = false, expectLoginRedirect = 
       check(name, false, `HTTP ${r.status} → ${to || "(无 location)"}，非预期跳转`);
       return;
     }
-    // 同站重定向是应用自身设计（例如 /cet4 → /?level=CET4），跟进去再判
+    // 同站重定向是应用自身设计（例如 /cet4 → /?level=CET4 → /login?level=CET4），跟进去再判
     r = await req(to);
+    hops += 1;
   }
 
   if (r.status !== 200) {
@@ -88,7 +90,7 @@ async function judge(name, path, { allowRedirect = false, expectLoginRedirect = 
   }
 
   const title = r.text.match(/<title>([^<]*)<\/title>/)?.[1] ?? "";
-  const hasChrome = /左文右题|CET/.test(r.text);
+  const hasChrome = /阅栈 AI|ReadStack|CET/.test(r.text);
   const sizeOk = r.text.length > 3000;
   const typeOk = /text\/html/.test(r.type);
   // expect：这条路由独有的正文标记。没有它就变成「只要不报错就算过」，
@@ -135,12 +137,12 @@ async function main() {
     check("平台 sharecode 握手", boot.status === 200, `HTTP ${boot.status}`);
   }
 
-  // 先看未登录状态：公开页应可访问，受保护页应跳登录
+  // 先看未登录状态：产品已改为默认进登录页（首页/四级/六级未登录都跳 /login），受保护页同样跳登录
   console.log("\n[未登录]");
-  await judge("首页 /", "/");
+  await judge("首页 /", "/", { expectLoginRedirect: true });
   await judge("登录页 /login", "/login");
-  await judge("四级列表 /cet4", "/cet4", { allowRedirect: true });
-  await judge("六级列表 /cet6", "/cet6", { allowRedirect: true });
+  await judge("四级列表 /cet4", "/cet4", { allowRedirect: true, expectLoginRedirect: true });
+  await judge("六级列表 /cet6", "/cet6", { allowRedirect: true, expectLoginRedirect: true });
   await judge("受保护页 /profile", "/profile", { expectLoginRedirect: true });
 
   // v2.3 新增：闯关与创作平台未登录时也要「能看见门」，不能白屏或落错误边界。

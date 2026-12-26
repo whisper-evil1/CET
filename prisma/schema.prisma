@@ -40,6 +40,7 @@ model User {
   signIns   SignIn[]
   loginDays LoginDay[]
   books     WordBook[]
+  classMembers ClassMember[]
 }
 
 model Paper {
@@ -414,4 +415,86 @@ model Creation {
   updatedAt  DateTime @updatedAt
 
   @@index([userId, kind, updatedAt])
+}
+
+/* ==================================================================
+   v3.0 班级管理 —— 管理员把学生编成班级，对整班学情做聚合与 AI 诊断
+   ================================================================== */
+
+/// 班级。一个管理员可以建多个班；name 唯一约束在应用层做（按 createdBy 校验），
+/// 这里只保证同一创建者下不重名（SQLite 部分索引不好表达，用 @@unique 兜住）。
+model ClassRoom {
+  id          String   @id @default(cuid())
+  name        String
+  /// 年级 / 学期 / 备注，只作展示与归档
+  grade       String?
+  note        String?
+  /// 创建者（管理员）的 userId；班级归属以此为准，换管理员不受影响
+  createdBy   String
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  members ClassMember[]
+  reports ClassReport[]
+
+  @@unique([createdBy, name])
+  @@index([createdBy])
+}
+
+/// 班级成员。一个学生只能进一个班（unique userId），避免跨班重复计数。
+model ClassMember {
+  id        String   @id @default(cuid())
+  classId   String
+  classRoom ClassRoom @relation(fields: [classId], references: [id], onDelete: Cascade)
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  joinedAt  DateTime @default(now())
+
+  @@unique([userId])
+  @@index([classId])
+}
+
+/// 班级学情分析报告。每次运行 Agent 落一份，保留最近若干份供回看对比。
+model ClassReport {
+  id        String   @id @default(cuid())
+  classId   String
+  classRoom ClassRoom @relation(fields: [classId], references: [id], onDelete: Cascade)
+  /// 生成时用的数据窗口（天）
+  rangeDays Int      @default(30)
+  /// 生成当时的班级学情快照（序列化 JSON），落库后不受后续数据漂移影响
+  snapshot  String
+  /// Agent 工作流轨迹（序列化 JSON）：每一步的入参/产出摘要，供 UI 展示
+  trace     String
+  /// 模型产出的结构化诊断与方案（序列化 JSON）；规则引擎降级时填本地归纳
+  report    String
+  /// agent = 真模型；local = 规则引擎兜底
+  mode      String   @default("local")
+  /// 模型名或 local-rules
+  model     String   @default("local-rules")
+  createdAt DateTime @default(now())
+
+  @@index([classId, createdAt])
+}
+
+/// 平台数据分析 Agent 报告。每次在「数据分析」页运行工作流落一份，保留最近若干份。
+/// 与 ClassReport 同构但不共享表：统计对象是整站，不是某个班；混表会让
+/// 「按 classId 查最近报告」这类查询多出一层「platform 行没有 classId」的分支。
+model PlatformReport {
+  /// 主键
+  id        String   @id @default(cuid())
+  /// 生成时用的数据窗口（天）
+  rangeDays Int      @default(30)
+  /// 生成当时的平台数据快照（序列化 JSON），落库后不受后续数据漂移影响
+  snapshot  String
+  /// Agent 工作流轨迹（序列化 JSON）
+  trace     String
+  /// 模型产出的结构化诊断 / 决策 / 建议（序列化 JSON）
+  report    String
+  /// agent = 真模型；local = 规则引擎兜底
+  mode      String   @default("local")
+  /// 模型名或 local-rules
+  model     String   @default("local-rules")
+  createdAt DateTime @default(now())
+
+  @@index([createdAt])
 }

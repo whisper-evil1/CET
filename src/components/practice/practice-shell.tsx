@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import Link from "next/link";
+import { Link } from "next-view-transitions";
 import { apiFetch, postJson } from "@/lib/api-client";
 import { pauseForLeaving, resumeAfterReturn } from "@/lib/listening-audio-client";
 import type { AnswerResult, PracticePaper } from "@/lib/types";

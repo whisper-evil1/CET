@@ -6,6 +6,8 @@ import { postJson } from "@/lib/api-client";
 import { cloud, cloudReady } from "@/lib/cloud";
 import { ForgotPasswordInline } from "@/components/forgot-password-inline";
 
+import { Input } from "@/components/ui/input";
+import { Button } from "@/components/ui/button";
 type Props = {
   email: string;
   phone: string | null;
@@ -211,13 +213,13 @@ export function AccountSecurity({ email, phone, passwordSet, syntheticEmail }: P
               {syntheticEmail ? "未绑定（当前是手机号占位）" : email}
             </p>
           </div>
-          <button
+          <Button variant="bare" size="auto"
             type="button"
             onClick={() => openBind("email")}
             className="shrink-0 rounded-full border border-line px-3 py-1.5 text-[12px] text-ink-soft transition-colors hover:border-accent hover:text-accent"
           >
             {syntheticEmail ? "绑定邮箱" : "换绑邮箱"}
-          </button>
+          </Button>
         </div>
 
         {/* 手机号 */}
@@ -226,13 +228,13 @@ export function AccountSecurity({ email, phone, passwordSet, syntheticEmail }: P
             <p className="text-[11px] tracking-[0.14em] text-ink-mute">手机号</p>
             <p className="mt-1 font-mono text-[13px] text-ink">{maskPhone ?? "未绑定"}</p>
           </div>
-          <button
+          <Button variant="bare" size="auto"
             type="button"
             onClick={() => openBind("phone")}
             className="shrink-0 rounded-full border border-line px-3 py-1.5 text-[12px] text-ink-soft transition-colors hover:border-accent hover:text-accent"
           >
             {phone ? "换绑手机" : "绑定手机号"}
-          </button>
+          </Button>
         </div>
       </div>
 
@@ -247,13 +249,13 @@ export function AccountSecurity({ email, phone, passwordSet, syntheticEmail }: P
           </p>
 
           <div className="mt-3 flex flex-wrap gap-2">
-            <input
+            <Input
               value={target}
               onChange={(e) => setTarget(e.target.value)}
               inputMode={binding === "phone" ? "numeric" : "email"}
               type={binding === "phone" ? "tel" : "email"}
               placeholder={binding === "phone" ? "11 位手机号" : "you@example.com"}
-              className="min-w-0 flex-1 rounded-[6px] border border-line bg-paper px-3 py-2 text-[13px] text-ink outline-none focus:border-accent"
+              className="min-w-0 flex-1 rounded-[6px] border border-line bg-paper px-3 py-2 text-[13px] text-ink outline-none focus:border-accent h-auto"
             />
             <button
               type="button"
@@ -266,13 +268,13 @@ export function AccountSecurity({ email, phone, passwordSet, syntheticEmail }: P
           </div>
 
           <div className="mt-2 flex flex-wrap gap-2">
-            <input
+            <Input
               value={code}
               onChange={(e) => setCode(e.target.value)}
               inputMode="numeric"
               maxLength={8}
               placeholder="6 位验证码"
-              className="min-w-0 flex-1 rounded-[6px] border border-line bg-paper px-3 py-2 font-mono text-[13px] tracking-[0.3em] text-ink outline-none focus:border-accent"
+              className="min-w-0 flex-1 rounded-[6px] border border-line bg-paper px-3 py-2 font-mono text-[13px] tracking-[0.3em] text-ink outline-none focus:border-accent h-auto"
             />
             <button
               type="button"
@@ -341,13 +343,13 @@ export function AccountSecurity({ email, phone, passwordSet, syntheticEmail }: P
         <div className="mt-3 grid gap-2 sm:grid-cols-2">
           {passwordSet && (
             <div className="flex items-center gap-3 sm:col-span-2">
-              <input
+              <Input
                 value={current}
                 onChange={(e) => setCurrent(e.target.value)}
                 type="password"
                 autoComplete="current-password"
                 placeholder="当前密码"
-                className="min-w-0 flex-1 rounded-[6px] border border-line bg-paper px-3 py-2 text-[13px] text-ink outline-none focus:border-accent"
+                className="min-w-0 flex-1 rounded-[6px] border border-line bg-paper px-3 py-2 text-[13px] text-ink outline-none focus:border-accent h-auto"
               />
               {/* 忘了旧密码的出口，就在要填它的地方 —— 而不是让人自己找去登录页 */}
               <button
@@ -362,32 +364,32 @@ export function AccountSecurity({ email, phone, passwordSet, syntheticEmail }: P
               </button>
             </div>
           )}
-          <input
+          <Input
             value={next}
             onChange={(e) => setNext(e.target.value)}
             type="password"
             autoComplete="new-password"
             placeholder="新密码（至少 8 位，含字母和数字）"
-            className="rounded-[6px] border border-line bg-paper px-3 py-2 text-[13px] text-ink outline-none focus:border-accent sm:col-span-2"
+            className="rounded-[6px] border border-line bg-paper px-3 py-2 text-[13px] text-ink outline-none focus:border-accent sm:col-span-2 h-auto"
           />
-          <input
+          <Input
             value={confirm}
             onChange={(e) => setConfirm(e.target.value)}
             type="password"
             autoComplete="new-password"
             placeholder="再输一次新密码"
-            className="rounded-[6px] border border-line bg-paper px-3 py-2 text-[13px] text-ink outline-none focus:border-accent sm:col-span-2"
+            className="rounded-[6px] border border-line bg-paper px-3 py-2 text-[13px] text-ink outline-none focus:border-accent sm:col-span-2 h-auto"
           />
         </div>
 
         <div className="mt-3 flex items-center gap-3">
-          <button
+          <Button variant="bare" size="auto"
             type="submit"
             disabled={pwdBusy}
             className="rounded-full bg-ink px-4 py-2 text-[12.5px] text-paper disabled:opacity-40"
           >
             {pwdBusy ? "保存中…" : passwordSet ? "保存新密码" : "设置密码"}
-          </button>
+          </Button>
           {pwdMsg && (
             <span className={`text-[12px] ${pwdMsg.tone === "ok" ? "text-correct" : "text-wrong"}`}>
               {pwdMsg.text}

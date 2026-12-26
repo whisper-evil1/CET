@@ -10,8 +10,8 @@ export type LoginLang = "zh" | "en";
 
 const zh = {
   page: {
-    brand: "左文右题",
-    brandSub: "CET Reading Practice",
+    brand: "阅栈 AI",
+    brandSub: "ReadStack AI Practice",
     desc: "阅读让我们理解语言，也让我们理解世界。从一篇篇真题出发，在词句中积累，在思考中沉淀，让每一次练习都有迹可循。",
     tags: ["两栏独立滚动", "生词自动复习", "词书自建", "私密笔记"],
   },
@@ -198,8 +198,8 @@ export type LoginCopy = typeof zh;
 
 const en: LoginCopy = {
   page: {
-    brand: "左文右题",
-    brandSub: "CET Reading Practice",
+    brand: "阅栈 AI",
+    brandSub: "ReadStack AI Practice",
     desc: "Reading helps us understand language — and the world. Start from real exam passages, grow through words and sentences, and let every practice session leave a trace.",
     tags: ["Dual-pane scrolling", "Smart vocab review", "Custom wordbooks", "Private notes"],
   },

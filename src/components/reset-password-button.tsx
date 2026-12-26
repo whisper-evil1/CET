@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { apiFetch } from "@/lib/api-client";
 
+import { Button } from "@/components/ui/button";
 type ResetResult = {
   userId: string;
   email: string;
@@ -81,14 +82,14 @@ export function ResetPasswordButton({
     return (
       <div className="mt-2 flex items-center gap-2">
         <span className="text-[10.5px] text-ink-mute">确定重置 {email} 的密码？</span>
-        <button
+        <Button variant="bare" size="auto"
           type="button"
           onClick={doReset}
           disabled={busy}
           className="rounded-full bg-accent px-2.5 py-0.5 text-[10.5px] text-white transition hover:opacity-85 disabled:opacity-50"
         >
           {busy ? "重置中…" : "确定"}
-        </button>
+        </Button>
         <button
           type="button"
           onClick={() => setConfirming(false)}

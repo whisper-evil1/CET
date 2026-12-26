@@ -3,6 +3,13 @@
 import { useRef, useState } from "react";
 import { ApiError } from "@/lib/api-client";
 import { solveByPhoto, type PhotoSolveResult } from "@/lib/agent-client";
+import { Textarea } from "@/components/ui/textarea";
+// 环形进度：这里等的是 AI 识别 + 分步讲解生成，可能十几秒，
+// 需要一个「还在走」的持续指示，所以用 Ring 而不是跳动点阵。
+// 只引 Ring 一个 CSS，不是整个库。
+// 尺寸取 76（接近 ldrs 默认的 80）：这块卡是 644×620，30px 摆中间像颗小痣。
+import { Ring } from "ldrs/react";
+import "ldrs/react/Ring.css";
 
 /**
  * 拍照搜题工作台。
@@ -112,13 +119,13 @@ export function PhotoSolver() {
           <label htmlFor="photo-hint" className="text-[11px] tracking-[0.14em] text-ink-mute uppercase">
             补充说明（可选）
           </label>
-          <textarea
+          <Textarea
             id="photo-hint"
             value={hint}
             onChange={(e) => setHint(e.target.value.slice(0, 2000))}
             rows={3}
             placeholder="例如：这是第 3 题，我选了 B，想知道为什么错"
-            className="glass-inset mt-1.5 w-full resize-y border border-white/70 px-3.5 py-2.5 text-[13px] leading-[1.75] text-ink outline-none transition-colors placeholder:text-ink-mute/60 focus:border-accent"
+            className="field-sizing-fixed min-h-0 glass-inset mt-1.5 w-full resize-y border border-white/70 px-3.5 py-2.5 text-[13px] leading-[1.75] text-ink outline-none transition-colors placeholder:text-ink-mute/60 focus:border-accent"
           />
         </div>
 
@@ -149,9 +156,33 @@ export function PhotoSolver() {
         )}
 
         {busy && (
-          <div className="glass-card flex h-full min-h-[280px] flex-col items-center justify-center p-8 text-center">
-            <div className="h-7 w-7 animate-spin rounded-full border-2 border-white/75 border-t-accent" />
-            <p className="mt-4 text-[13px] text-ink-soft">正在识别题干并生成讲解…</p>
+          <div className="glass-card flex h-full min-h-[280px] flex-col items-center justify-center gap-5 p-8 text-center">
+            {/* 原来是一个 Tailwind 拼的圆环（border + border-t-accent + animate-spin），
+                只有一道缺口在转。换 ldrs 的 Ring：它有一条淡底轨 + 一段拉伸的弧，
+                弧长和转速不同步（stroke-dasharray 动画），读起来是「在推进」而不是「在空转」。
+
+                尺寸 30 → 76 是截图逼出来的：这块玻璃卡是 644×620，
+                30px 的环摆正中间像一颗小痣，人的第一反应是「页面是不是坏了」。
+                ldrs 自己的默认 size 就是 80，相当于它的常规用量，
+                是我一开始按「和 13px 文字同量级」把它压到了三分之一。
+                线宽同步 3 → 5：环大了而线宽不动，笔画会细得像铅笔描的，
+                撑不住 76px 的直径。
+
+                bgOpacity 这一路走到 0.6 还是看不见，说明方向错了：
+                ldrs 的底轨是「同一支 color 加透明度」，而这里的底是米色玻璃，
+                朱砂压在米色上明度几乎相同，加多少透明度都只是「更红的米色」。
+                实测差图（opacity 0 与 0.40 各拍一张做像素差）的最大色差只有 31/255，
+                且不随透明度线性增长——这就是它怎么调都看不见的原因。
+
+                所以不调数字，改结构：底轨换成中性偏冷的泥色
+                rgba(120,110,96,.30)，靠明度差而不是色相差读出来。
+                主弧仍是朱砂，两者分工明确——弧是「进度」，轨是「还剩多少」。
+                Ring 只暴露一个 color，没法给两个圆不同颜色，
+                所以用一条 CSS 覆盖 .track_4529b9。 */}
+            <div className="solve-ring-wrap">
+              <Ring size={76} stroke={5} speed={2} color="#a6392b" bgOpacity={0.3} />
+            </div>
+            <p className="text-[13px] text-ink-soft">正在识别题干并生成讲解…</p>
           </div>
         )}
 

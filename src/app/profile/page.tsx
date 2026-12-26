@@ -1,5 +1,5 @@
 import { redirect } from "next/navigation";
-import Link from "next/link";
+import { Link } from "next-view-transitions";
 import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { getAdminEmails } from "@/lib/admin";
@@ -17,7 +17,7 @@ import {
 
 export const dynamic = "force-dynamic";
 
-export const metadata = { title: "我的 · 左文右题" };
+export const metadata = { title: "我的 · 阅栈 AI" };
 
 export default async function ProfilePage() {
   const session = await auth();

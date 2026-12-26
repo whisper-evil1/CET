@@ -369,10 +369,20 @@ export function CompareBars({
         const max = Math.max(row.mine, row.ref, 1);
         const fmt = row.format ?? ((n: number) => `${Math.round(n)}`);
         const lead = row.mine === row.ref ? 0 : row.mine > row.ref ? 1 : -1;
+        const diff = fmt(Math.abs(row.mine - row.ref));
         return (
           <div key={row.key}>
             <div className="flex items-baseline justify-between gap-2">
-              <span className="text-[11px] text-ink-soft">{row.label}</span>
+              {/* 差值和指标名放同一行：原来单独占一行，三组下来多出 45px，
+                  整块被撑得很松，反而不像一张对照表 */}
+              <span className="text-[11px] text-ink-soft">
+                {row.label}
+                {lead !== 0 && (
+                  <span className="ml-1.5 text-[10px] text-ink-mute">
+                    {lead > 0 ? "高" : "低"} {diff}
+                  </span>
+                )}
+              </span>
               {/* 两个数值必须各自带归属，否则「0% 78%」读不出哪个是我 */}
               <span className="flex items-baseline gap-2 font-mono text-[11px]">
                 <span className="text-accent">
@@ -385,7 +395,7 @@ export function CompareBars({
                 </span>
               </span>
             </div>
-            <div style={{ position: "relative", marginTop: 6, height: 16 }}>
+            <div style={{ position: "relative", marginTop: 5, height: 16 }}>
               <div
                 style={{
                   position: "absolute",
@@ -410,12 +420,6 @@ export function CompareBars({
                 }}
               />
             </div>
-            {lead !== 0 && (
-              <p className="mt-1 text-[10px] text-ink-mute">
-                {lead > 0 ? "高于" : "低于"}
-                {refLabel} {fmt(Math.abs(row.mine - row.ref))}
-              </p>
-            )}
           </div>
         );
       })}
@@ -478,15 +482,39 @@ export function Histogram({
   bins,
   height = 120,
   color = "var(--color-accent)",
-  maxBarWidth = 56,
+  /**
+   * 柱底深色。柱子改成「上亮下深」的渐变，比原来 50% 透明度的浅朱砂更压得住纸底；
+   * 2026-12 用户反馈「排行榜柱形图要加深」——之前非我的档位 opacity 0.5，
+   * 在白卡上几乎褪成粉灰色，看不出柱高差。
+   */
+  deepColor = "#74231a",
+  /** 柱宽占槽宽的比例。档位少时槽子很宽，柱子要按比例铺开才不会缩成细签 */
+  fill = 0.6,
+  /**
+   * 柱宽上限（px）。这个值不能只按「别变成大方块」定，还得看柱高。
+   * 2026-12 实测：积分分布只有 3 档、柱高 108，上限放到 160 时柱子实测 134×108 ——
+   * 宽高接近 1:1，画出来是一块方砖，不再是柱子。收到 72 之后是 72×108，
+   * 竖向的柱感才回来。柱高固定在一百出头，所以上限就按这个量级取。
+   */
+  maxBarWidth = 72,
 }: {
   bins: HistogramBin[];
   height?: number;
   color?: string;
-  /** 档数少时柱子会被容器拉成大方块，必须封顶 */
+  deepColor?: string;
+  fill?: number;
   maxBarWidth?: number;
 }) {
   const max = Math.max(1, ...bins.map((b) => b.count));
+  /*
+   * 柱宽的原写法是「宽度 100%，但封顶 56px」。
+   * 那在档位多时是对的（防止柱子被拉成大方块），档位少时就偏窄 ——
+   * 2026-12 实测积分分布只有 3 档，每槽 223px 宽，柱子被 56 卡住，
+   * 左右各空 80 多像素，读起来像「只有一格有数据」。
+   *
+   * 现在按槽宽比例算宽、再用 72 封顶：3 档时取 72，8 档时约 47，两头都像柱子。
+   */
+  const slotShare = `${Math.round(fill * 100)}%`;
   return (
     <div>
       <div className="flex items-end" style={{ height, gap: 6 }}>
@@ -499,14 +527,17 @@ export function Histogram({
               {b.count > 0 && (
                 <div
                   style={{
-                    width: "100%",
+                    width: slotShare,
                     maxWidth: maxBarWidth,
                     height: h,
-                    borderRadius: "3px 3px 0 0",
-                    background: color,
-                    opacity: b.mine ? 1 : 0.5,
+                    borderRadius: "4px 4px 0 0",
+                    background: `linear-gradient(180deg, ${color} 0%, ${deepColor} 100%)`,
+                    opacity: b.mine ? 1 : 0.92,
                     outline: b.mine ? "1.5px solid var(--color-accent)" : "none",
-                    outlineOffset: 1,
+                    outlineOffset: 2,
+                    boxShadow: b.mine
+                      ? "inset 0 1px 0 rgba(255,255,255,.32), 0 5px 14px -4px rgba(118,35,26,.55)"
+                      : "inset 0 1px 0 rgba(255,255,255,.24), 0 3px 8px -4px rgba(118,35,26,.42)",
                   }}
                   title={`${b.label}：${b.count} 人`}
                 />
