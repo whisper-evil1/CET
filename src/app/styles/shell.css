@@ -552,25 +552,65 @@ html[lang="en"] .lang-en {
 }
 
 /* ============================================================
-   旧路由级加载骨架（loading.tsx）已退役
+   路由级加载骨架（loading.tsx）
    ------------------------------------------------------------
-   2026-12-26：用户要求切换板块时绝不出现骨架画面，统一改由
-   PixelProgress（像素书桌 + 左→右进度条）承担等待反馈；所有
-   loading.tsx 与 components/skeleton 已删除。这里只保留一条
-   兜底隐藏规则：进度组件亮着（<html data-waking="1">）时，任何
-   残留的 .cet-skel 都不允许露面。
+   解决的是「点完链接到新页面渲染出来」这段空窗。
+   站内实测 87ms（/leaderboard）到 474ms（/mistakes）不等，
+   原来这段时间连顶栏都没有（SiteHeader 由各 page 渲染，
+   loading.tsx 会把它一起换掉），看起来像页面崩了一下。
+
+   为什么只有内容区延迟 150ms，顶栏不延迟：
+     87ms 的页面立刻显示骨架，会闪一块白再消失，比不显示更刺眼。
+     等 150ms 还没有内容才浮出来 —— 快导航就是纯粹的瞬时完成，
+     慢导航才看得到骨架。这是"骨架屏悖论"的标准解法。
+     但顶栏必须立即显示：实测 loading.tsx 一挂上，真实顶栏文字
+     在 20ms 内就没了，顶栏若也等 150ms，中间会空 130ms，比不做更糟。
+     所以 .cet-skel__body 才带延迟，<header> 在它外面。
+
+   为什么用 animation-delay + both 而不是 JS 计时：
+     JS 要先 hydrate 才跑得起来，而骨架的价值恰恰在 JS 还没到的这段时间。
+     纯 CSS 从样式表生效就开始计时，早于任何脚本。
+
+   为什么动画只动 opacity：
+     与 page-transition.tsx 同一条约束 —— transform / filter / will-change
+     会把 .glass-scope::before 这个 position:fixed 光斑的包含块从视口
+     改成骨架自己，过渡那一下光斑整块跳位，比不做还显眼。
    ============================================================ */
-html[data-waking="1"] .cet-skel,
-html[data-waking="1"] .cet-skel__body {
-  visibility: hidden !important;
-  animation: none !important;
+.cet-skel__body {
+  animation: skelFadeIn 200ms var(--ease-out-soft) 150ms both;
+}
+
+@keyframes skelFadeIn {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+/* 骨架自身不能撑出滚动条：真实页面比骨架高时，切换会跳一下滚动条 */
+.cet-skel {
+  overflow-x: hidden;
+}
+
+/*
+  减少动态偏好：不淡入、不扫光。
+  库只在 @media (prefers-reduced-motion) 下关掉 ::after 扫光，
+  但淡入是本文件自己的关键帧，得单独关 —— 否则用户要求静止，
+  页面反而多了一次 150ms 延迟才出现的渐显。
+*/
+@media (prefers-reduced-motion: reduce) {
+  .cet-skel__body {
+    animation: none;
+  }
 }
 
 /*
   ldrs 的 44 个 loader 全部没有处理 prefers-reduced-motion ——
   实测 grep 过 node_modules/ldrs/dist/react/*.css，命中的文件数为 0。
   也就是说用户要求「减少动态」，DotWave 照样跳、Ring 照样转。
-  这个站别处都遵守这条规范（PixelProgress 对进场进度有减少动态降级），
+  这个站别处都遵守这条规范（boot-splash 直接跳过进场、骨架关掉淡入），
   所以在这里统一兜一层，而不是只修我用到的两个。
 
   为什么用 :is() 而不是逐个列类名：

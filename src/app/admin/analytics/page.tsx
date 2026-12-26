@@ -28,7 +28,7 @@ import { loadLatestPlatformReport } from "@/lib/platform-agent";
 import {
   ANALYTICS_CSS,
   ANALYTICS_FONTS,
-} from "@/components/admin-analytics-theme";
+} from "@/components/admin-analytics-dark";
 import { AdminAnalyticsAiPanel, type StoredPlatformReport } from "@/components/admin-analytics-ai-panel";
 import { AdminHudHeader } from "@/components/admin-hud-header";
 
@@ -63,7 +63,7 @@ function Ring({
   color = "var(--an-cyan)",
   center,
   caption,
-  track = "var(--an-track)",
+  track = "rgba(120,170,220,.13)",
 }: {
   value: number;
   size?: number;
@@ -81,7 +81,7 @@ function Ring({
     <div className="ringwrap" style={{ position: "relative", width: size, height: size }}>
       <svg viewBox={`0 0 ${size} ${size}`} style={{ width: size, height: size, display: "block" }} aria-hidden="true">
         <circle cx={size / 2} cy={size / 2} r={r} fill="none" stroke={track} strokeWidth={thickness} />
-        <g stroke="var(--an-line)" strokeWidth="1.5">
+        <g stroke="rgba(120,170,220,.32)" strokeWidth="1.5">
           <line x1={size / 2} y1={1} x2={size / 2} y2={9} />
           <line x1={size - 1} y1={size / 2} x2={size - 9} y2={size / 2} />
           <line x1={size / 2} y1={size - 1} x2={size / 2} y2={size - 9} />
@@ -100,7 +100,7 @@ function Ring({
           strokeDasharray={c}
           strokeDashoffset={offset}
           transform={`rotate(-90 ${size / 2} ${size / 2})`}
-          style={{ "--an-c": c, "--an-o": offset, filter: "drop-shadow(0 0 6px rgba(14,138,128,.30))" } as React.CSSProperties}
+          style={{ "--an-c": c, "--an-o": offset, filter: "drop-shadow(0 0 7px rgba(63,224,208,.45))" } as React.CSSProperties}
         />
         {/* 端点光点：弧末端的呼吸点，让「指针停在哪」一眼可见 */}
         {clamped > 0.5 && (
@@ -118,7 +118,7 @@ function Ring({
           cy={size / 2}
           r={r - thickness + 2}
           fill="none"
-          stroke="var(--an-line)"
+          stroke="rgba(78,168,255,.18)"
           strokeWidth="1"
           strokeDasharray="2 6"
         />
@@ -138,7 +138,7 @@ function MiniRing({ ratio, color, delayMs = 0 }: { ratio: number; color: string;
   const clamp = Math.max(0, Math.min(1, ratio));
   return (
     <svg viewBox="0 0 74 74" aria-hidden="true">
-      <circle cx="37" cy="37" r={r} fill="none" stroke="var(--an-track)" strokeWidth="8" />
+      <circle cx="37" cy="37" r={r} fill="none" stroke="rgba(120,170,220,.13)" strokeWidth="8" />
       <circle
         className="an-ring-anim"
         cx="37"
@@ -180,28 +180,28 @@ function TrendSvg({ series, rangeDays }: { series: { day: string; registered: nu
       <defs>
         {/* 柱体纵向渐变：底部透明 → 顶部亮蓝，柱根不再「齐刷刷」截断 */}
         <linearGradient id="an-bar-g" x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0%" stopColor="#3fc9bd" stopOpacity=".88" />
-          <stop offset="100%" stopColor="#0e8a80" stopOpacity=".34" />
+          <stop offset="0%" stopColor="#96c4f0" stopOpacity=".82" />
+          <stop offset="100%" stopColor="#4ea8ff" stopOpacity=".30" />
         </linearGradient>
         <linearGradient id="an-act-g" x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0%" stopColor="#2563eb" stopOpacity=".40" />
-          <stop offset="100%" stopColor="#2563eb" stopOpacity=".06" />
+          <stop offset="0%" stopColor="#4ea8ff" stopOpacity=".42" />
+          <stop offset="100%" stopColor="#4ea8ff" stopOpacity=".06" />
         </linearGradient>
         <radialGradient id="an-dot-g" cx="50%" cy="50%" r="50%">
-          <stop offset="0%" stopColor="#7fb0f5" />
-          <stop offset="100%" stopColor="#2563eb" />
+          <stop offset="0%" stopColor="#9ad2ff" />
+          <stop offset="100%" stopColor="#4ea8ff" />
         </radialGradient>
       </defs>
-      <g stroke="rgba(23,24,26,.12)" strokeWidth="1">
+      <g stroke="rgba(78,140,190,.14)" strokeWidth="1">
         <line x1={left} y1={top} x2={right} y2={top} />
         <line x1={left} y1={bottom} x2={right} y2={bottom} />
       </g>
       {/* 网格：中间两条淡线，读高度有个参照 */}
-      <g stroke="rgba(23,24,26,.07)" strokeWidth="1">
+      <g stroke="rgba(78,140,190,.09)" strokeWidth="1">
         <line x1={left} y1={(top + bottom) / 2} x2={right} y2={(top + bottom) / 2} />
         <line x1={left} y1={top + (bottom - top) * 0.25} x2={right} y2={top + (bottom - top) * 0.25} strokeDasharray="2 5" />
       </g>
-      <g fill="#4a4d53" fontFamily="Rajdhani" fontSize="11" textAnchor="end">
+      <g fill="#4a6076" fontFamily="Rajdhani" fontSize="11" textAnchor="end">
         <text x={left - 8} y={top + 4}>{maxV}</text>
         <text x={left - 8} y={(top + bottom) / 2 + 4}>{maxV / 2}</text>
         <text x={left - 8} y={bottom + 4}>0</text>
@@ -211,7 +211,7 @@ function TrendSvg({ series, rangeDays }: { series: { day: string; registered: nu
         <g key={`a-${i}`} className="an-tv an-tv-act" style={{ animationDelay: `${Math.min(k * 45, 420)}ms` }}>
           <title>{`${series[i].day} · 活跃 ${series[i].active} 人${series[i].registered > 0 ? ` · 注册 ${series[i].registered} 人` : ""}`}</title>
           <rect x={cx(i) - 3} y={yOf(series[i].active)} width="6" height={bottom - yOf(series[i].active)} rx="3" fill="url(#an-act-g)" />
-          <circle cx={cx(i)} cy={yOf(series[i].active)} r="4.6" fill="rgba(37,99,235,.18)" className="an-tv-halo" />
+          <circle cx={cx(i)} cy={yOf(series[i].active)} r="4.6" fill="rgba(78,168,255,.22)" className="an-tv-halo" />
           <circle cx={cx(i)} cy={yOf(series[i].active)} r="3.2" fill="url(#an-dot-g)" />
         </g>
       ))}
@@ -222,7 +222,7 @@ function TrendSvg({ series, rangeDays }: { series: { day: string; registered: nu
           <rect x={cx(i) - 5} y={yOf(series[i].registered)} width="10" height={bottom - yOf(series[i].registered)} rx="2" fill="url(#an-bar-g)" />
         </g>
       ))}
-      <g fill="#4a4d53" fontFamily="Rajdhani" fontSize="10.5" textAnchor="middle">
+      <g fill="#4a6076" fontFamily="Rajdhani" fontSize="10.5" textAnchor="middle">
         {xLabels.map((i, k) => (
           <text key={k} x={cx(i)} y={H - 8}>
             {series[i]?.day.slice(5) ?? ""}
@@ -230,8 +230,8 @@ function TrendSvg({ series, rangeDays }: { series: { day: string; registered: nu
         ))}
       </g>
       <g fontFamily="Rajdhani" fontSize="10.5">
-        <text x={left} y={16} fill="#4a4d53">● 活跃日（{activeIdx.length} 天）</text>
-        <text x={left + 118} y={16} fill="#0e8a80">▮ 新增注册（{regIdx.length} 天）</text>
+        <text x={left} y={16} fill="#6e88a3">● 活跃日（{activeIdx.length} 天）</text>
+        <text x={left + 118} y={16} fill="#8fb4d8">▮ 新增注册（{regIdx.length} 天）</text>
       </g>
     </svg>
   );
@@ -437,8 +437,8 @@ export default async function AdminAnalyticsPage({ searchParams }: { searchParam
               {accNow !== null && (
                 <div className="legend">
                   <span title="累计答对题数 ÷ 累计作答题数（与上方大环同一口径）"><i style={{ background: accTone }} />答对 <b>{Math.round((accNow / 100) * snap.answers.total)}</b></span>
-                  <span title="累计作答题数 − 答对题数"><i style={{ background: "rgba(23,24,26,.26)" }} />答错 <b>{snap.answers.total - Math.round((accNow / 100) * snap.answers.total)}</b></span>
-                  <span title={`近 ${snap.rangeDays} 天窗口内的正确率`}><i style={{ background: "#2563eb" }} />窗口正确率 <b>{snap.answers.accuracyInRange ?? "—"}%</b></span>
+                  <span title="累计作答题数 − 答对题数"><i style={{ background: "rgba(120,170,220,.35)" }} />答错 <b>{snap.answers.total - Math.round((accNow / 100) * snap.answers.total)}</b></span>
+                  <span title={`近 ${snap.rangeDays} 天窗口内的正确率`}><i style={{ background: "#4ea8ff" }} />窗口正确率 <b>{snap.answers.accuracyInRange ?? "—"}%</b></span>
                 </div>
               )}
             </div>
@@ -482,7 +482,7 @@ export default async function AdminAnalyticsPage({ searchParams }: { searchParam
                 <span className="n">{snap.papers.cet6}<small>套</small></span>
               </div>
             </div>
-            <div style={{ marginTop: 14, paddingTop: 12, borderTop: "1px solid rgba(23,24,26,.12)" }}>
+            <div style={{ marginTop: 14, paddingTop: 12, borderTop: "1px solid rgba(78,140,190,.14)" }}>
               <div className="an-kpi-grid">
                 <div className="an-kpi">
                   <div className="lb">合计</div>
@@ -558,7 +558,7 @@ export default async function AdminAnalyticsPage({ searchParams }: { searchParam
                 <CalendarCheck size={12} strokeWidth={ICON_STROKE} aria-hidden="true" style={{ color: "var(--an-cyan)" }} />
                 D7 留存 <b>{snap.retention.rate === null ? "—" : `${snap.retention.rate}%`}</b>
               </span>
-              <span className="an-chip" style={{ height: 24, fontSize: 10.5, padding: "0 9px", borderColor: "rgba(184,106,11,.40)", color: "var(--an-amber)" }} title="留存队列的样本量：分母过小则比例仅供参考">
+              <span className="an-chip" style={{ height: 24, fontSize: 10.5, padding: "0 9px", borderColor: "rgba(255,162,75,.4)", color: "var(--an-amber)" }} title="留存队列的样本量：分母过小则比例仅供参考">
                 <Users size={12} strokeWidth={ICON_STROKE} aria-hidden="true" />
                 队列 n={snap.retention.cohort}{thin ? " · 样本不足" : ""}
               </span>

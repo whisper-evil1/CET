@@ -15,8 +15,6 @@ import { guessFeature, isKnownPath, PET_FEATURES } from "@/lib/pet/pet-knowledge
 import { cloud, cloudReady } from "@/lib/cloud";
 import { streamCloudText, rankModels, describeCloudError, type StreamFactory } from "@/lib/cloud-stream";
 import { currentSharecode, withSharecode } from "@/lib/share-code";
-import { apiFetch } from "@/lib/api-client";
-import { startProgress } from "@/lib/progress-client";
 
 /**
  * 星宠学习伙伴 —— 悬浮在页面右下角的小宠物，也是站内的学习助手。
@@ -132,21 +130,48 @@ export function PetAssistant() {
    *
    * 线上网关要求每次请求都带 ?sharecode= 或 __wb_rsc cookie；宠图是原生 <img>，
    * 不走 apiFetch 的自动补参。cookie 一旦过期/丢失，初始的 idle 帧可能已经缓存住了，
-   * 但「过一会儿」才切到的 sleep 帧、互动帧会被网关拦成 HTML「链接不完整」页。
-   * 所以图片地址统一拼上 sharecode；读到分享码之前（SSR/水合前）先不渲染 src，
-   * 不让首帧去发一条不带分享码、注定 403 的请求。
+   * 但「过一会儿」才切到的 sleep 帧、互动帧会被网关拦成 HTML「链接不完整」页 ——
+   * 表现就是宠物待一阵子突然不见了。所以：
+   *   1. 图片地址统一拼上 sharecode（挂载后写入，避免 SSR/CSR 属性不一致）；
+   *   2. 加载失败时换带 cache-buster 的新地址重试；
+   *   3. 还不行就退回上一张加载成功的帧，绝不让 <img> 停在裂图状态。
    */
-  const [shareQuery, setShareQuery] = useState<string | null>(null);
+  const [shareQuery, setShareQuery] = useState("");
+  const [shareReady, setShareReady] = useState(false);
+  const [imgRetry, setImgRetry] = useState<{ key: string; n: number; q: string } | null>(null);
+  const [imgFallback, setImgFallback] = useState<{ key: string; src: string } | null>(null);
+  const goodPetSrcRef = useRef<string | null>(null);
 
-  const readShareQuery = useCallback(() => {
+  const readShareQuery = useCallback((bust?: number) => {
     const code = currentSharecode();
-    return code ? `?sharecode=${encodeURIComponent(code)}` : "";
+    const q: string[] = [];
+    if (code) q.push(`sharecode=${encodeURIComponent(code)}`);
+    if (bust) q.push(`r=${bust}`);
+    return q.length ? `?${q.join("&")}` : "";
   }, []);
 
   useEffect(() => {
     setShareQuery(readShareQuery());
+    setShareReady(true);
   }, [readShareQuery]);
 
+  const petBase = petFrame(pet.id, pose, frame);
+  const petQuery = imgRetry && imgRetry.key === petBase ? imgRetry.q : shareQuery;
+  const petSrc =
+    imgFallback && imgFallback.key === petBase ? imgFallback.src : petBase + petQuery;
+
+  const onPetImgError = () => {
+    const tries = imgRetry && imgRetry.key === petBase ? imgRetry.n : 0;
+    if (tries < 2) {
+      const q = readShareQuery(Date.now());
+      setImgRetry({ key: petBase, n: tries + 1, q: q || `?r=${Date.now()}` });
+      return;
+    }
+    const good = goodPetSrcRef.current;
+    if (good && good !== petSrc) {
+      setImgFallback({ key: petBase, src: good });
+    }
+  };
   /** 宠物头顶的小台词气泡 */
   const [line, setLine] = useState<{ text: string; k: number } | null>(null);
   /** 右键菜单（触屏长按同款） */
@@ -229,13 +254,10 @@ export function PetAssistant() {
     return () => window.removeEventListener("resize", onResize);
   }, []);
 
-  /**
-   * 换宠物后把它的 5 个姿态都预取一遍，切姿态不闪白；同样带上 sharecode。
-   * 注意线上静态资源是 max-age=0，切姿态时浏览器可能仍要回源校验 ——
-   * 久置后回源会撞上容器冷启动，兜底交给 PetImg 的「成功才切换 + 退避重试」。
-   */
+  /** 换宠物后把它的 5 个姿态都预取一遍，切姿态不闪白；同样带上 sharecode，
+   *  这样 75 秒后切到 sleep 帧时直接从缓存取，不再发新请求去撞网关 */
   useEffect(() => {
-    if (shareQuery === null) return;
+    if (!shareReady) return;
     for (const action of PET_ACTIONS) {
       const n = pet.frames[action] || 1;
       for (let i = 0; i < n; i++) {
@@ -243,7 +265,7 @@ export function PetAssistant() {
         img.src = petFrame(pet.id, action, i) + shareQuery;
       }
     }
-  }, [pet, shareQuery]);
+  }, [pet, shareQuery, shareReady]);
 
   /** 多帧姿态（interact / drag）按帧率翻页；单帧姿态直接静止 */
   useEffect(() => {
@@ -608,28 +630,33 @@ export function PetAssistant() {
     return { clean, go };
   };
 
-  /**
-   * 查词：走 /api/lookup 的四级链路（缓存→内置→ecdict→AI），比让模型写准。
-   *
-   * 走 apiFetch 而不是裸 fetch：页面开着时容器被回收，首个查词请求会撞上
-   * 启动器的 503（x-boot-state: waking）。apiFetch 会亮起 WakeCover 像素书桌遮罩、
-   * 等 /__boot 就绪后自动重发一次，词卡照常出来，而不是在聊天里留一条报错。
-   */
+  /** 查词：走 /api/lookup 的四级链路（缓存→内置→ecdict→AI），比让模型写准 */
   const lookup = async (word: string) => {
-    const data = await apiFetch<{
-      found: boolean;
-      /** 注意字段名是 definitions，不是 defs —— 接口按 wordSchema 原样下发 */
-      entry: {
-        word: string;
-        phonetic: string | null;
-        definitions: { pos: string; zh: string }[];
-        examples?: { en: string; zh?: string }[];
-      } | null;
-    }>("/api/lookup", { method: "POST", body: JSON.stringify({ word }) });
-    if (!data || !data.found || !data.entry) {
-      throw new Error("查不到这个词");
+    const res = await fetch(withSharecode(`/api/lookup`), {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ word }),
+    });
+    const json = (await res.json().catch(() => null)) as
+      | {
+          code: number;
+          message: string;
+          data: {
+            found: boolean;
+            /** 注意字段名是 definitions，不是 defs —— 接口按 wordSchema 原样下发 */
+            entry: {
+              word: string;
+              phonetic: string | null;
+              definitions: { pos: string; zh: string }[];
+              examples?: { en: string; zh?: string }[];
+            };
+          } | null;
+        }
+      | null;
+    if (!json || json.code !== 0 || !json.data) {
+      throw new Error(json?.message ?? "查不到这个词");
     }
-    const e = data.entry;
+    const e = json.data.entry;
     return {
       word: e.word,
       phonetic: e.phonetic,
@@ -761,14 +788,6 @@ export function PetAssistant() {
   };
 
   const goTo = (path: string) => {
-    // 宠物指令跳转同样是板块切换：亮起统一进度组件，路由提交后由 NavWatchdog 收场
-    try {
-      if (path !== window.location.pathname + window.location.search) {
-        startProgress("route", { label: "页面" });
-      }
-    } catch {
-      /* ignore */
-    }
     router.push(path);
     setOpen(false);
   };
@@ -907,10 +926,15 @@ export function PetAssistant() {
               setMsgs((prev) => [...prev, { id: nextId(), role: "assistant", text: pickLine() }]);
             }}
           >
-            <PetImg
+            <img
               className="pet-figure-img"
-              base={petFrame(pet.id, pose, frame)}
-              shareQuery={shareQuery}
+              src={petSrc}
+              alt=""
+              draggable={false}
+              onLoad={() => {
+                goodPetSrcRef.current = petSrc;
+              }}
+              onError={onPetImgError}
             />
           </button>
         </div>
@@ -964,7 +988,7 @@ export function PetAssistant() {
           <header className="pet-head">
             <div className="pet-head-id">
               <span className="pet-head-pet">
-                <PetImg base={petFrame(pet.id, "idle", 0)} shareQuery={shareQuery} />
+                <img src={petFrame(pet.id, "idle", 0) + shareQuery} alt="" draggable={false} />
               </span>
               <div>
                 <p className="pet-name">{pet.name}</p>
@@ -986,9 +1010,10 @@ export function PetAssistant() {
               <div key={m.id} className={`pet-bubble-in pet-row pet-row-${m.role}`}>
                 {m.role === "assistant" && (
                   <div className="pet-row-avatar">
-                    <PetImg
-                      base={petFrame(pet.id, m.pending ? "greet" : "idle", 0)}
-                      shareQuery={shareQuery}
+                    <img
+                      src={petFrame(pet.id, m.pending ? "greet" : "idle", 0) + shareQuery}
+                      alt=""
+                      draggable={false}
                     />
                   </div>
                 )}
@@ -1089,9 +1114,10 @@ export function PetAssistant() {
                         className="pet-card-fig"
                         style={{ background: `linear-gradient(160deg, ${p.accent}40 0%, #fbf7ef 78%)` }}
                       >
-                        <PetImg
-                          base={petFrame(p.id, "idle", 0)}
-                          shareQuery={shareQuery}
+                        <img
+                          src={petFrame(p.id, "idle", 0) + shareQuery}
+                          alt=""
+                          draggable={false}
                           loading="lazy"
                         />
                       </span>
@@ -1121,97 +1147,6 @@ export function PetAssistant() {
         </div>
       )}
     </>
-  );
-}
-
-/**
- * 图片加载失败后的退避重试间隔（毫秒）。
- * 线上容器久置会被平台休眠，唤醒时首个请求（常是宠物换姿态/唤醒时的那张图）
- * 要等 1 秒上下的冷启动；服务端未就绪时会挂起等一会儿或回 503，这里按退避再试。
- */
-const IMG_RETRY_MS = [600, 1500, 3000, 6000] as const;
-
-/**
- * 「加载成功才切换 + 退避重试」的图片地址。
- *
- * 为什么不能直接给 <img> 换 src：线上踩过 —— 页面久置后容器被回收，宠物到点
- * 切睡姿（或点它唤醒换回待机帧）时换了新地址，请求正好撞上冷启动；若拿到的不是
- * 图片（旧行为下服务端会回 200 引导页 HTML / 网关错误页），<img> 就停在裂图态，
- * 用户看到的就是「不操作一段时间，宠物变成一张裂图」。这里统一先 new Image()
- * 探一次：
- *   - 加载成功才把可见 <img> 的 src 换过去（期间继续显示上一张成功加载的图）；
- *   - 失败按 IMG_RETRY_MS 退避重试（换宠物/换姿态换了地址会自动取消旧的重试）；
- *   - 已经有一张可用图时，重试用尽就保持旧图，绝不把 <img> 留在裂图态；
- *     连第一张都没拿到时才按最长间隔继续试，直到服务醒来。
- */
-function useRetriedSrc(src: string | null): string | null {
-  const [shown, setShown] = useState<string | null>(null);
-
-  useEffect(() => {
-    if (!src || src === shown) return;
-    let cancelled = false;
-    let hasGood = shown !== null;
-    const timers: number[] = [];
-
-    const probe = (url: string, attempt: number) => {
-      if (cancelled) return;
-      const img = new Image();
-      img.onload = () => {
-        if (cancelled) return;
-        hasGood = true;
-        // 记实际加载成功的那个地址（重试失败过的地址不带 cache-buster 可能已被缓存成坏结果）
-        setShown(url);
-      };
-      img.onerror = () => {
-        if (cancelled) return;
-        if (attempt >= IMG_RETRY_MS.length && hasGood) return;
-        const wait = IMG_RETRY_MS[Math.min(attempt, IMG_RETRY_MS.length - 1)];
-        timers.push(
-          window.setTimeout(() => {
-            const bust = `${src}${src.includes("?") ? "&" : "?"}r=${Date.now()}`;
-            probe(bust, attempt + 1);
-          }, wait),
-        );
-      };
-      img.src = url;
-    };
-
-    probe(src, 0);
-    return () => {
-      cancelled = true;
-      timers.forEach((t) => window.clearTimeout(t));
-    };
-    // shown 只用作「是不是已经显示这张」与「有没有可用旧图」的判断，
-    // 不该因为它变化而重启探测：只有目标地址变了才重新加载。
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [src]);
-
-  return shown;
-}
-
-/** 宠物图（带退避重试与保底）：主体、面板头像、消息头像、小店卡片共用 */
-function PetImg({
-  base,
-  shareQuery,
-  className,
-  loading,
-}: {
-  /** petFrame(...) 的结果；null 表示分享码还没就绪，先不发请求 */
-  base: string | null;
-  shareQuery: string | null;
-  className?: string;
-  loading?: "lazy" | "eager";
-}) {
-  const src = base && shareQuery !== null ? base + shareQuery : null;
-  const shown = useRetriedSrc(src);
-  return (
-    <img
-      className={className}
-      src={shown ?? undefined}
-      alt=""
-      draggable={false}
-      loading={loading}
-    />
   );
 }
 

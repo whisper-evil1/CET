@@ -427,7 +427,7 @@ export function VideoStudio({ workId }: { workId?: string }) {
 
   return (
     <div className="mt-5 grid gap-4 lg:grid-cols-[380px_minmax(0,1fr)]">
-      <section className="card-soft h-fit p-4 sm:p-5">
+      <section className="cs-panel h-fit p-4 sm:p-5">
         {interrupted && (
           <div className="mb-3 rounded-[10px] border border-accent/30 bg-accent-soft/50 px-3 py-2 text-[11.5px] leading-[1.7] text-ink-soft">
             上次生成似乎被中断了，输入已从草稿恢复，可以重新生成。
@@ -526,7 +526,7 @@ export function VideoStudio({ workId }: { workId?: string }) {
           onChange={(e) => setSource(e.target.value.slice(0, MAX_SOURCE_CHARS))}
           rows={9}
           placeholder="粘贴一条中文口播稿/文案，一次建议 100–600 字。"
-          className="field-sizing-fixed min-h-0 mt-2 w-full resize-y rounded-[11px] border border-line bg-surface px-3.5 py-3 text-[13.5px] leading-[1.85] text-ink outline-none transition-colors placeholder:text-ink-mute/60 focus:border-accent"
+          className="cs-field field-sizing-fixed min-h-0 mt-2 w-full resize-y px-3.5 py-3 text-[13.5px] leading-[1.85] text-ink placeholder:text-ink-mute/60"
         />
 
         {/* 需求描述：随报告一起导出，供剪辑时对照 */}
@@ -539,14 +539,14 @@ export function VideoStudio({ workId }: { workId?: string }) {
           onChange={(e) => setNeedText(e.target.value.slice(0, 2000))}
           rows={2}
           placeholder="例如：面向海外美食博主，突出成都火锅的仪式感，避免夸张承诺"
-          className="field-sizing-fixed min-h-0 mt-1.5 w-full resize-y rounded-[11px] border border-line bg-surface px-3.5 py-2.5 text-[12.5px] leading-[1.75] text-ink outline-none transition-colors placeholder:text-ink-mute/60 focus:border-accent"
+          className="cs-field field-sizing-fixed min-h-0 mt-1.5 w-full resize-y px-3.5 py-2.5 text-[12.5px] leading-[1.75] text-ink placeholder:text-ink-mute/60"
         />
 
         <div className="mt-2 flex flex-wrap items-center gap-2">
           <Button variant="bare" size="auto"
             type="button"
             onClick={() => setSource(SAMPLE)}
-            className="rounded-full border border-line px-3 py-1 text-[11.5px] text-ink-soft transition-colors hover:border-accent hover:text-accent"
+            className="cs-chip-opt"
           >
             填入示例（成都火锅）
           </Button>
@@ -559,7 +559,7 @@ export function VideoStudio({ workId }: { workId?: string }) {
               setNote("");
               setSavedTip("");
             }}
-            className="rounded-full border border-line px-3 py-1 text-[11.5px] text-ink-mute transition-colors hover:text-ink"
+            className="cs-chip-opt"
           >
             清空
           </Button>
@@ -574,11 +574,7 @@ export function VideoStudio({ workId }: { workId?: string }) {
                   key={key}
                   type="button"
                   onClick={() => setOptions((o) => ({ ...o, platform: key }))}
-                  className={`rounded-full border px-3 py-1 text-[11.5px] transition-colors ${
-                    options.platform === key
-                      ? "border-accent bg-accent-soft text-accent"
-                      : "border-line text-ink-soft hover:border-accent"
-                  }`}
+                  className={`cs-chip-opt ${options.platform === key ? "cs-chip-opt-on" : ""}`}
                 >
                   {VIDEO_PLATFORM_LABEL[key]}
                 </button>
@@ -594,11 +590,7 @@ export function VideoStudio({ workId }: { workId?: string }) {
                   key={sec}
                   type="button"
                   onClick={() => setOptions((o) => ({ ...o, seconds: sec === 60 ? 60 : 30 }))}
-                  className={`rounded-full border px-3 py-1 text-[11.5px] transition-colors ${
-                    options.seconds === sec
-                      ? "border-accent bg-accent-soft text-accent"
-                      : "border-line text-ink-soft hover:border-accent"
-                  }`}
+                  className={`cs-chip-opt ${options.seconds === sec ? "cs-chip-opt-on" : ""}`}
                 >
                   {sec}s
                 </button>
@@ -614,11 +606,7 @@ export function VideoStudio({ workId }: { workId?: string }) {
                   key={key}
                   type="button"
                   onClick={() => setOptions((o) => ({ ...o, tone: key }))}
-                  className={`rounded-full border px-3 py-1 text-[11.5px] transition-colors ${
-                    options.tone === key
-                      ? "border-accent bg-accent-soft text-accent"
-                      : "border-line text-ink-soft hover:border-accent"
-                  }`}
+                  className={`cs-chip-opt ${options.tone === key ? "cs-chip-opt-on" : ""}`}
                 >
                   {VIDEO_TONE_LABEL[key]}
                 </button>
@@ -631,7 +619,7 @@ export function VideoStudio({ workId }: { workId?: string }) {
           type="button"
           onClick={() => void run()}
           disabled={busy}
-          className="mt-4 min-h-[46px] w-full rounded-[10px] bg-ink py-3 text-[13.5px] font-medium text-paper transition-opacity hover:opacity-90 disabled:opacity-50"
+          className="cs-generate mt-4"
         >
           {busy ? "生成中…" : `生成${options.seconds}s 英文发布包`}
         </button>
@@ -665,8 +653,12 @@ export function VideoStudio({ workId }: { workId?: string }) {
                 <p className="mt-1.5 flex flex-wrap items-center gap-2 text-[11px] text-ink-mute">
                   {mode && (
                     <span
-                      className={`rounded-full px-2 py-0.5 ${
-                        mode === "offline" ? "tile-amber" : "tile-jade"
+                      className={`cs-mode-badge ${
+                        mode === "offline"
+                          ? "cs-mode-offline"
+                          : mode === "cloud"
+                            ? "cs-mode-cloud"
+                            : "cs-mode-server"
                       }`}
                     >
                       {MODE_LABEL[mode]}

@@ -128,3 +128,176 @@
   --color-input: var(--input);
   --color-ring: var(--ring);
 }
+
+/*
+  闯关游戏化视觉层色板（v3 · arcade-glow）
+  定义收在 tokens.css（十六进制唯一来源），组件样式一律 var(--glow-*) 引用。
+  范围限定 .arcade-skin，阅读区纸感与朱砂不动。
+*/
+.arcade-skin,
+.create-skin {
+  --glow-coral: #ef6d4f;
+  --glow-coral-deep: #c94a32;
+  --glow-brick: #a63a26;
+  --glow-amber: #f5a623;
+  --glow-amber-deep: #d2860e;
+  --glow-jade: #3cb98a;
+  --glow-jade-deep: #26855f;
+  --glow-sky: #5b9dd9;
+  --glow-sky-deep: #3b76ab;
+  --glow-violet: #9d7bf2;
+  --glow-violet-deep: #7454c4;
+  --glow-gold: #f6c445;
+  --glow-gold-deep: #d29e18;
+  --glow-cream: #fffcf7;
+  --glow-hero-1: #fdf4ea;
+  --glow-hero-2: #f9ecdf;
+  --glow-line-warm: #f3e6da;
+  --glow-cream-2: #fffbf5;
+  --glow-peach-50: #fff7f2;
+  --glow-peach-100: #ffeee6;
+  --glow-rose-50: #fff2ee;
+  --glow-rose-100: #ffe4dc;
+  --glow-gold-50: #fff9e8;
+  --glow-gold-150: #fdf0c8;
+  --glow-gold-100: #ffefdb;
+  --glow-jade-50: #f2fbf7;
+  --glow-jade-100: #e3f6ee;
+  --glow-violet-50: #f7f3ff;
+  --glow-violet-100: #ede6ff;
+  --glow-rose-tint: #ffe9ec;
+  --glow-rose-tint-2: #fcd6dc;
+  --glow-rose-ink: #c2495c;
+  --glow-sky-tint: #e7f2fd;
+  --glow-sky-tint-2: #cfe4f8;
+  --glow-sky-ink: #3a6fa8;
+  --glow-lilac-tint: #f1eaff;
+  --glow-lilac-tint-2: #e0d4fb;
+  --glow-lilac-ink: #6b4fc9;
+  --glow-peach-tint: #ffefe2;
+  --glow-peach-tint-2: #fddcc2;
+  --glow-peach-ink: #c26a2e;
+  --glow-mint-tint: #e6f7ef;
+  --glow-mint-tint-2: #cdeadb;
+  --glow-mint-ink: #2e8560;
+  --glow-clay: #e8ddd0;
+  --glow-clay-2: #e0d3c2;
+  --glow-track: #f3ece2;
+  --glow-idle-1: #d9cfc2;
+  --glow-idle-2: #bfb3a2;
+  --glow-on-color: #fff;
+}
+
+/*
+  创作台暖夜舞台色板（v2 · create-studio）
+  深色舞台不用紫粉 AI 套皮，用暖炭 + 朱砂/琥珀/紫罗兰极光，
+  与全站朱砂/纸感同一族谱。hex 仍只在本文件。
+*/
+.create-skin {
+  /* 舞台底：暖炭，不是冷黑 */
+  --cs-ink-900: #17110e;
+  --cs-ink-800: #221914;
+  --cs-ink-700: #2e221b;
+  --cs-ink-600: #3b2c23;
+  --cs-line-dark: #4a382c;
+  --cs-on-dark: #fff7ef;
+  --cs-on-dark-soft: #f0dcc8;
+  --cs-on-dark-mute: #b89a82;
+  /* 极光：暖珊瑚 / 琥珀 / 紫罗兰 / 雾蓝 / 青瓷 */
+  --cs-aurora-coral: #ff7a5c;
+  --cs-aurora-amber: #ffb347;
+  --cs-aurora-violet: #b48cff;
+  --cs-aurora-sky: #7ec8ff;
+  --cs-aurora-jade: #5fd4a8;
+  --cs-aurora-rose: #ff8fa3;
+  /* 玻璃 */
+  --cs-glass-bg: rgba(255, 247, 239, 0.07);
+  --cs-glass-bg-2: rgba(255, 247, 239, 0.12);
+  --cs-glass-border: rgba(255, 247, 239, 0.16);
+  --cs-glass-border-hi: rgba(255, 247, 239, 0.32);
+  --cs-glow-coral-a: rgba(255, 122, 92, 0.45);
+  --cs-glow-amber-a: rgba(255, 179, 71, 0.38);
+  --cs-glow-violet-a: rgba(180, 140, 255, 0.36);
+  --cs-glow-sky-a: rgba(126, 200, 255, 0.32);
+  --cs-shadow-deep: rgba(23, 17, 14, 0.55);
+}
+
+/*
+  生词本「词典编纂室」色板（vocab-studio）
+  纸感底不动，加学术金/松绿/靛青作词性标与优先级计量，
+  与全站朱砂同族谱的低饱和暖色，不做紫粉 AI 渐变。
+*/
+.vocab-skin,
+.create-skin {
+  /* Hero 温纸光带 */
+  --vw-band-1: #f7f1e4;
+  --vw-band-2: #efe6d2;
+  --vw-band-3: #e8d9be;
+  --vw-band-glow: rgba(176, 125, 43, 0.18);
+  /* 学术金：标题饰条 / 优先级高 */
+  --vw-gold: #b07d2b;
+  --vw-gold-soft: #f5ecd7;
+  --vw-gold-line: #e2d0a8;
+  /* 词性标 */
+  --vw-pos-noun: #3d6b52;
+  --vw-pos-noun-bg: #e4efe7;
+  --vw-pos-verb: #8a5a22;
+  --vw-pos-verb-bg: #f6ecda;
+  --vw-pos-adj: #3a5a7c;
+  --vw-pos-adj-bg: #e3ebf4;
+  --vw-pos-adv: #7a4a68;
+  --vw-pos-adv-bg: #f0e4ee;
+  --vw-pos-other: #6a6c71;
+  --vw-pos-other-bg: #eceae4;
+  /* 优先级计量 */
+  --vw-meter-high: #b0402f;
+  --vw-meter-mid: #c08a3a;
+  --vw-meter-low: #b8b0a2;
+  --vw-meter-track: #ece5d8;
+  /* 词条卡 */
+  --vw-card-shadow: 0 1px 2px rgba(60, 46, 28, 0.04), 0 10px 28px -20px rgba(60, 46, 28, 0.22);
+  --vw-card-shadow-hi: 0 2px 4px rgba(60, 46, 28, 0.05), 0 16px 36px -18px rgba(60, 46, 28, 0.28);
+  --vw-ring-track: #ece5d8;
+  --vw-ring-fill: #2f6b51;
+  --vw-speak-bg: #f4f0e6;
+  --vw-speak-bg-hi: #ebe3d0;
+}
+
+/* ============ 学子课桌（study-desk）· 搜题/试卷库/收藏/排行/我的 ============ */
+/* 与 vocab-studio 同族温纸学术色，但更偏工具台：线条更利落、色标更克制 */
+.ds-skin,
+.create-skin {
+  /* 台面 */
+  --sd-bg: #f7f2ea;
+  --sd-bg-deep: #efe6d8;
+  --sd-card: #fffdf9;
+  --sd-card-2: #fbf6ee;
+  --sd-line: #e6d9c6;
+  --sd-line-soft: #f0e7d8;
+  --sd-ink: #2b2118;
+  --sd-ink-soft: #5c4d3d;
+  --sd-ink-mute: #978773;
+  /* 身份色条（页面分区） */
+  --sd-accent: #c2492f;
+  --sd-accent-deep: #9c3520;
+  --sd-accent-soft: #fbeae4;
+  --sd-gold: #b07d2b;
+  --sd-gold-soft: #f7eed8;
+  --sd-gold-line: #e2d0a8;
+  --sd-jade: #2f6b51;
+  --sd-jade-soft: #e4efe7;
+  --sd-sky: #3a6fa8;
+  --sd-sky-soft: #e3ebf4;
+  --sd-violet: #6b4fc9;
+  --sd-violet-soft: #efe9fc;
+  /* 奖牌 / 名次 */
+  --sd-medal-gold: #c9962e;
+  --sd-medal-silver: #8d97a3;
+  --sd-medal-bronze: #b0703c;
+  /* 计量 */
+  --sd-meter-track: #ece5d8;
+  --sd-shadow: 0 1px 2px rgba(60, 46, 28, 0.05), 0 12px 30px -22px rgba(60, 46, 28, 0.28);
+  --sd-shadow-hi: 0 2px 6px rgba(60, 46, 28, 0.07), 0 18px 40px -20px rgba(60, 46, 28, 0.32);
+  --sd-radius: 16px;
+  --sd-radius-sm: 11px;
+}

@@ -13,7 +13,7 @@ import {
 } from "lucide-react";
 import { auth } from "@/lib/auth";
 import { loadVocabAnalytics } from "@/lib/vocab-analytics";
-import { ANALYTICS_FONTS } from "@/components/admin-analytics-theme";
+import { ANALYTICS_FONTS } from "@/components/admin-analytics-dark";
 import { STUDENT_DATA_CSS } from "@/components/charts/student-data-css";
 import { SiteHeader } from "@/components/site-header";
 import {

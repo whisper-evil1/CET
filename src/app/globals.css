@@ -5,12 +5,16 @@
 @import "./styles/fonts.css";
 @import "./styles/base.css";
 @import "./styles/game.css";
+@import "./styles/arcade-glow.css";
 @import "./styles/create-glass.css";
 @import "./styles/nav-home.css";
 @import "./styles/pet.css";
 @import "./styles/login.css";
 @import "./styles/home-hero.css";
 @import "./styles/shell.css";
+@import "./styles/create-studio.css";
+@import "./styles/vocab-studio.css";
+@import "./styles/study-desk.css";
 
 /*
   全站样式入口（2026-12-26 拆分）。

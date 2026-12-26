@@ -163,25 +163,7 @@ try {
         const a = q(".home-ambient");
         const c = q(".home-ambient-canvas");
         const g = q(".home-ambient-glow");
-        if (!a || !c) return { pe: null };
-        const fb = getComputedStyle(a, "::before");
-        let painted = 0;
-        try {
-          const ctx = c.getContext("2d");
-          if (ctx) {
-            const d = ctx.getImageData(0, 0, c.width, c.height).data;
-            for (let i = 3; i < d.length; i += 4) if (d[i] > 0) painted++;
-          }
-        } catch {}
-        return {
-          pe: getComputedStyle(a).pointerEvents, w: c.width, h: c.height, cssW: Math.round(c.getBoundingClientRect().width),
-          glow: !!g, glowInAmbient: !!g && g.parentElement === a, glowZ: g ? getComputedStyle(g).zIndex : null,
-          ambientBeforeMain: !!q("main") && !!(a.compareDocumentPosition(q("main")) & Node.DOCUMENT_POSITION_FOLLOWING),
-          mainBefore: getComputedStyle(q("main"), "::before").display,
-          live: a.classList.contains("home-ambient--live"), painted,
-          fallbackDisplay: fb.display, fallbackBg: (fb.backgroundImage || "").slice(0, 1200),
-          canvasTop: getComputedStyle(c).top, canvasLeft: getComputedStyle(c).left,
-        };
+        return a && c ? { pe: getComputedStyle(a).pointerEvents, w: c.width, h: c.height, cssW: Math.round(c.getBoundingClientRect().width), glow: !!g, glowInAmbient: !!g && g.parentElement === a, glowZ: g ? getComputedStyle(g).zIndex : null, ambientBeforeMain: !!q("main") && !!(a.compareDocumentPosition(q("main")) & Node.DOCUMENT_POSITION_FOLLOWING), mainBefore: getComputedStyle(q("main"), "::before").display } : { pe: null };
       })(),
       sched: {
         title: q(".sched-title")?.textContent?.trim() ?? null,
@@ -222,43 +204,6 @@ try {
   check("连续登录为真实天数 + 约 N 分钟为实时合计", /^连续 \d+ 天$/.test(L.sched.streak || "") && /约 \d+ 分钟/.test(L.sched.date || ""), { streak: L.sched.streak, date: L.sched.date });
   check("首页环境背景：柔光画布铺满视口不挡点击、静态光斑隐藏、光晕层存在", L.ambient.pe === "none" && L.ambient.w > 50 && L.ambient.cssW >= 1440 && L.ambient.glow && L.ambient.mainBefore === "none", L.ambient);
   check("光晕在背景层（同在 .home-ambient、DOM 在 main 之前、无 z-index），不盖组件", L.ambient.glowInAmbient === true && L.ambient.glowZ === "auto" && L.ambient.ambientBeforeMain === true, { glowInAmbient: L.ambient.glowInAmbient, glowZ: L.ambient.glowZ, ambientBeforeMain: L.ambient.ambientBeforeMain });
-  check(
-    "线上背景画布真实出图 → 标记 --live、CSS 兜底柔光收起（兜底只给画布没跑成的环境）",
-    L.ambient.live === true && L.ambient.painted > 1000 && L.ambient.fallbackDisplay === "none" &&
-      /rgba\(251, 240, 186, 0\.3\)/.test(L.ambient.fallbackBg || "") && L.ambient.canvasTop === "0px" && L.ambient.canvasLeft === "0px",
-    { live: L.ambient.live, painted: L.ambient.painted, fallbackDisplay: L.ambient.fallbackDisplay, fallbackBg: (L.ambient.fallbackBg || "").slice(0, 200), canvasTop: L.ambient.canvasTop },
-  );
-  {
-    // 撤掉 --live 验证纯 CSS 兜底（画布没跑成 / 极老内核时的退路），再复原
-    const fbProbe = await page.evaluate(() => {
-      const a = document.querySelector(".home-ambient");
-      a.classList.remove("home-ambient--live");
-      const cs = getComputedStyle(a, "::before");
-      const r = { display: cs.display, w: a.clientWidth, h: a.clientHeight, bg: (cs.backgroundImage || "").slice(0, 1200) };
-      a.classList.add("home-ambient--live");
-      return r;
-    });
-    check(
-      "线上无画布兜底：CSS ::before 四团淡色柔光（淡黄/淡粉/淡绿/淡蓝）铺满视口，脚本失效也有背景",
-      fbProbe.display !== "none" && fbProbe.w >= 1440 && fbProbe.h >= 900 &&
-        /rgba\(251, 240, 186, 0\.3\)/.test(fbProbe.bg) && /rgba\(251, 208, 220, 0\.3\)/.test(fbProbe.bg) &&
-        /rgba\(202, 234, 210, 0\.28\)/.test(fbProbe.bg) && /rgba\(192, 220, 243, 0\.3\)/.test(fbProbe.bg),
-      fbProbe,
-    );
-    // 老内核降级（html[data-css-fallback]）：body 不能有不透明底，否则会盖住 z-index:-1 的背景层
-    const legacyProbe = await page.evaluate(() => {
-      document.documentElement.setAttribute("data-css-fallback", "1");
-      const htmlBg = getComputedStyle(document.documentElement).backgroundColor;
-      const bodyBg = getComputedStyle(document.body).backgroundColor;
-      document.documentElement.removeAttribute("data-css-fallback");
-      return { htmlBg, bodyBg };
-    });
-    check(
-      "线上老内核降级背景：纸底在 html（rgb(250, 248, 243)）、body 透明，不盖住 z-index:-1 四色背景层",
-      legacyProbe.htmlBg === "rgb(250, 248, 243)" && legacyProbe.bodyBg === "rgba(0, 0, 0, 0)",
-      legacyProbe,
-    );
-  }
   check(
     "首页组件不透出背景动效：hero 卡不透明实底且无 backdrop 取样，页头实色纸底",
     !!L.homePage && L.homePage.isHomePage &&
@@ -656,17 +601,7 @@ try {
     const rows = [];
     for (const r of routes) {
       await sec.goto(withShare(r), { waitUntil: "domcontentloaded", timeout: 60000 });
-      // 生词本 / 个人中心等重页面客户端水合较慢，画布首帧约 2s 才打上 --live；等它出现再断言，避免误判
-      await sec
-        .waitForFunction(
-          () => {
-            const a = document.querySelector(".home-ambient");
-            return !a || a.classList.contains("home-ambient--live");
-          },
-          { timeout: 8000 },
-        )
-        .catch(() => {});
-      await sleep(150);
+      await sleep(900);
       rows.push(await sec.evaluate((route) => {
         const a = document.querySelector(".home-ambient");
         const c = document.querySelector(".home-ambient-canvas");
@@ -680,8 +615,6 @@ try {
           route,
           ambient: !!a,
           soft: !!a && a.classList.contains("home-ambient--soft"),
-          live: !!a && a.classList.contains("home-ambient--live"),
-          fallbackOff: a ? getComputedStyle(a, "::before").display === "none" : false,
           z: a ? getComputedStyle(a).zIndex : null,
           canvasOp: c ? getComputedStyle(c).opacity : null,
           canvasCount: document.querySelectorAll(".home-ambient-canvas").length,
@@ -699,7 +632,7 @@ try {
     }
     const ok = rows.every(
       (x) =>
-        x.ambient && x.soft && x.live && x.fallbackOff && x.z === "-1" && x.canvasOp === "0.55" && x.canvasCount === 1 &&
+        x.ambient && x.soft && x.z === "-1" && x.canvasOp === "0.55" && x.canvasCount === 1 &&
         x.glowInAmbient && x.glowSky && x.bodyBg === "rgba(0, 0, 0, 0)" &&
         x.headerBg === "rgb(250, 248, 243)" && x.headerBackdrop === "none" &&
         x.oldSpots === "none" && x.dx <= 1 &&

@@ -1,7 +1,7 @@
 import { Link } from "next-view-transitions";
 import { prisma } from "@/lib/prisma";
 import { AdminHudHeader } from "@/components/admin-hud-header";
-import { ANALYTICS_CSS, ANALYTICS_FONTS } from "@/components/admin-analytics-theme";
+import { ANALYTICS_CSS, ANALYTICS_FONTS } from "@/components/admin-analytics-dark";
 import { requireAdminPage } from "@/lib/admin";
 import { NewClassForm } from "@/components/class-manager";
 

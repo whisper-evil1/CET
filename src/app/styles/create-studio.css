@@ -1,0 +1,1359 @@
+/*
+  创作工坊（create-studio）· 温纸学术 v3「创作台」
+  —— 与生词本「词典编纂室」、学子课桌同族温纸色，但把视觉冲击拉满：
+     大字水印 + 转化台叠纸 + 入口门预览条 + 金色饰线。
+  整页统一纸感，不再有深/浅两截割裂。
+
+  作用域：.create-skin，不污染其它页。
+  色值一律 var(--vw-*) / var(--sd-*) / var(--color-*) / var(--cs-*)（本体在 tokens.css），
+  本文件零十六进制。
+*/
+
+/* ================= 台面底座 ================= */
+
+.create-skin {
+  color: var(--color-ink);
+  background: var(--color-paper);
+}
+
+/* 顶部：温纸光带（比 vw-hero 更有戏：多层光斑 + 斜向金光 + 稿纸网格） */
+.create-skin .cs-stage {
+  position: relative;
+  overflow: hidden;
+  margin-inline: calc(50% - 50vw);
+  padding: 48px 0 40px;
+  background:
+    radial-gradient(ellipse 780px 320px at 10% -42%, var(--vw-band-glow), transparent 72%),
+    radial-gradient(ellipse 520px 260px at 94% -28%, color-mix(in srgb, var(--sd-sky) 16%, transparent), transparent 74%),
+    radial-gradient(ellipse 380px 380px at 72% 78%, color-mix(in srgb, var(--color-accent) 8%, transparent), transparent 70%),
+    linear-gradient(180deg, var(--vw-band-1), var(--vw-band-2) 58%, var(--color-paper));
+}
+
+/* 稿纸细网格 */
+.create-skin .cs-stage::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background-image:
+    linear-gradient(to right, rgba(120, 96, 60, 0.06) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(120, 96, 60, 0.06) 1px, transparent 1px);
+  background-size: 44px 44px;
+  mask-image: linear-gradient(180deg, rgb(0 0 0) 0%, transparent 90%);
+  pointer-events: none;
+}
+
+/* 底部金线 + 斜向光刃 */
+.create-skin .cs-stage::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background:
+    linear-gradient(102deg, transparent 38%, color-mix(in srgb, var(--vw-gold) 14%, transparent) 48%, transparent 58%),
+    linear-gradient(90deg, transparent 0%, var(--vw-gold-line) 50%, transparent 100%);
+  background-size: 100% 100%, 100% 1px;
+  background-position: 0 0, 0 100%;
+  background-repeat: no-repeat;
+  pointer-events: none;
+}
+
+.create-skin .cs-stage-inner {
+  position: relative;
+  z-index: 2;
+  max-width: 1180px;
+  margin-inline: auto;
+  padding-inline: 20px;
+}
+
+.create-skin .cs-stage-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 28px;
+  align-items: center;
+}
+
+@media (min-width: 960px) {
+  .create-skin .cs-stage-grid {
+    grid-template-columns: minmax(0, 1.18fr) minmax(0, 0.92fr);
+    gap: 36px;
+    align-items: center;
+  }
+}
+
+/* 大字水印：给舞台加纵深，不用图片 */
+.create-skin .cs-watermark {
+  position: absolute;
+  z-index: 1;
+  font-family: var(--font-serif);
+  font-weight: 700;
+  line-height: 1;
+  color: color-mix(in srgb, var(--color-accent) 7%, transparent);
+  user-select: none;
+  pointer-events: none;
+  letter-spacing: -0.04em;
+}
+
+.create-skin .cs-watermark-a {
+  top: -36px;
+  right: -8px;
+  font-size: clamp(180px, 22vw, 300px);
+  transform: rotate(-8deg);
+  color: color-mix(in srgb, var(--vw-gold) 8%, transparent);
+}
+
+.create-skin .cs-watermark-b {
+  bottom: -60px;
+  left: -20px;
+  font-size: clamp(140px, 16vw, 220px);
+  transform: rotate(6deg);
+  color: color-mix(in srgb, var(--sd-sky) 7%, transparent);
+}
+
+/* 暖光斑（装饰，纯 CSS；纸面上的淡淡金晕，加大加柔） */
+.create-skin .cs-orb {
+  position: absolute;
+  border-radius: 50%;
+  pointer-events: none;
+  filter: blur(3px);
+  opacity: 0.7;
+  z-index: 1;
+  animation: csFloat 9s ease-in-out infinite;
+}
+
+.create-skin .cs-orb-a {
+  width: 240px;
+  height: 240px;
+  top: -70px;
+  right: 14%;
+  background: radial-gradient(circle, var(--vw-band-glow), transparent 68%);
+}
+
+.create-skin .cs-orb-b {
+  width: 180px;
+  height: 180px;
+  bottom: 6%;
+  left: 4%;
+  background: radial-gradient(circle, color-mix(in srgb, var(--sd-accent) 18%, transparent), transparent 70%);
+  animation-delay: -3s;
+}
+
+.create-skin .cs-orb-c {
+  width: 120px;
+  height: 120px;
+  top: 38%;
+  right: 36%;
+  background: radial-gradient(circle, color-mix(in srgb, var(--vw-gold) 22%, transparent), transparent 72%);
+  animation-delay: -5.5s;
+}
+
+@keyframes csFloat {
+  0%, 100% { transform: translate3d(0, 0, 0) scale(1); }
+  50% { transform: translate3d(10px, -14px, 0) scale(1.06); }
+}
+
+/* ================= Hero 文案 ================= */
+
+.create-skin .cs-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 4px 12px 4px 9px;
+  border: 1px solid var(--vw-gold-line);
+  border-radius: 999px;
+  background: var(--vw-gold-soft);
+  color: var(--vw-gold);
+  font-family: var(--font-mono);
+  font-size: 11px;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  box-shadow: 0 2px 0 color-mix(in srgb, var(--vw-gold) 18%, transparent);
+}
+
+.create-skin .cs-chip-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--vw-gold);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--vw-gold) 22%, transparent);
+  animation: csPulse 1.8s ease-in-out infinite;
+}
+
+@keyframes csPulse {
+  0%, 100% { box-shadow: 0 0 0 3px color-mix(in srgb, var(--vw-gold) 18%, transparent); }
+  50% { box-shadow: 0 0 0 6px color-mix(in srgb, var(--vw-gold) 8%, transparent); }
+}
+
+.create-skin .cs-kicker-en {
+  display: block;
+  margin-top: 14px;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  letter-spacing: 0.28em;
+  color: color-mix(in srgb, var(--vw-gold) 88%, var(--color-ink));
+  text-transform: uppercase;
+}
+
+.create-skin .cs-stage h1 {
+  margin: 10px 0 0;
+  font-family: var(--font-serif);
+  font-size: clamp(36px, 5.6vw, 58px);
+  line-height: 1.08;
+  letter-spacing: 0.015em;
+  color: var(--color-ink);
+  text-wrap: balance;
+}
+
+/* 标题里只给一个短语上渐变，避免整行花掉；加一层轻微文字光泽 */
+.create-skin .cs-grad {
+  font-style: italic;
+  background:
+    linear-gradient(
+      112deg,
+      var(--vw-gold) 0%,
+      var(--color-accent) 42%,
+      var(--sd-accent-deep) 72%,
+      var(--vw-gold) 100%
+    );
+  background-size: 220% 100%;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  animation: csShimmer 5.5s ease-in-out infinite;
+  filter: drop-shadow(0 2px 0 color-mix(in srgb, var(--vw-gold) 16%, transparent));
+}
+
+@keyframes csShimmer {
+  0%, 100% { background-position: 0% 50%; }
+  50% { background-position: 100% 50%; }
+}
+
+.create-skin .cs-hero-lead {
+  margin-top: 14px;
+  max-width: 52ch;
+  font-size: 13.5px;
+  line-height: 1.9;
+  color: var(--color-ink-soft);
+}
+
+.create-skin .cs-hero-stats {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 9px;
+  margin-top: 20px;
+}
+
+.create-skin .cs-stat-pill {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 6px;
+  padding: 9px 14px;
+  border: 1px solid var(--color-line);
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.78);
+  box-shadow: var(--vw-card-shadow);
+  font-size: 12px;
+  color: var(--color-ink-mute);
+  transition: transform 0.18s ease, box-shadow 0.18s ease, border-color 0.18s ease;
+}
+
+.create-skin .cs-stat-pill:hover {
+  transform: translateY(-2px);
+  box-shadow: var(--vw-card-shadow-hi);
+  border-color: color-mix(in srgb, var(--vw-gold) 42%, var(--color-line));
+}
+
+.create-skin .cs-stat-pill b {
+  font-family: var(--font-num);
+  font-size: 18px;
+  font-weight: 600;
+  color: var(--color-ink);
+  line-height: 1;
+}
+
+/* ================= 转化台（Hero 右侧视觉锚点） ================= */
+
+.create-skin .cs-hero-side {
+  min-width: 0;
+  position: relative;
+}
+
+.create-skin .cs-desk {
+  position: relative;
+  min-height: 320px;
+  padding: 18px 18px 22px;
+  border: 1px solid var(--color-line);
+  border-radius: 20px;
+  background:
+    radial-gradient(ellipse 80% 60% at 90% 0%, color-mix(in srgb, var(--vw-gold) 10%, transparent), transparent 70%),
+    radial-gradient(ellipse 70% 50% at 8% 100%, color-mix(in srgb, var(--sd-sky) 10%, transparent), transparent 72%),
+    var(--sd-card);
+  box-shadow: var(--vw-card-shadow-hi);
+  overflow: hidden;
+}
+
+/* 顶部金色身份条 */
+.create-skin .cs-desk::before {
+  content: "";
+  position: absolute;
+  inset-inline: 0;
+  top: 0;
+  height: 3px;
+  background: linear-gradient(90deg, var(--vw-gold), var(--color-accent), var(--sd-sky));
+}
+
+.create-skin .cs-desk-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 12px;
+}
+
+.create-skin .cs-desk-title {
+  font-family: var(--font-serif);
+  font-size: 14px;
+  color: var(--color-ink);
+}
+
+.create-skin .cs-desk-badge {
+  padding: 3px 9px;
+  border-radius: 999px;
+  background: var(--vw-gold-soft);
+  border: 1px solid var(--vw-gold-line);
+  color: var(--vw-gold);
+  font-family: var(--font-mono);
+  font-size: 10px;
+  letter-spacing: 0.1em;
+}
+
+/* 叠纸：中文原稿 → 英文改编 */
+.create-skin .cs-desk-stack {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 28px minmax(0, 1fr);
+  gap: 8px;
+  align-items: stretch;
+}
+
+.create-skin .cs-desk-paper {
+  position: relative;
+  border: 1px solid var(--color-line);
+  border-radius: 12px;
+  padding: 11px 12px 12px;
+  overflow: hidden;
+  min-height: 138px;
+}
+
+.create-skin .cs-desk-zh {
+  background:
+    linear-gradient(180deg, color-mix(in srgb, var(--sd-accent) 8%, var(--sd-card-2)), var(--sd-card-2));
+  transform: rotate(-1.6deg);
+  box-shadow: var(--vw-card-shadow);
+}
+
+.create-skin .cs-desk-en {
+  background:
+    linear-gradient(180deg, color-mix(in srgb, var(--sd-sky) 9%, var(--sd-card-2)), var(--sd-card-2));
+  transform: rotate(1.6deg);
+  box-shadow: var(--vw-card-shadow);
+}
+
+/* 页眉色带：一眼分清原稿/改编 */
+.create-skin .cs-desk-paper::before {
+  content: "";
+  position: absolute;
+  inset-inline: 0;
+  top: 0;
+  height: 3px;
+}
+
+.create-skin .cs-desk-zh::before {
+  background: linear-gradient(90deg, var(--color-accent), color-mix(in srgb, var(--color-accent) 20%, transparent));
+}
+
+.create-skin .cs-desk-en::before {
+  background: linear-gradient(90deg, var(--sd-sky), color-mix(in srgb, var(--sd-sky) 20%, transparent));
+}
+
+.create-skin .cs-desk-label {
+  display: inline-block;
+  margin-bottom: 9px;
+  font-family: var(--font-mono);
+  font-size: 9px;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--color-ink-mute);
+}
+
+.create-skin .cs-desk-zh .cs-desk-label { color: var(--sd-accent); }
+.create-skin .cs-desk-en .cs-desk-label { color: var(--sd-sky); }
+
+/* 用细线模拟文稿行，诚实占位，不造假文案 */
+.create-skin .cs-desk-line {
+  height: 7px;
+  margin-top: 8px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--sd-ink) 16%, transparent);
+}
+
+.create-skin .cs-desk-line.short { width: 56%; }
+.create-skin .cs-desk-line.mid { width: 78%; }
+.create-skin .cs-desk-en .cs-desk-line {
+  background: color-mix(in srgb, var(--sd-sky) 24%, transparent);
+}
+
+.create-skin .cs-desk-bridge {
+  display: grid;
+  place-items: center;
+  align-content: center;
+  gap: 4px;
+}
+
+.create-skin .cs-desk-bridge span {
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  background: linear-gradient(145deg, var(--vw-gold), var(--color-accent));
+  color: rgb(255 255 255);
+  font-size: 13px;
+  box-shadow: 0 4px 0 color-mix(in srgb, var(--vw-gold) 30%, transparent);
+}
+
+.create-skin .cs-desk-bridge em {
+  font-family: var(--font-mono);
+  font-size: 9px;
+  font-style: normal;
+  letter-spacing: 0.12em;
+  color: var(--vw-gold);
+}
+
+/* 浮动能力芯片 */
+.create-skin .cs-desk-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 12px;
+}
+
+.create-skin .cs-desk-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 10px;
+  border: 1px solid var(--color-line);
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.8);
+  font-size: 10.5px;
+  color: var(--color-ink-soft);
+  box-shadow: var(--vw-card-shadow);
+}
+
+.create-skin .cs-desk-chip i {
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: var(--vw-gold);
+}
+
+.create-skin .cs-desk-chip:nth-child(2) i { background: var(--sd-sky); }
+.create-skin .cs-desk-chip:nth-child(3) i { background: var(--color-accent); }
+
+/* 台面装饰：角落金印 */
+.create-skin .cs-seal {
+  position: absolute;
+  right: 14px;
+  bottom: 12px;
+  width: 42px;
+  height: 42px;
+  border: 2px solid color-mix(in srgb, var(--color-accent) 42%, transparent);
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  font-family: var(--font-serif);
+  font-size: 15px;
+  color: color-mix(in srgb, var(--color-accent) 62%, transparent);
+  transform: rotate(-12deg);
+  opacity: 0.75;
+  pointer-events: none;
+}
+
+/* ================= 入口大门（纸卡 + 预览条 + 身份色） ================= */
+
+.create-skin .cs-doors {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 16px;
+  margin-top: 30px;
+}
+
+@media (min-width: 720px) {
+  .create-skin .cs-doors {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 18px;
+  }
+}
+
+.create-skin .hub-entry {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  border: 1px solid var(--color-line);
+  border-radius: 20px;
+  background: var(--sd-card);
+  box-shadow: var(--vw-card-shadow);
+  padding: 0 0 18px;
+  overflow: hidden;
+  text-decoration: none;
+  transition: transform 0.24s cubic-bezier(0.23, 1, 0.32, 1), box-shadow 0.24s ease, border-color 0.24s ease;
+}
+
+/* 身份色条 */
+.create-skin .hub-entry::before {
+  content: "";
+  position: absolute;
+  inset-inline: 0;
+  top: 0;
+  height: 4px;
+  z-index: 3;
+}
+
+.create-skin .hub-entry-novel::before {
+  background: linear-gradient(90deg, var(--color-accent), var(--vw-gold), var(--sd-accent));
+}
+
+.create-skin .hub-entry-video::before {
+  background: linear-gradient(90deg, var(--sd-sky), var(--sd-violet), var(--sd-jade));
+}
+
+/* 悬停流光扫过 */
+.create-skin .hub-entry::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  background: linear-gradient(115deg, transparent 32%, rgba(255, 255, 255, 0.5) 48%, transparent 64%);
+  transform: translateX(-120%);
+  transition: transform 0.65s ease;
+  pointer-events: none;
+}
+
+.create-skin .hub-entry:hover {
+  transform: translateY(-5px);
+  box-shadow: var(--vw-card-shadow-hi);
+  border-color: color-mix(in srgb, var(--vw-gold) 40%, var(--color-line));
+}
+
+.create-skin .hub-entry:hover::after {
+  transform: translateX(120%);
+}
+
+.create-skin .hub-entry:active {
+  transform: translateY(-2px);
+}
+
+.create-skin .hub-entry:focus-visible {
+  outline: 2px solid var(--vw-gold);
+  outline-offset: 3px;
+}
+
+/* 入口卡顶部：迷你预览条（展示产出形态，不是假图） */
+.create-skin .hub-entry-preview {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 22px minmax(0, 1fr);
+  gap: 6px;
+  align-items: center;
+  padding: 14px 16px 10px;
+  background:
+    linear-gradient(180deg, color-mix(in srgb, var(--sd-accent) 5%, transparent), transparent),
+    var(--sd-card-2);
+  border-bottom: 1px solid var(--sd-line-soft);
+  min-height: 78px;
+}
+
+.create-skin .hub-entry-video .hub-entry-preview {
+  background:
+    linear-gradient(180deg, color-mix(in srgb, var(--sd-sky) 6%, transparent), transparent),
+    var(--sd-card-2);
+}
+
+.create-skin .hub-entry-preview .pv-paper {
+  border: 1px solid var(--sd-line-soft);
+  border-radius: 8px;
+  background: var(--sd-card);
+  padding: 7px 8px;
+  box-shadow: 0 1px 0 rgba(60, 46, 28, 0.04);
+  position: relative;
+  overflow: hidden;
+}
+
+.create-skin .hub-entry-preview .pv-paper::before {
+  content: "";
+  position: absolute;
+  inset-inline: 0;
+  top: 0;
+  height: 2px;
+}
+
+.create-skin .hub-entry-preview .pv-zh::before {
+  background: color-mix(in srgb, var(--color-accent) 55%, transparent);
+}
+
+.create-skin .hub-entry-preview .pv-en::before {
+  background: color-mix(in srgb, var(--sd-sky) 55%, transparent);
+}
+
+.create-skin .hub-entry-preview .pv-tag {
+  display: block;
+  margin-bottom: 5px;
+  font-family: var(--font-mono);
+  font-size: 8.5px;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--color-ink-mute);
+}
+
+.create-skin .hub-entry-preview .pv-line {
+  height: 5px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--sd-ink) 14%, transparent);
+  margin-top: 5px;
+}
+
+.create-skin .hub-entry-preview .pv-line.short { width: 52%; }
+.create-skin .hub-entry-preview .pv-line.mid { width: 72%; }
+
+.create-skin .hub-entry-preview .pv-en .pv-line {
+  background: color-mix(in srgb, var(--sd-sky) 20%, transparent);
+}
+
+.create-skin .hub-entry-preview .pv-arrow {
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: linear-gradient(145deg, var(--vw-gold), var(--color-accent));
+  color: rgb(255 255 255);
+  font-size: 11px;
+  box-shadow: 0 2px 0 color-mix(in srgb, var(--vw-gold) 28%, transparent);
+}
+
+.create-skin .hub-entry-video .hub-entry-preview .pv-arrow {
+  background: linear-gradient(145deg, var(--sd-sky), var(--sd-violet));
+}
+
+/* 视频入口预览：三格分镜（带时码与字幕条，不像空白占位） */
+.create-skin .hub-entry-preview .pv-story {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 5px;
+}
+
+.create-skin .hub-entry-preview .pv-frame {
+  aspect-ratio: 9 / 12;
+  border-radius: 6px;
+  background:
+    linear-gradient(160deg, color-mix(in srgb, var(--sd-sky) 22%, var(--sd-card)), color-mix(in srgb, var(--sd-violet) 18%, var(--sd-card)));
+  border: 1px solid var(--sd-line-soft);
+  position: relative;
+  overflow: hidden;
+}
+
+.create-skin .hub-entry-preview .pv-frame::before {
+  content: attr(data-sec);
+  position: absolute;
+  top: 4px;
+  left: 4px;
+  padding: 1px 4px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.72);
+  font-family: var(--font-mono);
+  font-size: 7px;
+  letter-spacing: 0.04em;
+  color: var(--sd-ink);
+}
+
+.create-skin .hub-entry-preview .pv-frame::after {
+  content: "";
+  position: absolute;
+  left: 5px;
+  right: 5px;
+  bottom: 6px;
+  height: 3px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.62);
+  box-shadow: 0 -5px 0 rgba(255, 255, 255, 0.32);
+}
+
+.create-skin .hub-entry-preview .pv-frame:nth-child(2) {
+  background: linear-gradient(160deg, color-mix(in srgb, var(--sd-sky) 34%, var(--sd-card)), color-mix(in srgb, var(--sd-violet) 26%, var(--sd-card)));
+}
+
+.create-skin .hub-entry-preview .pv-frame:nth-child(3) {
+  background: linear-gradient(160deg, color-mix(in srgb, var(--sd-violet) 28%, var(--sd-card)), color-mix(in srgb, var(--sd-sky) 20%, var(--sd-card)));
+}
+
+/* 中间格加播放点，暗示「成片」 */
+.create-skin .hub-entry-preview .pv-frame:nth-child(2) .pv-play {
+  position: absolute;
+  inset: 0;
+  margin: auto;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.88);
+  box-shadow: 0 2px 8px rgba(40, 32, 20, 0.18);
+}
+
+.create-skin .hub-entry-preview .pv-frame:nth-child(2) .pv-play::after {
+  content: "";
+  position: absolute;
+  left: 7px;
+  top: 5px;
+  border-left: 6px solid var(--sd-sky);
+  border-top: 4px solid transparent;
+  border-bottom: 4px solid transparent;
+}
+
+.create-skin .hub-entry-body {
+  position: relative;
+  z-index: 1;
+  padding: 0 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  flex: 1;
+}
+
+.create-skin .hub-entry-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.create-skin .hub-entry-eyebrow {
+  font-family: var(--font-mono);
+  font-size: 10px;
+  letter-spacing: 0.16em;
+  color: var(--color-ink-mute);
+}
+
+.create-skin .hub-entry-video .hub-entry-eyebrow {
+  color: var(--sd-sky);
+}
+
+.create-skin .hub-entry-mark {
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 12px;
+  font-family: var(--font-serif);
+  font-size: 18px;
+  color: rgb(255 255 255);
+  flex: 0 0 auto;
+  box-shadow: 0 4px 0 color-mix(in srgb, var(--color-accent) 22%, transparent);
+}
+
+.create-skin .hub-entry-novel .hub-entry-mark {
+  background: linear-gradient(145deg, var(--color-accent), var(--sd-accent-deep));
+}
+
+.create-skin .hub-entry-video .hub-entry-mark {
+  background: linear-gradient(145deg, var(--sd-sky), var(--sd-violet));
+  box-shadow: 0 4px 0 color-mix(in srgb, var(--sd-sky) 22%, transparent);
+}
+
+.create-skin .hub-entry-main {
+  min-width: 0;
+}
+
+.create-skin .hub-entry-title {
+  font-family: var(--font-serif);
+  font-size: 23px;
+  line-height: 1.22;
+  color: var(--color-ink);
+}
+
+.create-skin .hub-entry-lead {
+  margin-top: 7px;
+  font-size: 12.5px;
+  line-height: 1.85;
+  color: var(--color-ink-mute);
+}
+
+/* 入口卡能力芯片 */
+.create-skin .hub-entry-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 10px;
+}
+
+.create-skin .hub-entry-chips span {
+  display: inline-flex;
+  align-items: center;
+  padding: 3px 9px;
+  border: 1px solid color-mix(in srgb, var(--color-accent) 22%, var(--color-line));
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--sd-accent-soft) 70%, transparent);
+  font-family: var(--font-mono);
+  font-size: 9.5px;
+  letter-spacing: 0.06em;
+  color: var(--color-accent);
+}
+
+.create-skin .hub-entry-chips-video span {
+  border-color: color-mix(in srgb, var(--sd-sky) 24%, var(--color-line));
+  background: color-mix(in srgb, var(--sd-sky-soft) 72%, transparent);
+  color: var(--sd-sky);
+}
+
+.create-skin .hub-entry-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-top: auto;
+  padding-top: 4px;
+}
+
+.create-skin .hub-entry-cta {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 10px 18px;
+  border-radius: 999px;
+  background: var(--color-ink);
+  color: var(--color-paper);
+  font-size: 12.5px;
+  letter-spacing: 0.02em;
+  box-shadow: 0 4px 0 color-mix(in srgb, var(--color-ink) 82%, rgb(0 0 0));
+  transition: transform 0.14s ease, box-shadow 0.14s ease;
+}
+
+.create-skin .hub-entry-video .hub-entry-cta {
+  background: var(--sd-sky);
+  box-shadow: 0 4px 0 color-mix(in srgb, var(--sd-sky) 32%, transparent);
+}
+
+.create-skin .hub-entry:hover .hub-entry-cta {
+  transform: translateY(1px);
+  box-shadow: 0 2px 0 color-mix(in srgb, var(--color-ink) 82%, rgb(0 0 0));
+}
+
+.create-skin .hub-entry-video:hover .hub-entry-cta {
+  box-shadow: 0 2px 0 color-mix(in srgb, var(--sd-sky) 32%, transparent);
+}
+
+.create-skin .hub-entry:active .hub-entry-cta {
+  transform: translateY(3px);
+  box-shadow: 0 0 0 transparent;
+}
+
+.create-skin .hub-entry-video:active .hub-entry-cta {
+  box-shadow: 0 0 0 transparent;
+}
+
+/* 大装饰字 */
+.create-skin .hub-entry-deco {
+  font-family: var(--font-serif);
+  font-size: 64px;
+  line-height: 1;
+  color: color-mix(in srgb, var(--color-accent) 10%, transparent);
+  user-select: none;
+  transition: transform 0.3s ease, color 0.3s ease;
+}
+
+.create-skin .hub-entry-video .hub-entry-deco {
+  color: color-mix(in srgb, var(--sd-sky) 11%, transparent);
+}
+
+.create-skin .hub-entry:hover .hub-entry-deco {
+  transform: translateX(-5px) scale(1.06);
+  color: color-mix(in srgb, var(--color-accent) 18%, transparent);
+}
+
+.create-skin .hub-entry-video:hover .hub-entry-deco {
+  color: color-mix(in srgb, var(--sd-sky) 22%, transparent);
+}
+
+/* ================= 纸感内容区（示例 / 作品） ================= */
+
+.create-skin .cs-section-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px 16px;
+  margin-bottom: 16px;
+  padding-bottom: 12px;
+  border-bottom: 1px solid var(--color-line);
+  position: relative;
+}
+
+.create-skin .cs-section-head::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  bottom: -1px;
+  width: 72px;
+  height: 2px;
+  background: linear-gradient(90deg, var(--vw-gold), var(--color-accent));
+}
+
+.create-skin .cs-section-head h2 {
+  font-family: var(--font-serif);
+  font-size: 23px;
+  color: var(--color-ink);
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+}
+
+.create-skin .cs-section-head h2::before {
+  content: attr(data-orn);
+  font-family: var(--font-mono);
+  font-size: 11px;
+  letter-spacing: 0.16em;
+  color: var(--vw-gold);
+}
+
+.create-skin .cs-section-note {
+  font-size: 11.5px;
+  color: var(--color-ink-mute);
+}
+
+.create-skin .cs-showcase-card {
+  position: relative;
+  border: 1px solid var(--color-line);
+  border-radius: 18px;
+  background: var(--sd-card);
+  box-shadow: var(--vw-card-shadow);
+  overflow: hidden;
+  transition: transform 0.2s ease, box-shadow 0.2s ease;
+}
+
+.create-skin .cs-showcase-card:hover {
+  transform: translateY(-3px);
+  box-shadow: var(--vw-card-shadow-hi);
+}
+
+.create-skin .cs-showcase-card::before {
+  content: "";
+  position: absolute;
+  inset-inline: 0;
+  top: 0;
+  height: 3px;
+  background: linear-gradient(90deg, var(--color-accent), var(--vw-gold));
+}
+
+.create-skin .cs-showcase-card[data-tone="video"]::before {
+  background: linear-gradient(90deg, var(--sd-sky), var(--sd-violet));
+}
+
+.create-skin .cs-tab {
+  display: inline-flex;
+  align-items: center;
+  padding: 5px 12px;
+  border: 1px solid var(--color-line);
+  border-radius: 999px;
+  background: var(--sd-card);
+  font-size: 11.5px;
+  color: var(--color-ink-mute);
+  text-decoration: none;
+  transition: color 0.15s ease, border-color 0.15s ease, background 0.15s ease;
+}
+
+.create-skin .cs-tab:hover {
+  color: var(--color-ink);
+  border-color: color-mix(in srgb, var(--vw-gold) 42%, var(--color-line));
+}
+
+.create-skin .cs-tab-active {
+  background: var(--color-ink);
+  border-color: var(--color-ink);
+  color: var(--color-paper);
+}
+
+.create-skin .cs-tab-active:hover {
+  color: var(--color-paper);
+}
+
+.create-skin .cs-step {
+  display: flex;
+  align-items: flex-start;
+  gap: 9px;
+}
+
+.create-skin .cs-step-num {
+  display: grid;
+  place-items: center;
+  width: 21px;
+  height: 21px;
+  border-radius: 7px;
+  background: var(--vw-gold-soft);
+  border: 1px solid var(--vw-gold-line);
+  color: var(--vw-gold);
+  font-family: var(--font-num);
+  font-size: 11px;
+  font-weight: 600;
+  flex: 0 0 auto;
+}
+
+.create-skin .cs-sample-pair {
+  position: relative;
+  border: 1px solid var(--sd-line-soft);
+  border-radius: 11px;
+  background: var(--sd-card-2);
+  padding: 11px 13px 11px 15px;
+  overflow: hidden;
+  transition: border-color 0.16s ease;
+}
+
+.create-skin .cs-sample-pair:hover {
+  border-color: color-mix(in srgb, var(--vw-gold) 40%, var(--sd-line-soft));
+}
+
+.create-skin .cs-sample-pair::before {
+  content: "";
+  position: absolute;
+  inset-block: 0;
+  left: 0;
+  width: 3px;
+  background: linear-gradient(180deg, var(--color-accent), var(--vw-gold));
+}
+
+.create-skin .cs-sample-zh {
+  font-size: 12px;
+  line-height: 1.85;
+  color: var(--color-ink);
+}
+
+.create-skin .cs-sample-en {
+  margin-top: 5px;
+  font-family: var(--font-serif);
+  font-size: 12.5px;
+  line-height: 1.75;
+  color: var(--color-ink-soft);
+}
+
+/* ================= 工作台：表单 / 芯片 / 生成钮 ================= */
+
+.create-skin .cs-panel {
+  position: relative;
+  border: 1px solid var(--color-line);
+  border-radius: 15px;
+  background: var(--sd-card);
+  box-shadow: var(--vw-card-shadow);
+  overflow: hidden;
+}
+
+.create-skin .cs-panel::before {
+  content: "";
+  position: absolute;
+  inset-inline: 0;
+  top: 0;
+  height: 3px;
+  background: linear-gradient(90deg, var(--vw-gold), var(--color-accent));
+}
+
+.create-skin .cs-field {
+  border: 1px solid var(--color-line);
+  border-radius: 11px;
+  background: var(--sd-card-2);
+  transition: border-color 0.16s ease, background 0.16s ease;
+}
+
+.create-skin .cs-field:focus-within,
+.create-skin .cs-field:focus {
+  border-color: color-mix(in srgb, var(--color-accent) 48%, var(--color-line));
+  background: var(--sd-card);
+  outline: none;
+}
+
+.create-skin .cs-chip-opt {
+  display: inline-flex;
+  align-items: center;
+  padding: 5px 11px;
+  border: 1px solid var(--color-line);
+  border-radius: 999px;
+  background: var(--sd-card);
+  font-size: 11.5px;
+  color: var(--color-ink-mute);
+  cursor: pointer;
+  transition: color 0.15s ease, border-color 0.15s ease, background 0.15s ease;
+}
+
+.create-skin .cs-chip-opt:hover {
+  color: var(--color-ink);
+  border-color: color-mix(in srgb, var(--vw-gold) 42%, var(--color-line));
+}
+
+.create-skin .cs-chip-opt-on {
+  background: var(--vw-gold-soft);
+  border-color: var(--vw-gold-line);
+  color: var(--vw-gold);
+}
+
+.create-skin .cs-chip-opt-on:hover {
+  color: var(--vw-gold);
+  border-color: var(--vw-gold);
+}
+
+.create-skin .cs-generate {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  padding: 11px 18px;
+  border: 1px solid transparent;
+  border-radius: 12px;
+  background: var(--color-ink);
+  color: var(--color-paper);
+  font-size: 13px;
+  letter-spacing: 0.03em;
+  cursor: pointer;
+  box-shadow: 0 4px 0 color-mix(in srgb, var(--color-ink) 82%, rgb(0 0 0));
+  transition: transform 0.14s ease, box-shadow 0.14s ease, opacity 0.16s ease;
+}
+
+.create-skin .cs-generate:hover:not(:disabled) {
+  transform: translateY(1px);
+  box-shadow: 0 2px 0 color-mix(in srgb, var(--color-ink) 82%, rgb(0 0 0));
+}
+
+.create-skin .cs-generate:active:not(:disabled) {
+  transform: translateY(3px);
+  box-shadow: 0 0 0 transparent;
+}
+
+.create-skin .cs-generate:disabled {
+  opacity: 0.42;
+  cursor: not-allowed;
+  box-shadow: none;
+}
+
+/* ================= 作品卡网格 ================= */
+
+.create-skin .hub-work-card {
+  border: 1px solid var(--color-line);
+  border-radius: 13px;
+  background: var(--sd-card);
+  overflow: hidden;
+  transition: transform 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease;
+}
+
+.create-skin .hub-work-card:hover {
+  transform: translateY(-3px);
+  border-color: color-mix(in srgb, var(--vw-gold) 40%, var(--color-line));
+  box-shadow: var(--vw-card-shadow-hi);
+}
+
+.create-skin .hub-cover {
+  background: linear-gradient(145deg, var(--sd-accent-soft), var(--vw-gold-soft));
+}
+
+.create-skin .hub-cover-video {
+  background: linear-gradient(145deg, var(--sd-sky-soft), var(--sd-violet-soft));
+}
+
+.create-skin .hub-cover-glyph {
+  color: color-mix(in srgb, var(--color-accent) 38%, transparent);
+}
+
+/* ================= 子页页头（小说 / 视频工作台） ================= */
+
+.create-skin .cs-page-head {
+  position: relative;
+  overflow: hidden;
+  margin-inline: calc(50% - 50vw);
+  padding: 42px 0 30px;
+  background:
+    radial-gradient(ellipse 680px 260px at 12% -38%, var(--vw-band-glow), transparent 72%),
+    radial-gradient(ellipse 420px 220px at 90% -24%, color-mix(in srgb, var(--sd-sky) 12%, transparent), transparent 74%),
+    linear-gradient(180deg, var(--vw-band-1), var(--vw-band-2) 62%, var(--color-paper));
+}
+
+/* 子页页头的水印收一号，避免压住标题 */
+.create-skin .cs-page-head .cs-watermark {
+  font-size: clamp(110px, 13vw, 170px);
+  top: -18px;
+  bottom: auto;
+}
+
+.create-skin .cs-page-head::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background-image:
+    linear-gradient(to right, rgba(120, 96, 60, 0.05) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(120, 96, 60, 0.05) 1px, transparent 1px);
+  background-size: 44px 44px;
+  mask-image: linear-gradient(180deg, rgb(0 0 0) 0%, transparent 90%);
+  pointer-events: none;
+}
+
+.create-skin .cs-page-head::after {
+  content: "";
+  position: absolute;
+  inset-inline: 0;
+  bottom: 0;
+  height: 1px;
+  background: linear-gradient(90deg, transparent, var(--vw-gold-line), transparent);
+}
+
+.create-skin .cs-page-head-inner {
+  position: relative;
+  z-index: 1;
+  max-width: 1180px;
+  margin-inline: auto;
+  padding-inline: 20px;
+}
+
+.create-skin .cs-page-head h1 {
+  margin: 12px 0 0;
+  font-family: var(--font-serif);
+  font-size: clamp(28px, 3.8vw, 40px);
+  line-height: 1.16;
+  color: var(--color-ink);
+  text-wrap: balance;
+}
+
+.create-skin .cs-page-head .cs-hero-lead {
+  margin-top: 10px;
+  max-width: 62ch;
+}
+
+.create-skin .cs-back {
+  display: inline-flex;
+  align-items: center;
+  padding: 5px 12px;
+  border: 1px solid var(--color-line);
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.78);
+  font-size: 11.5px;
+  color: var(--color-ink-soft);
+  text-decoration: none;
+  transition: color 0.15s ease, border-color 0.15s ease, transform 0.15s ease;
+}
+
+.create-skin .cs-back:hover {
+  color: var(--color-ink);
+  border-color: color-mix(in srgb, var(--vw-gold) 42%, var(--color-line));
+  transform: translateX(-2px);
+}
+
+.create-skin .cs-tag-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 4px 11px;
+  border-radius: 999px;
+  font-family: var(--font-mono);
+  font-size: 10px;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  box-shadow: 0 2px 0 color-mix(in srgb, var(--sd-accent) 14%, transparent);
+}
+
+.create-skin .cs-tag-rose {
+  background: var(--sd-accent-soft);
+  color: var(--color-accent);
+}
+
+.create-skin .cs-tag-sky {
+  background: var(--sd-sky-soft);
+  color: var(--sd-sky);
+  box-shadow: 0 2px 0 color-mix(in srgb, var(--sd-sky) 14%, transparent);
+}
+
+.create-skin .cs-band {
+  height: 3px;
+  margin-top: 18px;
+  border-radius: 999px;
+  background: linear-gradient(90deg, var(--color-accent), var(--vw-gold), transparent);
+}
+
+.create-skin .cs-band-video {
+  background: linear-gradient(90deg, var(--sd-sky), var(--sd-violet), transparent);
+}
+
+/* ================= 生成状态 / 模式徽章 ================= */
+
+.create-skin .cs-mode-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  border-radius: 999px;
+  padding: 3px 10px;
+  font-family: var(--font-mono);
+  font-size: 10px;
+  letter-spacing: 0.06em;
+}
+
+.create-skin .cs-mode-cloud {
+  background: var(--sd-jade-soft);
+  color: var(--sd-jade);
+}
+
+.create-skin .cs-mode-server {
+  background: var(--sd-sky-soft);
+  color: var(--sd-sky);
+}
+
+.create-skin .cs-mode-offline {
+  background: var(--vw-gold-soft);
+  color: var(--vw-gold);
+}
+
+/* ================= 入场动效 ================= */
+
+.create-skin .cs-rise {
+  animation: csRise 0.55s cubic-bezier(0.23, 1, 0.32, 1) both;
+}
+
+.create-skin .cs-rise-2 { animation-delay: 0.08s; }
+.create-skin .cs-rise-3 { animation-delay: 0.16s; }
+.create-skin .cs-rise-4 { animation-delay: 0.24s; }
+
+@keyframes csRise {
+  from { opacity: 0; transform: translate3d(0, 18px, 0); }
+  to { opacity: 1; transform: translate3d(0, 0, 0); }
+}
+
+/* ================= 减少动态偏好 ================= */
+
+@media (prefers-reduced-motion: reduce) {
+  .create-skin .hub-entry,
+  .create-skin .hub-entry-cta,
+  .create-skin .hub-entry-deco,
+  .create-skin .cs-showcase-card,
+  .create-skin .hub-work-card,
+  .create-skin .cs-tab,
+  .create-skin .cs-chip-opt,
+  .create-skin .cs-generate,
+  .create-skin .cs-stat-pill,
+  .create-skin .cs-sample-pair,
+  .create-skin .cs-back {
+    transition: none;
+  }
+  .create-skin .hub-entry:hover,
+  .create-skin .cs-showcase-card:hover,
+  .create-skin .hub-work-card:hover,
+  .create-skin .cs-stat-pill:hover,
+  .create-skin .cs-sample-pair:hover {
+    transform: none;
+  }
+  .create-skin .cs-orb,
+  .create-skin .cs-chip-dot,
+  .create-skin .cs-grad,
+  .create-skin .cs-rise,
+  .create-skin .cs-rise-2,
+  .create-skin .cs-rise-3,
+  .create-skin .cs-rise-4 {
+    animation: none;
+  }
+}

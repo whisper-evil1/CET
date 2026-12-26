@@ -21,7 +21,6 @@ import {
   Workflow,
 } from "lucide-react";
 import { apiFetch } from "@/lib/api-client";
-import { finishProgress, markBooted, startProgress } from "@/lib/progress-client";
 import { isPlatformBlock, withSharecode } from "@/lib/share-code";
 
 /**
@@ -51,19 +50,11 @@ export function AnalyticsLogoutButton() {
   const onClick = async () => {
     if (busy) return;
     setBusy(true);
-    // 与站内 LogoutButton 一致：退出期间亮统一的进度组件
-    const token = startProgress("task", { label: "正在退出登录", expectedMs: 800 });
-    let ok = false;
     try {
       await apiFetch<{ ok: true }>("/api/logout", { method: "POST" });
-      ok = true;
-      await finishProgress(token, true);
     } catch {
       /* 即使接口失败也照常回首页：会话 cookie 由服务端清，失败时首页会自己导向登录 */
-    } finally {
-      if (!ok) void finishProgress(token, false);
     }
-    markBooted();
     const code = new URLSearchParams(window.location.search).get("sharecode");
     window.location.href = "/" + (code ? `?sharecode=${code}` : "");
   };

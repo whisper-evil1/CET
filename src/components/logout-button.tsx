@@ -2,7 +2,6 @@
 
 import { useState } from "react";
 import { apiFetch, ApiError, PLATFORM_BLOCK_CODE } from "@/lib/api-client";
-import { finishProgress, markBooted, startProgress } from "@/lib/progress-client";
 
 import { Button } from "@/components/ui/button";
 /**
@@ -25,15 +24,8 @@ export function LogoutButton() {
     if (busy) return;
     setBusy(true);
     setError(null);
-    // 退出全程亮进度组件：接口返回后走到 100% 再跳首页，失败则收场露出错误
-    const token = startProgress("task", { label: "正在退出登录", expectedMs: 800 });
-    let ok = false;
     try {
       await apiFetch<{ ok: true }>("/api/logout", { method: "POST" });
-      ok = true;
-      await finishProgress(token, true);
-      // 进度已到 100%：标记一下，新页面不再重播进场进度
-      markBooted();
       // 清成功后跳首页；用 sharecode 兜底，避免跳完又被平台 403
       const params = new URLSearchParams();
       const code = new URLSearchParams(window.location.search).get("sharecode");
@@ -49,8 +41,6 @@ export function LogoutButton() {
         setError(err instanceof Error && err.message ? err.message : "退出失败，请重试");
       }
       setBusy(false);
-    } finally {
-      if (!ok) void finishProgress(token, false);
     }
   };
 

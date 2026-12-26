@@ -1,8 +1,16 @@
 import type { Metadata } from "next";
 import "./globals.css";
 import "./legacy.css";
+// 骨架屏库的样式：库本体不带 CSS 注入，必须显式引入。
+// 放在 layout 而不是各 loading.tsx —— 只此一份，且在首屏样式表里就有了，
+// 导航时不必等一个新的 css 请求回来骨架才成形（否则会先看到无色块再上底色）。
+//
+// 必须排在 globals.css 之后：Next 按 import 顺序切 CSS chunk，
+// 放最前面会被拆成独立的首个 <link>（约 1KB），
+// 使「首个样式表即主样式表」这个常见假设失效（scripts/e2e-pages.mjs 就是据此判定的）。
+import "react-loading-skeleton/dist/skeleton.css";
 import { ShareCodeSync } from "@/components/share-code-sync";
-import { PixelProgress } from "@/components/pixel-progress";
+import { BootSplash } from "@/components/boot-splash";
 import { AccentCursor } from "@/components/cursor-dot";
 import { PageTransition } from "@/components/page-transition";
 import { NavWatchdog } from "@/components/nav-watchdog";
@@ -55,19 +63,18 @@ export default function RootLayout({
         {/* 同步分享码到 sessionStorage，并在平台拦截时自动跳回分享链接。
             反代环境下 __wb_rsc cookie 丢失会导致所有 API 403，必须兜底。 */}
         <ShareCodeSync />
-        {/* 全站唯一进度画面：像素夜读书桌 + 左→右进度条。
-            负责整页进场、站内切换板块、冷启动唤醒、登录/退出等待；
-            数据由 lib/progress-client 事件总线驱动，挂在 layout 跨页不卸载。 */}
-        <PixelProgress />
+        {/* 进入界面：1 秒的像素夜读书桌，纯装饰、不阻塞。
+            layout 在客户端导航中不重新挂载，所以只播一次；刷新才重播。 */}
+        <BootSplash />
         {/* 自绘朱砂光标：挂在 layout 而不是首页，全站统一；
             触屏 / 减少动态偏好下组件自己不启用，输入框里交还原生 I-beam。 */}
         <AccentCursor />
-        {/* 页面切换过渡：正文淡入（顶部细进度线已移除，等待反馈统一由 PixelProgress 承担）。
+        {/* 页面切换过渡：顶部朱砂进度线 + 正文淡入。
             layout 在客户端导航中不重新挂载，所以 state 能跨页保留；
             组件内部按 pathname 变化触发，首次挂载故意不播。 */}
         <PageTransition />
-        {/* 站内导航看门狗：点链接即亮进度组件，6 秒还没跳走就整页导航自救，
-            不再渲染顶部「正在打开…」胶囊（避免与进度组件重复）。 */}
+        {/* 站内导航看门狗：长闲置后服务休眠时，点击链接马上给反馈，
+            6 秒还没跳走就整页导航自救，避免「点了没反应」。 */}
         <NavWatchdog />
         {/* 糯米：全站常驻的学习伙伴。挂在 layout 而非首页，
             这样跨页导航时对话与位置都不会丢（layout 在客户端导航中不重新挂载）。

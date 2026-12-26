@@ -295,7 +295,7 @@ export function WordbookShelf({ onImported }: { onImported?: () => void }) {
       <div className="grid gap-6 lg:grid-cols-[320px_minmax(0,1fr)] xl:grid-cols-[380px_minmax(0,1fr)]">
         {/* 左侧：书架 */}
         <aside className="min-w-0">
-          <ul className="space-y-2.5">
+          <ul className="vw-shelf-grid">
             {books.map((book) => {
               const active = selectedId === book.id;
               return (
@@ -304,23 +304,19 @@ export function WordbookShelf({ onImported }: { onImported?: () => void }) {
                     type="button"
                     data-wb-book={book.count}
                     onClick={() => setSelectedId(active ? null : book.id)}
-                    className={`w-full rounded-[12px] border px-5 py-[18px] text-left transition-colors ${
-                      active ? "border-accent bg-accent-soft/30" : "border-line bg-surface hover:border-ink-mute"
-                    }`}
+                    className={`vw-book ${active ? "is-on" : ""}`}
                   >
                     <div className="flex items-baseline gap-2.5">
-                      <span className="min-w-0 flex-1 truncate font-serif text-[21px] text-ink">
+                      <span className="min-w-0 flex-1 truncate vw-book-title">
                         {book.name}
                       </span>
-                      <span className="shrink-0 rounded-full bg-paper-deep px-2.5 py-1 text-[12.5px] text-ink-mute">
+                      <span className="shrink-0 rounded-full bg-paper-deep px-2.5 py-1 text-[12px] text-ink-mute">
                         {KIND_LABEL[book.kind]}
                       </span>
                     </div>
-                    <div className="mt-2 flex items-center gap-2.5">
-                      <span className="font-mono text-[14.5px] text-ink-mute">{book.count} 词</span>
-                      {book.isDefault && (
-                        <span className="rounded-full bg-ink px-2 py-1 text-[12px] text-paper">默认</span>
-                      )}
+                    <div className="vw-book-meta">
+                      <span>{book.count} 词</span>
+                      {book.isDefault && <span className="vw-book-badge">默认</span>}
                     </div>
                   </button>
                 </li>
@@ -329,8 +325,8 @@ export function WordbookShelf({ onImported }: { onImported?: () => void }) {
           </ul>
 
           {/* 新建 */}
-          <div className="mt-4 rounded-[12px] border border-dashed border-line bg-paper-deep/30 p-4">
-            <p className="text-[14.5px] text-ink-soft">新建一本词本</p>
+          <div className="mt-4 rounded-[14px] border border-dashed border-line bg-paper-deep/30 p-4">
+            <p className="text-[14.5px] font-medium text-ink-soft">新建一本词本</p>
             <div className="mt-2.5 flex gap-2.5">
               <Input
                 value={newName}
@@ -340,13 +336,13 @@ export function WordbookShelf({ onImported }: { onImported?: () => void }) {
                 }}
                 maxLength={24}
                 placeholder="词本名字"
-                className="min-w-0 flex-1 rounded-[8px] border border-line bg-paper px-3.5 py-2.5 text-[15px] text-ink outline-none focus:border-accent h-auto"
+                className="min-w-0 flex-1 rounded-[10px] border border-line bg-paper px-3.5 py-2.5 text-[15px] text-ink outline-none focus:border-accent h-auto"
               />
               <button
                 type="button"
                 onClick={() => void createBook()}
                 disabled={busy || !newName.trim()}
-                className="shrink-0 rounded-[8px] bg-ink px-5 py-2.5 text-[14.5px] text-paper disabled:opacity-35"
+                className="shrink-0 rounded-[10px] bg-ink px-5 py-2.5 text-[14.5px] text-paper transition-opacity hover:opacity-90 disabled:opacity-35"
               >
                 新建
               </button>
@@ -357,11 +353,11 @@ export function WordbookShelf({ onImported }: { onImported?: () => void }) {
         {/* 右侧：选中词书的内容 */}
         <section className="min-w-0">
           {!selected ? (
-            <div className="flex min-h-[260px] items-center justify-center rounded-[12px] border border-line bg-paper-deep/20">
-              <p className="text-[15px] text-ink-mute">左边点一本词书，这里看内容、开始背。</p>
+            <div className="vw-empty flex min-h-[260px] items-center justify-center">
+              <p className="vw-empty-desc">左边点一本词书，这里看内容、开始背。</p>
             </div>
           ) : (
-            <div className="rounded-[12px] border border-line bg-surface">
+            <div className="overflow-hidden rounded-[14px] border border-line bg-surface shadow-[var(--vw-card-shadow)]">
               {/* 头部：书名 + 操作 */}
               <div className="flex flex-wrap items-center gap-3 border-b border-line px-6 py-[18px]">
                 <h3 className="min-w-0 font-serif text-[24px] text-ink">{selected.name}</h3>

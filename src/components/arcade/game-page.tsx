@@ -27,20 +27,29 @@ export function GamePage({
     <div className="min-h-screen">
       <SiteHeader active="arcade" />
       <main className="arcade-skin mx-auto w-full max-w-[1180px] px-4 pb-20 sm:px-6">
-        <section className="pt-6 sm:pt-8">
-          <div className="flex flex-wrap items-baseline gap-3">
-            <h1 className="font-serif text-[24px] g-ink sm:text-[28px]">{title}</h1>
-            <span className="rounded-full bg-[var(--game-blue-soft)] px-2 py-0.5 text-[11px] g-blue-deep">
-              {tag}
-            </span>
+        <section className="pt-7 sm:pt-9">
+          <div className="flex flex-wrap items-center gap-3">
+            <span className="arc-chip">Arcade</span>
+            <span className="arc-pill">{tag}</span>
           </div>
-          <p className="mt-2 max-w-[56ch] text-[12.5px] leading-[1.85] g-mute sm:text-[13px]">{desc}</p>
+          <h1 className="mt-3 font-serif text-[26px] leading-tight g-ink sm:text-[32px]">{title}</h1>
+          <p className="mt-2 max-w-[56ch] text-[12.5px] leading-[1.85] g-mute sm:text-[13.5px]">{desc}</p>
+          {/* 页头下方一道暖色光带，把「游戏区」和导航分开 */}
+          <div
+            className="mt-5 h-[3px] w-full rounded-full"
+            style={{
+              background:
+                "linear-gradient(90deg, var(--glow-coral), var(--glow-amber) 40%, var(--glow-violet) 75%, transparent)",
+              opacity: 0.75,
+            }}
+            aria-hidden="true"
+          />
         </section>
 
         {children}
 
-        <div className="mt-5 flex flex-wrap items-center gap-x-3 gap-y-1 text-[11.5px] g-mute">
-          <Link href="/arcade" className="g-blue hover:underline">
+        <div className="mt-6 flex flex-wrap items-center gap-x-3 gap-y-1 text-[11.5px] g-mute">
+          <Link href="/arcade" className="g-blue font-medium hover:underline">
             ← 回游戏厅
           </Link>
           {footer}
@@ -53,12 +62,12 @@ export function GamePage({
 /** 未登录时的统一挡板：四个游戏都要写回记忆曲线，所以都需要账号 */
 export function LoginGate({ what }: { what: string }) {
   return (
-    <div className="card-soft mt-5 p-8 text-center">
-      <p className="font-serif text-[17px] g-ink">登录后才能开局</p>
-      <p className="mx-auto mt-2 max-w-[38ch] text-[12.5px] leading-[1.8] g-mute">
+    <div className="card-soft mt-6 p-10 text-center">
+      <p className="font-serif text-[19px] g-ink">登录后才能开局</p>
+      <p className="mx-auto mt-2.5 max-w-[38ch] text-[12.5px] leading-[1.8] g-mute">
         {what}的成绩要写回你的生词本记忆曲线，所以需要先登录。
       </p>
-      <Link href="/login?next=/arcade" className="btn-game mt-5 inline-flex">
+      <Link href="/login?next=/arcade" className="btn-tact mt-6 inline-flex">
         去登录
       </Link>
     </div>

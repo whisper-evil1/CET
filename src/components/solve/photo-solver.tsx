@@ -80,10 +80,12 @@ export function PhotoSolver() {
           <button
             type="button"
             onClick={() => fileRef.current?.click()}
-            className="glass-inset mt-3 flex min-h-[180px] w-full flex-col items-center justify-center gap-2 border border-dashed border-[rgba(166,57,43,0.26)] px-4 text-center transition-colors hover:border-accent/70 hover:bg-white/60"
+            className="ds-drop mt-3 flex min-h-[180px] w-full flex-col items-center justify-center gap-2.5 px-4 text-center"
           >
-            <span className="text-[28px] leading-none text-accent">＋</span>
-            <span className="text-[13px] text-ink">拍照 / 选择图片</span>
+            <span className="ds-icon-badge is-gold" style={{ width: 42, height: 42, borderRadius: 13 }} aria-hidden>
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg>
+            </span>
+            <span className="text-[13.5px] text-ink">拍照 / 选择图片</span>
             <span className="text-[11px] text-ink-mute">JPG、PNG、WebP，最大 8MB</span>
           </button>
         )}
@@ -100,14 +102,14 @@ export function PhotoSolver() {
               <button
                 type="button"
                 onClick={() => fileRef.current?.click()}
-                className="flex-1 rounded-full border border-white/85 bg-white/45 px-3 py-1.5 text-[11.5px] text-ink-soft transition-colors hover:border-accent/60 hover:bg-white/70 hover:text-accent"
+                className="ds-btn flex-1 px-3 py-1.5 text-[11.5px]"
               >
                 换一张
               </button>
               <button
                 type="button"
                 onClick={() => pick(null)}
-                className="rounded-full border border-white/85 bg-white/45 px-3 py-1.5 text-[11.5px] text-ink-mute transition-colors hover:bg-white/70 hover:text-ink"
+                className="ds-btn px-3 py-1.5 text-[11.5px]"
               >
                 清除
               </button>
@@ -133,7 +135,7 @@ export function PhotoSolver() {
           type="button"
           onClick={() => void run()}
           disabled={busy || !file}
-          className="mt-4 min-h-[46px] w-full rounded-[12px] border border-transparent bg-ink py-3 text-[13.5px] font-medium text-paper shadow-[0_10px_24px_-16px_rgba(40,32,20,0.75)] transition-colors hover:opacity-90 disabled:border-[rgba(166,57,43,0.2)] disabled:bg-white/45 disabled:text-ink-soft disabled:shadow-none"
+          className="ds-btn is-primary mt-4 min-h-[46px] w-full py-3 text-[13.5px] font-medium"
         >
           {busy ? "识别讲解中…" : file ? "拍照解答" : "先选一张题图"}
         </button>

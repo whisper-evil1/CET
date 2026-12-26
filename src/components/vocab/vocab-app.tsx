@@ -12,23 +12,28 @@ import { StoryBuilder } from "./story-builder";
 import { WordbookShelf } from "./wordbook-shelf";
 import { ImportView } from "./import-view";
 import { ReviewGame } from "@/components/arcade/review-game";
-import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { BarChart3, BookOpen, LibraryBig, Upload } from "lucide-react";
 
-import { Button } from "@/components/ui/button";
 type Section = "vocab" | "books" | "import";
 type View = "list" | "flash" | "audio" | "review" | "story";
 type SortKey = "recent" | "priority";
 
-const SECTIONS: { key: Section; label: string }[] = [
-  { key: "vocab", label: "生词本" },
-  { key: "books", label: "词书" },
-  { key: "import", label: "导入" },
+const SECTIONS: { key: Section; label: string; icon: typeof BookOpen }[] = [
+  { key: "vocab", label: "生词本", icon: BookOpen },
+  { key: "books", label: "词书", icon: LibraryBig },
+  { key: "import", label: "导入", icon: Upload },
 ];
 
 const TITLES: Record<Section, string> = {
   vocab: "生词本",
   books: "词书",
   import: "导入单词",
+};
+
+const HERO_SUB: Record<Section, string> = {
+  vocab: "把刷题、阅读里遇到的生词收进词典编纂室——按优先级排、按记忆曲线复习，连对 3 次才算过。",
+  books: "书架式词书管理：四六级高频、我的词本，一键设默认、开始背。",
+  import: "粘贴文本或上传 txt / csv / json，批量把词收进生词本。",
 };
 
 /**
@@ -40,6 +45,9 @@ const TITLES: Record<Section, string> = {
  *
  * 刷词队列优先用 /api/vocab/queue 的排序结果（按优先级）；
  * 接口没返回时退回按最近添加排序的词表，功能不依赖接口成功与否。
+ *
+ * 视觉（vocab-studio）：温纸 Hero 光带 + 词典式词条卡 + 学术词性标，
+ * 与闯关（arcade-glow）、创作（create-studio）同为分区换装，不共享容器类。
  */
 export function VocabApp() {
   const [section, setSection] = useState<Section>("vocab");
@@ -61,6 +69,9 @@ export function VocabApp() {
 
   const words = data ?? [];
   const queueWords = queue?.items ?? [];
+  const learningCount = tab === "learning" ? words.length : (queue?.learningCount ?? 0);
+  const dueCount = queue?.dueCount ?? 0;
+  const newCount = queue?.newCount ?? 0;
 
   const refreshAll = useCallback(() => {
     void mutate();
@@ -115,22 +126,22 @@ export function VocabApp() {
   }
   if (view === "review") {
     return (
-      <div className="arcade-skin mx-auto w-full max-w-[1180px] px-5 pb-28">
+      <div className="vocab-skin mx-auto w-full max-w-[1180px] px-5 pb-28">
         <div className="flex flex-wrap items-end justify-between gap-2 py-5">
           <div className="min-w-0">
-            <h1 className="font-serif text-[24px] text-ink sm:text-[26px]">背单词</h1>
-            <p className="mt-1 max-w-[64ch] text-[12px] leading-relaxed text-ink-mute">
+            <h1 className="vw-hero-title !mt-0 !text-[26px]">背单词</h1>
+            <p className="vw-hero-sub">
               用你生词本里的词出题：先只给单词，认识的才进四选一；连对 3 次才过，
               全部过关后再走一轮回顾。答对答错都会回写记忆曲线。
             </p>
           </div>
-          <Button variant="bare" size="auto"
+          <button
             type="button"
             onClick={handleExit}
             className="shrink-0 rounded-full border border-line px-3.5 py-1.5 text-[12px] text-ink-soft transition-colors hover:border-ink-mute hover:text-ink"
           >
             ← 回词表
-          </Button>
+          </button>
         </div>
         <ReviewGame embedded onExit={handleExit} />
       </div>
@@ -144,59 +155,87 @@ export function VocabApp() {
    * 放宽到 1180 后两栏都有余量，窄屏仍由 px/pb 自适应。
    */
   return (
-    <div className="mx-auto max-w-[1180px] px-5 pb-28 sm:px-6">
-      {/* 标题 + 三个入口 */}
-      <div className="flex flex-wrap items-baseline justify-between gap-3 border-b border-line py-7">
-        <h1 className="font-serif text-[30px] text-ink">{TITLES[section]}</h1>
-        <div className="flex items-center gap-1.5">
-          <Tabs
-            value={section}
-            onValueChange={(v) => setSection(v as Section)}
-            className="flex-none"
-          >
-            <TabsList className="flex h-auto gap-1 rounded-none bg-transparent p-0 group-data-horizontal/tabs:h-auto">
-              {SECTIONS.map((item) => (
-                <TabsTrigger
-                  key={item.key}
-                  value={item.key}
-                  className="flex-none rounded-full px-4 py-2 text-[13.5px] text-ink-soft hover:bg-paper-deep data-active:bg-ink data-active:text-paper"
-                >
-                  {item.label}
-                </TabsTrigger>
-              ))}
-            </TabsList>
-          </Tabs>
-          {/* 学习数据是「看结果」不是「切分区」，所以用描边按钮和上面三个页签区分开 */}
-          <Link
-            href="/vocab/stats"
-            className="ml-1 rounded-full border border-line px-4 py-2 text-[13.5px] text-ink-soft transition-colors hover:border-ink-mute hover:text-ink"
-          >
-            学习数据
-          </Link>
+    <div className="vocab-skin min-h-screen pb-28">
+      {/* Hero：温纸光带 + 标题 + 统计胶囊 */}
+      <header className="vw-hero">
+        <div className="vw-hero-inner">
+          <div className="min-w-0">
+            <span className="vw-hero-kicker">Word Atelier</span>
+            <h1 className="vw-hero-title">
+              {TITLES[section]}
+              {section === "vocab" && <em> · 词典编纂室</em>}
+            </h1>
+            <p className="vw-hero-sub">{HERO_SUB[section]}</p>
+          </div>
+          {section === "vocab" && (
+            <div className="vw-hero-stats">
+              <span className="vw-pill">
+                学习中 <b>{learningCount}</b>
+              </span>
+              {dueCount > 0 && (
+                <span className="vw-pill is-due">
+                  今日待复习 <b>{dueCount}</b>
+                  {newCount > 0 ? ` · 新词 ${newCount}` : ""}
+                </span>
+              )}
+              <Link href="/vocab/stats" className="vw-pill" style={{ cursor: "pointer" }}>
+                学习数据 <b>↗</b>
+              </Link>
+            </div>
+          )}
+          {section !== "vocab" && (
+            <div className="vw-hero-stats">
+              <Link href="/vocab/stats" className="vw-pill">
+                <BarChart3 size={14} aria-hidden /> 学习数据
+              </Link>
+            </div>
+          )}
         </div>
+      </header>
+
+      <div className="mx-auto max-w-[1180px] px-5 sm:px-6">
+        {/* 三入口（学习数据入口在 Hero 右侧统计胶囊里，不重复挂） */}
+        <div className="vw-section-head">
+          <nav className="vw-tabs" aria-label="生词本分区">
+            {SECTIONS.map((item) => {
+              const Icon = item.icon;
+              return (
+                <button
+                  key={item.key}
+                  type="button"
+                  className={`vw-tab ${section === item.key ? "is-on" : ""}`}
+                  onClick={() => setSection(item.key)}
+                >
+                  <Icon size={13} className="inline -mt-px mr-1" aria-hidden />
+                  {item.label}
+                </button>
+              );
+            })}
+          </nav>
+        </div>
+
+        {section === "vocab" && (
+          <WordListView
+            tab={tab}
+            sort={sort}
+            onSortChange={setSort}
+            onTabChange={setTab}
+            words={words}
+            queue={queue}
+            isLoading={isLoading}
+            error={error}
+            onMutate={refreshAll}
+            onStartFlash={() => setView("flash")}
+            onStartAudio={() => setView("audio")}
+            onStartReview={() => setView("review")}
+            onStartStory={() => setView("story")}
+          />
+        )}
+
+        {section === "books" && <WordbookShelf onImported={refreshAll} />}
+
+        {section === "import" && <ImportView onImported={refreshAll} />}
       </div>
-
-      {section === "vocab" && (
-        <WordListView
-          tab={tab}
-          sort={sort}
-          onSortChange={setSort}
-          onTabChange={setTab}
-          words={words}
-          queue={queue}
-          isLoading={isLoading}
-          error={error}
-          onMutate={refreshAll}
-          onStartFlash={() => setView("flash")}
-          onStartAudio={() => setView("audio")}
-          onStartReview={() => setView("review")}
-          onStartStory={() => setView("story")}
-        />
-      )}
-
-      {section === "books" && <WordbookShelf onImported={refreshAll} />}
-
-      {section === "import" && <ImportView onImported={refreshAll} />}
     </div>
   );
 }

@@ -30,9 +30,6 @@ body {
    body 不能再盖一层不透明纸底。 */
 html {
   background: var(--color-paper);
-  /* 全站只做浅色纸感：声明 light 让移动端内置浏览器 / 自动深色模式不要反色，
-     否则四色柔光底会被强制压暗成灰底（背景看起来像没渲染） */
-  color-scheme: light;
   -webkit-text-size-adjust: 100%;
   text-size-adjust: 100%;
 }

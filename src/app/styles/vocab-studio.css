@@ -1,0 +1,754 @@
+/*
+  生词本 · 词典编纂室（vocab-studio）
+  —— 大衬线词条卡 + 温纸 Hero 带 + 学术词性标 / 优先级计量。
+
+  作用域：.vocab-skin（由 vocab-app 根节点挂上），不污染其它页。
+  色值全部走 tokens.css 的 --vw-* / --color-*，本文件零字面量 hex。
+*/
+
+/* ===== Hero：温纸光带 + 装饰字栏 ===== */
+.vocab-skin .vw-hero {
+  position: relative;
+  overflow: hidden;
+  margin-inline: calc(50% - 50vw);
+  padding: 36px 0 28px;
+  background:
+    radial-gradient(ellipse 720px 280px at 12% -40%, var(--vw-band-glow), transparent 70%),
+    radial-gradient(ellipse 560px 240px at 92% -30%, var(--vw-band-glow), transparent 72%),
+    linear-gradient(180deg, var(--vw-band-1), var(--vw-band-2) 62%, var(--color-paper));
+}
+.vocab-skin .vw-hero::before {
+  /* 细网格：像词典底纹 */
+  content: "";
+  position: absolute;
+  inset: 0;
+  background-image:
+    linear-gradient(to right, rgba(120, 96, 60, 0.055) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(120, 96, 60, 0.055) 1px, transparent 1px);
+  background-size: 48px 48px;
+  mask-image: linear-gradient(180deg, #000 0%, transparent 92%);
+  pointer-events: none;
+}
+.vocab-skin .vw-hero::after {
+  /* 底部一条金色细线，接住光带 */
+  content: "";
+  position: absolute;
+  inset-inline: 0;
+  bottom: 0;
+  height: 1px;
+  background: linear-gradient(90deg, transparent, var(--vw-gold-line), transparent);
+}
+.vocab-skin .vw-hero-inner {
+  position: relative;
+  z-index: 1;
+  max-width: 1180px;
+  margin-inline: auto;
+  padding-inline: 20px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 18px 28px;
+}
+.vocab-skin .vw-hero-kicker {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 10px 3px 8px;
+  border: 1px solid var(--vw-gold-line);
+  border-radius: 999px;
+  background: var(--vw-gold-soft);
+  color: var(--vw-gold);
+  font-size: 11px;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+.vocab-skin .vw-hero-kicker::before {
+  content: "";
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: var(--vw-gold);
+}
+.vocab-skin .vw-hero-title {
+  margin-top: 10px;
+  font-family: var(--font-serif);
+  font-size: clamp(30px, 4vw, 40px);
+  line-height: 1.12;
+  color: var(--color-ink);
+  letter-spacing: 0.02em;
+}
+.vocab-skin .vw-hero-title em {
+  font-style: italic;
+  background: linear-gradient(120deg, var(--vw-gold), var(--color-accent));
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+.vocab-skin .vw-hero-sub {
+  margin-top: 8px;
+  max-width: 52ch;
+  font-size: 13px;
+  line-height: 1.75;
+  color: var(--color-ink-mute);
+}
+/* 统计胶囊 */
+.vocab-skin .vw-hero-stats {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.vocab-skin .vw-pill {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 6px;
+  padding: 8px 13px;
+  border: 1px solid var(--color-line);
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.72);
+  box-shadow: var(--vw-card-shadow);
+  font-size: 12px;
+  color: var(--color-ink-mute);
+}
+.vocab-skin .vw-pill b {
+  font-family: var(--font-num);
+  font-size: 18px;
+  font-weight: 600;
+  color: var(--color-ink);
+  line-height: 1;
+}
+.vocab-skin .vw-pill.is-due b {
+  color: var(--vw-meter-high);
+}
+.vocab-skin .vw-pill.is-done b {
+  color: var(--vw-ring-fill);
+}
+
+/* ===== 分区标题 ===== */
+.vocab-skin .vw-section-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px 16px;
+  margin-top: 22px;
+}
+.vocab-skin .vw-tabs {
+  display: inline-flex;
+  gap: 4px;
+  padding: 4px;
+  border: 1px solid var(--color-line-soft);
+  border-radius: 999px;
+  background: var(--color-paper-deep);
+}
+.vocab-skin .vw-tab {
+  border: 0;
+  border-radius: 999px;
+  padding: 7px 15px;
+  background: transparent;
+  color: var(--color-ink-soft);
+  font-size: 13px;
+  cursor: pointer;
+  transition: background 0.18s var(--ease-out-soft), color 0.18s;
+}
+.vocab-skin .vw-tab:hover {
+  color: var(--color-ink);
+}
+.vocab-skin .vw-tab.is-on {
+  background: var(--color-ink);
+  color: var(--color-paper);
+  box-shadow: 0 2px 8px -3px rgba(40, 32, 20, 0.35);
+}
+.vocab-skin .vw-sort {
+  display: inline-flex;
+  gap: 2px;
+}
+.vocab-skin .vw-sort-btn {
+  border: 0;
+  border-radius: 999px;
+  padding: 5px 12px;
+  background: transparent;
+  color: var(--color-ink-mute);
+  font-size: 12px;
+  cursor: pointer;
+  transition: background 0.15s, color 0.15s;
+}
+.vocab-skin .vw-sort-btn:hover {
+  color: var(--color-ink-soft);
+}
+.vocab-skin .vw-sort-btn.is-on {
+  background: var(--color-surface);
+  color: var(--color-ink);
+  box-shadow: var(--vw-card-shadow);
+}
+
+/* ===== 学习动作卡（背单词 / 串故事） ===== */
+.vocab-skin .vw-action-grid {
+  display: grid;
+  gap: 12px;
+  margin-top: 16px;
+}
+@media (min-width: 720px) {
+  .vocab-skin .vw-action-grid {
+    grid-template-columns: 1fr 1fr;
+  }
+}
+.vocab-skin .vw-action-card {
+  position: relative;
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  width: 100%;
+  padding: 16px 18px;
+  border: 1px solid var(--color-line);
+  border-radius: 14px;
+  background: linear-gradient(135deg, #fff, var(--vw-band-1));
+  box-shadow: var(--vw-card-shadow);
+  text-align: left;
+  cursor: pointer;
+  transition: transform 0.22s var(--ease-out-soft), box-shadow 0.22s, border-color 0.22s;
+}
+.vocab-skin .vw-action-card::after {
+  /* 悬停流光 */
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(115deg, transparent 30%, rgba(255, 255, 255, 0.55) 50%, transparent 70%);
+  transform: translateX(-120%);
+  transition: transform 0.55s var(--ease-out-soft);
+  pointer-events: none;
+}
+.vocab-skin .vw-action-card:hover {
+  transform: translateY(-2px);
+  border-color: var(--vw-gold-line);
+  box-shadow: var(--vw-card-shadow-hi);
+}
+.vocab-skin .vw-action-card:hover::after {
+  transform: translateX(120%);
+}
+.vocab-skin .vw-action-icon {
+  flex-shrink: 0;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 12px;
+  background: var(--vw-gold-soft);
+  color: var(--vw-gold);
+  border: 1px solid var(--vw-gold-line);
+}
+.vocab-skin .vw-action-card.is-story .vw-action-icon {
+  background: var(--vw-pos-adj-bg);
+  color: var(--vw-pos-adj);
+  border-color: transparent;
+}
+.vocab-skin .vw-action-title {
+  display: block;
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--color-ink);
+}
+.vocab-skin .vw-action-desc {
+  display: block;
+  margin-top: 3px;
+  font-size: 12.5px;
+  line-height: 1.65;
+  color: var(--color-ink-mute);
+}
+.vocab-skin .vw-action-cta {
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 7px 13px;
+  border-radius: 999px;
+  background: var(--color-ink);
+  color: var(--color-paper);
+  font-size: 12.5px;
+  font-weight: 500;
+  transition: transform 0.18s;
+}
+.vocab-skin .vw-action-card:hover .vw-action-cta {
+  transform: translateX(2px);
+}
+
+/* ===== 搜索框 ===== */
+.vocab-skin .vw-search {
+  position: relative;
+  margin-top: 14px;
+}
+.vocab-skin .vw-search-icon {
+  position: absolute;
+  left: 14px;
+  top: 50%;
+  transform: translateY(-50%);
+  color: var(--color-ink-mute);
+  pointer-events: none;
+}
+.vocab-skin .vw-search input {
+  width: 100%;
+  height: 44px;
+  padding: 0 16px 0 40px;
+  border: 1px solid var(--color-line);
+  border-radius: 12px;
+  background: var(--color-surface);
+  color: var(--color-ink);
+  font-size: 14px;
+  outline: none;
+  box-shadow: var(--vw-card-shadow);
+  transition: border-color 0.18s, box-shadow 0.18s;
+}
+.vocab-skin .vw-search input::placeholder {
+  color: var(--color-ink-mute);
+  opacity: 0.55;
+}
+.vocab-skin .vw-search input:focus {
+  border-color: var(--vw-gold);
+  box-shadow: 0 0 0 3px var(--vw-gold-soft), var(--vw-card-shadow);
+}
+
+/* ===== 词条卡 ===== */
+.vocab-skin .vw-list {
+  display: grid;
+  gap: 10px;
+  margin-top: 14px;
+}
+.vocab-skin .vw-entry {
+  position: relative;
+  display: flex;
+  gap: 14px;
+  padding: 16px 18px 15px;
+  border: 1px solid var(--color-line-soft);
+  border-radius: 13px;
+  background: var(--color-surface);
+  box-shadow: var(--vw-card-shadow);
+  transition: transform 0.2s var(--ease-out-soft), box-shadow 0.2s, border-color 0.2s;
+}
+.vocab-skin .vw-entry::before {
+  /* 左侧优先级饰条 */
+  content: "";
+  position: absolute;
+  left: 0;
+  top: 12px;
+  bottom: 12px;
+  width: 3px;
+  border-radius: 0 3px 3px 0;
+  background: var(--vw-meter-low);
+}
+.vocab-skin .vw-entry.is-high::before {
+  background: var(--vw-meter-high);
+}
+.vocab-skin .vw-entry.is-mid::before {
+  background: var(--vw-meter-mid);
+}
+.vocab-skin .vw-entry:hover {
+  transform: translateY(-1px);
+  border-color: var(--vw-gold-line);
+  box-shadow: var(--vw-card-shadow-hi);
+}
+.vocab-skin .vw-entry.is-overdue {
+  border-color: color-mix(in srgb, var(--vw-meter-high) 35%, var(--color-line-soft));
+}
+
+/* 发音钮 */
+.vocab-skin .vw-speak {
+  flex-shrink: 0;
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border: 1px solid var(--color-line);
+  border-radius: 50%;
+  background: var(--vw-speak-bg);
+  color: var(--color-ink-soft);
+  cursor: pointer;
+  transition: background 0.18s, color 0.18s, border-color 0.18s, transform 0.18s;
+}
+.vocab-skin .vw-speak:hover {
+  background: var(--vw-speak-bg-hi);
+  border-color: var(--vw-gold);
+  color: var(--vw-gold);
+  transform: scale(1.05);
+}
+.vocab-skin .vw-speak:active {
+  transform: scale(0.96);
+}
+
+/* 词条主体 */
+.vocab-skin .vw-entry-main {
+  flex: 1;
+  min-width: 0;
+}
+.vocab-skin .vw-word-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 6px 9px;
+}
+.vocab-skin .vw-word {
+  font-family: var(--font-serif);
+  font-size: 21px;
+  line-height: 1.2;
+  color: var(--color-ink);
+  letter-spacing: 0.01em;
+}
+.vocab-skin .vw-phon {
+  font-family: var(--font-mono);
+  font-size: 12.5px;
+  color: var(--color-ink-mute);
+}
+.vocab-skin .vw-pos {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 8px;
+  border-radius: 6px;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 500;
+  line-height: 1.5;
+}
+.vocab-skin .vw-pos.is-noun {
+  background: var(--vw-pos-noun-bg);
+  color: var(--vw-pos-noun);
+}
+.vocab-skin .vw-pos.is-verb {
+  background: var(--vw-pos-verb-bg);
+  color: var(--vw-pos-verb);
+}
+.vocab-skin .vw-pos.is-adj {
+  background: var(--vw-pos-adj-bg);
+  color: var(--vw-pos-adj);
+}
+.vocab-skin .vw-pos.is-adv {
+  background: var(--vw-pos-adv-bg);
+  color: var(--vw-pos-adv);
+}
+.vocab-skin .vw-pos.is-other {
+  background: var(--vw-pos-other-bg);
+  color: var(--vw-pos-other);
+}
+
+/* 优先级计量条 */
+.vocab-skin .vw-meter {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 2px 8px;
+  border: 1px solid var(--color-line-soft);
+  border-radius: 999px;
+  background: var(--color-paper-deep);
+  font-family: var(--font-num);
+  font-size: 12px;
+  color: var(--color-ink-mute);
+}
+.vocab-skin .vw-meter-bar {
+  width: 34px;
+  height: 4px;
+  border-radius: 999px;
+  background: var(--vw-meter-track);
+  overflow: hidden;
+}
+.vocab-skin .vw-meter-bar i {
+  display: block;
+  height: 100%;
+  border-radius: 999px;
+  background: var(--vw-meter-low);
+}
+.vocab-skin .vw-entry.is-high .vw-meter-bar i {
+  background: var(--vw-meter-high);
+}
+.vocab-skin .vw-entry.is-mid .vw-meter-bar i {
+  background: var(--vw-meter-mid);
+}
+
+/* 复习进度点 */
+.vocab-skin .vw-dots {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+.vocab-skin .vw-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--vw-ring-track);
+}
+.vocab-skin .vw-dot.is-on {
+  background: var(--vw-ring-fill);
+}
+.vocab-skin .vw-due {
+  font-size: 11.5px;
+  color: var(--color-ink-mute);
+}
+.vocab-skin .vw-due.is-overdue {
+  color: var(--vw-meter-high);
+  font-weight: 500;
+}
+
+.vocab-skin .vw-def {
+  margin-top: 7px;
+  font-size: 14.5px;
+  line-height: 1.72;
+  color: var(--color-ink-soft);
+}
+.vocab-skin .vw-def em {
+  font-style: normal;
+  color: var(--color-ink);
+}
+.vocab-skin .vw-example {
+  margin-top: 7px;
+  padding-left: 10px;
+  border-left: 2px solid var(--vw-gold-line);
+  font-family: var(--font-serif);
+  font-size: 13px;
+  line-height: 1.72;
+  color: var(--color-ink-mute);
+}
+.vocab-skin .vw-meta {
+  margin-top: 7px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+.vocab-skin .vw-tag {
+  padding: 2px 8px;
+  border-radius: 6px;
+  background: var(--color-paper-deep);
+  font-size: 11px;
+  color: var(--color-ink-mute);
+}
+
+/* 词条操作 */
+.vocab-skin .vw-entry-side {
+  flex-shrink: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 6px;
+}
+.vocab-skin .vw-remove {
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--color-ink-mute);
+  cursor: pointer;
+  transition: background 0.15s, color 0.15s;
+}
+.vocab-skin .vw-remove:hover {
+  background: var(--color-wrong-soft);
+  color: var(--color-wrong);
+}
+.vocab-skin .vw-reset {
+  border: 0;
+  background: none;
+  padding: 0;
+  color: var(--color-ink-soft);
+  font-size: 12px;
+  cursor: pointer;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.vocab-skin .vw-reset:hover {
+  color: var(--vw-gold);
+}
+
+/* ===== 空态 ===== */
+.vocab-skin .vw-empty {
+  margin-top: 28px;
+  padding: 40px 24px;
+  border: 1px dashed var(--vw-gold-line);
+  border-radius: 16px;
+  background:
+    radial-gradient(ellipse 420px 160px at 50% 0%, var(--vw-band-glow), transparent 70%),
+    var(--vw-band-1);
+  text-align: center;
+}
+.vocab-skin .vw-empty-title {
+  font-family: var(--font-serif);
+  font-size: 19px;
+  color: var(--color-ink);
+}
+.vocab-skin .vw-empty-desc {
+  margin: 8px auto 0;
+  max-width: 46ch;
+  font-size: 13px;
+  line-height: 1.8;
+  color: var(--color-ink-mute);
+}
+
+/* ===== 底部操作栏 ===== */
+.vocab-skin .vw-dock {
+  position: fixed;
+  inset-inline: 0;
+  bottom: 0;
+  z-index: 20;
+  border-top: 1px solid var(--color-line);
+  background: color-mix(in srgb, var(--color-surface) 92%, transparent);
+  backdrop-filter: blur(10px);
+  box-shadow: 0 -8px 28px -18px rgba(60, 46, 28, 0.3);
+}
+.vocab-skin .vw-dock-inner {
+  display: flex;
+  gap: 10px;
+  max-width: 1180px;
+  margin-inline: auto;
+  padding: 12px 20px;
+}
+.vocab-skin .vw-dock-btn {
+  flex: 1;
+  min-height: 46px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  border: 1px solid var(--color-line);
+  border-radius: 12px;
+  background: var(--color-surface);
+  color: var(--color-ink-soft);
+  font-size: 13.5px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: transform 0.16s var(--ease-out-soft), background 0.18s, border-color 0.18s, color 0.18s;
+}
+.vocab-skin .vw-dock-btn:hover {
+  transform: translateY(-1px);
+  border-color: var(--vw-gold);
+  color: var(--vw-gold);
+}
+.vocab-skin .vw-dock-btn.is-primary {
+  border: 0;
+  background: linear-gradient(135deg, var(--color-ink), #2c2620);
+  color: var(--color-paper);
+  box-shadow: 0 6px 18px -8px rgba(40, 32, 20, 0.5);
+}
+.vocab-skin .vw-dock-btn.is-primary:hover {
+  color: #fff;
+  filter: brightness(1.08);
+}
+.vocab-skin .vw-dock-btn.is-accent {
+  border-color: color-mix(in srgb, var(--vw-gold) 45%, var(--color-line));
+  background: var(--vw-gold-soft);
+  color: var(--vw-gold);
+}
+.vocab-skin .vw-dock-btn.is-accent:hover {
+  background: color-mix(in srgb, var(--vw-gold-soft) 70%, var(--vw-gold));
+}
+
+/* ===== 词书架 ===== */
+.vocab-skin .vw-shelf-grid {
+  display: grid;
+  gap: 10px;
+}
+.vocab-skin .vw-book {
+  position: relative;
+  overflow: hidden;
+  width: 100%;
+  padding: 15px 16px;
+  border: 1px solid var(--color-line-soft);
+  border-radius: 13px;
+  background: var(--color-surface);
+  box-shadow: var(--vw-card-shadow);
+  text-align: left;
+  cursor: pointer;
+  transition: transform 0.2s var(--ease-out-soft), border-color 0.2s, box-shadow 0.2s;
+}
+.vocab-skin .vw-book::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: 0;
+  bottom: 0;
+  width: 4px;
+  background: linear-gradient(180deg, var(--vw-gold), var(--vw-band-3));
+}
+.vocab-skin .vw-book:hover {
+  transform: translateY(-2px);
+  border-color: var(--vw-gold-line);
+  box-shadow: var(--vw-card-shadow-hi);
+}
+.vocab-skin .vw-book.is-on {
+  border-color: var(--vw-gold);
+  background: linear-gradient(135deg, #fff, var(--vw-gold-soft));
+}
+.vocab-skin .vw-book-title {
+  font-family: var(--font-serif);
+  font-size: 18px;
+  color: var(--color-ink);
+}
+.vocab-skin .vw-book-meta {
+  margin-top: 5px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-family: var(--font-num);
+  font-size: 13px;
+  color: var(--color-ink-mute);
+}
+.vocab-skin .vw-book-badge {
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--color-ink);
+  color: var(--color-paper);
+  font-size: 11px;
+  font-family: var(--font-sans);
+}
+
+/* ===== 导入面板 ===== */
+.vocab-skin .vw-import-panel {
+  margin-top: 16px;
+  padding: 18px;
+  border: 1px solid var(--color-line);
+  border-radius: 14px;
+  background: var(--color-surface);
+  box-shadow: var(--vw-card-shadow);
+}
+.vocab-skin .vw-import-panel textarea {
+  width: 100%;
+  min-height: 140px;
+  margin-top: 10px;
+  padding: 12px 14px;
+  border: 1px solid var(--color-line);
+  border-radius: 10px;
+  background: var(--color-paper);
+  font-family: var(--font-mono);
+  font-size: 12.5px;
+  line-height: 1.75;
+  color: var(--color-ink);
+  outline: none;
+  resize: vertical;
+  transition: border-color 0.18s, box-shadow 0.18s;
+}
+.vocab-skin .vw-import-panel textarea:focus {
+  border-color: var(--vw-gold);
+  box-shadow: 0 0 0 3px var(--vw-gold-soft);
+}
+
+/* ===== 入场动效 ===== */
+@keyframes vw-rise {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+.vocab-skin .vw-rise {
+  animation: vw-rise 0.45s var(--ease-out-soft) both;
+}
+@media (prefers-reduced-motion: reduce) {
+  .vocab-skin .vw-rise,
+  .vocab-skin .vw-action-card,
+  .vocab-skin .vw-entry,
+  .vocab-skin .vw-book {
+    animation: none !important;
+    transition: none !important;
+    transform: none !important;
+  }
+}

@@ -11,20 +11,29 @@ export default async function PhotoSolvePage() {
   if (!session?.user?.id) redirect("/login?next=/solve/photo");
 
   return (
-    <div className="min-h-screen">
+    <div className="ds-skin min-h-screen">
       <SiteHeader active="solve" />
-      <main className="glass-scope mx-auto max-w-[1080px] px-4 pb-24 sm:px-5">
-        <section className="pt-7 sm:pt-9">
-          <p className="text-[10.5px] tracking-[0.26em] text-accent uppercase">Photo Solve</p>
-          <h1 className="mt-2 font-serif text-[26px] leading-tight text-ink sm:text-[32px]">
-            不会的题，拍下来讲给你听
-          </h1>
-          <p className="mt-2 max-w-[58ch] text-[13px] leading-[1.85] text-ink-soft sm:text-[14px]">
-            拍照或上传题目截图，Agent 会识别题干、分步解答并标出易错点。
-            看不清时会请你补拍，不会硬猜答案。图片只用于本次识别，不留存。
-          </p>
-        </section>
+      <header className="ds-hero">
+        <div className="ds-hero-inner mx-auto max-w-[1080px] px-5">
+          <div className="ds-rise">
+            <p className="ds-kicker">Photo Solve</p>
+            <h1 className="ds-title">
+              不会的题，<em>拍下来讲给你听</em>
+            </h1>
+            <p className="ds-sub">
+              拍照或上传题目截图，Agent 会识别题干、分步解答并标出易错点。
+              看不清时会请你补拍，不会硬猜答案。图片只用于本次识别，不留存。
+            </p>
+          </div>
+          <div className="ds-hero-pills ds-rise">
+            <span className="ds-pill is-accent"><b>AI</b>分步讲解</span>
+            <span className="ds-pill is-jade"><b>不硬猜</b>低置信补拍</span>
+            <span className="ds-pill is-sky"><b>不留存</b>仅本次识别</span>
+          </div>
+        </div>
+      </header>
 
+      <main className="mx-auto max-w-[1080px] px-5 pb-24">
         <PhotoSolver />
       </main>
     </div>

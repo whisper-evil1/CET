@@ -3,7 +3,6 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { apiFetch } from "@/lib/api-client";
-import { startProgress } from "@/lib/progress-client";
 
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
@@ -43,8 +42,6 @@ export function NewClassForm() {
           note: note.trim() || null,
         }),
       });
-      // 跳转到新班级详情前先亮进度组件，等路由提交后由 NavWatchdog 收场
-      startProgress("route", { label: "新建班级" });
       router.push(`/admin/classes/${data.id}`);
       router.refresh();
     } catch (err) {

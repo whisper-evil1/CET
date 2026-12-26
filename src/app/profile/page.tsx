@@ -66,32 +66,43 @@ export default async function ProfilePage() {
   }));
 
   return (
-    <div className="min-h-screen">
+    <div className="ds-skin min-h-screen">
       <SiteHeader active="profile" />
 
-      <main className="glass-scope glass-scope--paper mx-auto max-w-[1080px] px-5 pb-24">
-        {/* 身份区：邮箱长串不换行，320px 下会让整页横向溢出，这里可换行 + 省略 */}
-        <section className="flex flex-wrap items-end justify-between gap-y-4 border-b border-line py-8">
-          <div className="flex min-w-0 items-center gap-4">
-            <span className="grid h-12 w-12 shrink-0 place-items-center rounded-full bg-accent font-serif text-[19px] text-white">
+      <header className="ds-hero">
+        <div className="ds-hero-inner mx-auto max-w-[1080px] px-5">
+          <div className="ds-rise flex min-w-0 items-center gap-4">
+            <span className="ds-avatar">
               {(user?.name ?? user?.email ?? "?").slice(0, 1).toUpperCase()}
             </span>
             <div className="min-w-0">
-              <h1 className="font-serif text-[24px] text-ink">{user?.name ?? "同学"}</h1>
-              <p className="mt-1 truncate font-mono text-[11.5px] text-ink-mute">{user?.email}</p>
+              <p className="ds-kicker">My Desk</p>
+              <h1 className="ds-title" style={{ marginTop: 4 }}>{user?.name ?? "同学"}</h1>
+              <p className="mt-1 truncate font-mono text-[11.5px]" style={{ color: "var(--sd-ink-mute)" }}>
+                {user?.email}
+              </p>
             </div>
           </div>
-          <div className="flex items-center gap-3">
-            {isAdmin && (
-              <Link
-                href="/admin"
-                className="rounded-full border border-line px-4 py-1.5 text-[12px] text-ink-soft transition hover:border-ink-mute"
-              >
-                管理后台
-              </Link>
-            )}
-            <LogoutButton />
+          <div className="ds-hero-pills ds-rise">
+            <span className="ds-pill is-accent"><b>{plan.name}</b>当前套餐</span>
+            <span className="ds-pill is-jade"><b>{insight.answered}</b>已作答</span>
+            <span className="ds-pill is-sky"><b>{insight.accuracy}%</b>正确率</span>
           </div>
+        </div>
+      </header>
+
+      <main className="mx-auto max-w-[1080px] px-5 pb-24 pt-6">
+        {/* 操作行：管理入口与退出。身份信息已在 Hero 展示，不重复。 */}
+        <section className="flex flex-wrap items-center justify-end gap-3 pb-6">
+          {isAdmin && (
+            <Link
+              href="/admin"
+              className="ds-chip"
+            >
+              管理后台
+            </Link>
+          )}
+          <LogoutButton />
         </section>
 
         {/* 套餐与今日 AI 用量：商业闭环的用户可见面 */}

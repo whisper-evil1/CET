@@ -117,10 +117,10 @@ export function StoryBuilder({ vocabWords, onExit }: Props) {
   const listReady = !booksLoading && (source === "vocab" || !wordsLoading);
 
   return (
-    <div className="mx-auto flex min-h-[calc(100vh-60px)] max-w-[760px] flex-col px-5 pb-32">
+    <div className="vocab-skin mx-auto flex min-h-[calc(100vh-60px)] max-w-[760px] flex-col px-5 pb-32">
       {/* 顶栏 */}
       <div className="flex items-center justify-between border-b border-line py-4">
-        <button onClick={onExit} className="text-[13px] text-ink-mute hover:text-ink">
+        <button onClick={onExit} className="rounded-full border border-line px-3 py-1.5 text-[12px] text-ink-soft transition-colors hover:border-ink-mute hover:text-ink">
           ← 返回词表
         </button>
         <span className="font-serif text-[15px] text-ink">单词串故事 · 选词</span>

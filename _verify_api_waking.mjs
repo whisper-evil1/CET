@@ -66,11 +66,7 @@ try {
     console.log(`POST /api/vocab -> ${r2.status} ${t2} body=${b2.slice(0, 80)}`);
 
     // 非 /api 文档请求在这期间仍应拿到引导页（200 HTML）
-    // 这里要按真实浏览器文档导航发：带 Accept: text/html（或 sec-fetch-dest: document），
-    // 否则未就绪分流会把它当普通 GET 挂起到就绪，测不到引导页分支
-    const r3 = await fetch(BASE + "/", {
-      headers: { accept: "text/html,application/xhtml+xml", "sec-fetch-dest": "document" },
-    });
+    const r3 = await fetch(BASE + "/");
     const t3 = r3.headers.get("content-type") || "";
     const b3 = await r3.text();
     const p3 = r3.status === 200 && /text\/html/.test(t3) && /正在启动\s*·\s*阅栈 AI/.test(b3);

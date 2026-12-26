@@ -5,15 +5,15 @@
  * 插画一旦走 <img>，320 宽的小屏要么糊要么被裁，还要多 3~5 个网络请求。
  * 这里全部用 path/circle/rect 拼，服务端直出、缩放不糊、旧内核也能解析。
  *
- * 配色只在这四个值里取，避免「五颜六色堆一起」：
- *   蓝 #3882f6 主 / 浅蓝 #eaf1fe 底 / 琥珀 #f59e0b 强调 / 绿 #10b981 通过
+ * v3 配色与 arcade-glow.css 的 --glow-* 同族（珊瑚 / 琥珀 / 翡翠 / 紫），
+ * 保证插画和触感按钮、进度环是同一套视觉语言。
  */
 
-const BLUE = "#a8817a";
-const BLUE_SOFT = "#f8f1ef";
-const AMBER = "#c09a67";
-const GREEN = "#8aa894";
-const LINE = "#ece4d9";
+const BLUE = "#ef6d4f"; /* 珊瑚：主角色 */
+const BLUE_SOFT = "#fdeee6"; /* 珊瑚浅底 */
+const AMBER = "#f5a623"; /* 琥珀：强调 */
+const GREEN = "#3cb98a"; /* 翡翠：通过 */
+const LINE = "#f0e2d4";
 
 /* ---------------- 主 Banner 插画：摊开的书 + 飞出的词卡 ---------------- */
 
@@ -28,10 +28,10 @@ export function BannerArt() {
       <path
         d="M62 132c22-12 42-12 60 0 18-12 38-12 60 0v56c-22-11-42-11-60 0-18-11-38-11-60 0z"
         fill="#ffffff"
-        stroke="#e9dcd6"
+        stroke="#f3ddd2"
         strokeWidth="2"
       />
-      <path d="M122 132v56" stroke="#e9dcd6" strokeWidth="2" />
+      <path d="M122 132v56" stroke="#f3ddd2" strokeWidth="2" />
       {/* 书页上的字行 */}
       <path
         d="M78 146h32M78 158h32M78 170h22M134 146h32M134 158h32M134 170h22"
@@ -40,9 +40,10 @@ export function BannerArt() {
         strokeLinecap="round"
       />
 
-      {/* 飞出的词卡 1：ABC */}
+      {/* 飞出的词卡 1：ABC，带实体底影 */}
       <g transform="rotate(-8 246 44)">
-        <rect x="206" y="26" width="80" height="40" rx="10" fill="#ffffff" stroke="#efe3e0" strokeWidth="2" />
+        <rect x="208" y="30" width="80" height="40" rx="10" fill="#e8ddd0" />
+        <rect x="206" y="26" width="80" height="40" rx="10" fill="#ffffff" stroke="#f3ddd2" strokeWidth="2" />
         <text x="246" y="53" textAnchor="middle" fontSize="17" fontWeight="700" fill={BLUE} fontFamily="monospace">
           ABC
         </text>
@@ -50,21 +51,22 @@ export function BannerArt() {
 
       {/* 飞出的词卡 2：词 */}
       <g transform="rotate(6 84 44)">
-        <rect x="48" y="24" width="52" height="46" rx="12" fill="#fbf4e7" stroke="#f0e0c8" strokeWidth="2" />
+        <rect x="50" y="28" width="52" height="46" rx="12" fill="#e8c89a" />
+        <rect x="48" y="24" width="52" height="46" rx="12" fill="#fff6e6" stroke="#f0dcb4" strokeWidth="2" />
         <text x="74" y="55" textAnchor="middle" fontSize="20" fontWeight="700" fill={AMBER} fontFamily="serif">
           词
         </text>
       </g>
 
-      {/* 通过标记 */}
+      {/* 通过标记：翡翠圆 + 白勾 */}
       <circle cx="270" cy="156" r="17" fill={GREEN} />
       <path d="M262 156l6 6 11-12" stroke="#ffffff" strokeWidth="3" fill="none" strokeLinecap="round" strokeLinejoin="round" />
 
       {/* 星点 */}
       <path d="M188 28l2.4 5.6 5.6 2.4-5.6 2.4L188 44l-2.4-5.6-5.6-2.4 5.6-2.4z" fill={AMBER} />
-      <path d="M292 106l1.8 4.2 4.2 1.8-4.2 1.8-1.8 4.2-1.8-4.2-4.2-1.8 4.2-1.8z" fill="#d3c4e0" />
-      <circle cx="152" cy="42" r="3.4" fill="#e6d3cd" />
-      <circle cx="34" cy="120" r="4" fill="#eadfd4" />
+      <path d="M292 106l1.8 4.2 4.2 1.8-4.2 1.8-1.8 4.2-1.8-4.2-4.2-1.8 4.2-1.8z" fill="#b79df0" />
+      <circle cx="152" cy="42" r="3.4" fill="#f5c9b8" />
+      <circle cx="34" cy="120" r="4" fill="#f5dcc8" />
     </svg>
   );
 }
@@ -364,13 +366,13 @@ export function MilestonePath({ pct }: { pct: number }) {
         const isCurrent = i === currentIndex && !done;
         return (
           <g key={m.label}>
-            {isCurrent && <circle cx={XS[i]} cy={YS[i]} r="19" fill={BLUE} opacity="0.14" />}
+            {isCurrent && <circle cx={XS[i]} cy={YS[i]} r="19" fill={AMBER} opacity="0.22" />}
             <circle
               cx={XS[i]}
               cy={YS[i]}
               r={isCurrent ? 13 : 11}
-              fill={done ? BLUE : isCurrent ? "#ffffff" : "#f2f4f8"}
-              stroke={done ? BLUE : isCurrent ? BLUE : LINE}
+              fill={done ? BLUE : isCurrent ? "#ffffff" : "#fdf6ee"}
+              stroke={done ? BLUE : isCurrent ? AMBER : LINE}
               strokeWidth={isCurrent ? 3 : 2}
             />
             {done ? (
@@ -383,20 +385,20 @@ export function MilestonePath({ pct }: { pct: number }) {
                 strokeLinejoin="round"
               />
             ) : (
-              <circle cx={XS[i]} cy={YS[i]} r="3.4" fill={isCurrent ? BLUE : "#cfd6e2"} />
+              <circle cx={XS[i]} cy={YS[i]} r="3.4" fill={isCurrent ? AMBER : "#d9c8b4"} />
             )}
             <text
               x={XS[i]}
               y={YS[i] + 32}
               textAnchor="middle"
               fontSize="10.5"
-              fill={done ? BLUE : "#98a2b3"}
+              fill={done ? BLUE : "#a89278"}
               fontFamily="inherit"
               fontWeight={isCurrent ? 600 : 400}
             >
               {m.label}
             </text>
-            <text x={XS[i]} y={YS[i] + 45} textAnchor="middle" fontSize="9" fill="#b6bfcd" fontFamily="monospace">
+            <text x={XS[i]} y={YS[i] + 45} textAnchor="middle" fontSize="9" fill="#c4b09a" fontFamily="monospace">
               {m.need}%
             </text>
           </g>
@@ -418,7 +420,7 @@ export function MilestoneRow({ pct }: { pct: number }) {
   return (
     <div className="relative pt-1">
       <span
-        className="absolute top-[13px] right-[9%] left-[9%] h-[2px] bg-[#eef1f6]"
+        className="absolute top-[13px] right-[9%] left-[9%] h-[2px] bg-[#f3e8da]"
         aria-hidden="true"
       />
       <ol className="relative flex items-start justify-between" aria-label={`掌握度里程碑，已点亮 ${reached} / 5 关`}>
@@ -430,9 +432,9 @@ export function MilestoneRow({ pct }: { pct: number }) {
               <span
                 className="flex h-[26px] w-[26px] items-center justify-center rounded-full border-2"
                 style={{
-                  background: done ? BLUE : isCurrent ? "#ffffff" : "#f2f4f8",
-                  borderColor: done || isCurrent ? BLUE : LINE,
-                  boxShadow: isCurrent ? "0 0 0 4px rgba(56,130,246,0.14)" : undefined,
+                  background: done ? BLUE : isCurrent ? "#ffffff" : "#fdf6ee",
+                  borderColor: done ? BLUE : isCurrent ? AMBER : LINE,
+                  boxShadow: isCurrent ? "0 0 0 4px rgba(245,166,35,0.22)" : done ? "0 2px 6px -2px rgba(239,109,79,0.5)" : undefined,
                 }}
               >
                 {done ? (
@@ -442,17 +444,17 @@ export function MilestoneRow({ pct }: { pct: number }) {
                 ) : (
                   <span
                     className="h-[6px] w-[6px] rounded-full"
-                    style={{ background: isCurrent ? BLUE : "#cfd6e2" }}
+                    style={{ background: isCurrent ? AMBER : "#d9c8b4" }}
                   />
                 )}
               </span>
               <span
                 className="mt-1.5 text-[11px] leading-none"
-                style={{ color: done ? BLUE : "#98a2b3", fontWeight: isCurrent ? 600 : 400 }}
+                style={{ color: done ? BLUE : "#a89278", fontWeight: isCurrent ? 600 : 400 }}
               >
                 {m.label}
               </span>
-              <span className="mt-1 font-mono text-[10px] leading-none text-[#b6bfcd]">{m.need}%</span>
+              <span className="mt-1 font-mono text-[10px] leading-none text-[#c4b09a]">{m.need}%</span>
             </li>
           );
         })}

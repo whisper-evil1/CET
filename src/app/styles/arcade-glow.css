@@ -1,0 +1,846 @@
+/*
+  闯关板块 · 游戏化视觉层（v3）
+  ---------------------------------------------------------------
+  在 game.css 的纸感底上叠加「街机光感」，参考 Duolingo / 游戏化学习站
+  的可借鉴手法，但不搬它们的蓝紫渐变 IP：
+
+    1. 触感按钮 —— 4px 实体底影，按下整体下沉（Duolingo 签名手法）
+    2. 渐变徽章 / 连击药丸 / 星级 —— 高饱和只出现在「游戏反馈」上
+    3. 进度环 / 进度条 —— 渐变描边 + 光晕，数值变化有光泽流动
+    4. 关卡卡片 —— 渐变图标块 + 悬浮抬升 + 彩色投影
+    5. Hero —— 暖纸底上的多层 radial 光斑 + 漂浮装饰，不动图片
+
+  只作用于 .arcade-skin / .arcade-glow 范围；阅读区纸感与朱砂不动。
+  色值统一定义在 styles/tokens.css 的 --glow-* 令牌（十六进制唯一来源），
+  本文件一律 var(--glow-*) 引用，不写字面量色。
+*/
+
+/* ================= Hero：暖光斑背景 + 漂浮装饰 ================= */
+
+.arc-hero {
+  position: relative;
+  overflow: hidden;
+  border-radius: 22px;
+  border: 1px solid var(--glow-line-warm);
+  background:
+    radial-gradient(90% 120% at 8% -10%, rgba(239, 109, 79, 0.16) 0%, transparent 58%),
+    radial-gradient(80% 110% at 92% 0%, rgba(245, 166, 35, 0.14) 0%, transparent 55%),
+    radial-gradient(70% 100% at 50% 120%, rgba(157, 123, 242, 0.1) 0%, transparent 60%),
+    linear-gradient(165deg, var(--glow-cream) 0%, var(--glow-hero-1) 52%, var(--glow-hero-2) 100%);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.9),
+    0 2px 6px rgba(60, 48, 40, 0.04),
+    0 28px 56px -36px rgba(180, 110, 70, 0.45);
+}
+/* 顶部一道高光弧，像玻璃盖 */
+.arc-hero::before {
+  content: "";
+  position: absolute;
+  inset: 0 0 auto 0;
+  height: 46%;
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.55), transparent);
+  pointer-events: none;
+}
+
+/* 漂浮装饰：三个光斑圆 + 两个星，慢速浮动 */
+.arc-float {
+  position: absolute;
+  border-radius: 999px;
+  pointer-events: none;
+  animation: arcFloat 7s ease-in-out infinite;
+}
+.arc-float-a {
+  width: 120px;
+  height: 120px;
+  right: 18%;
+  top: -36px;
+  background: radial-gradient(circle, rgba(245, 166, 35, 0.22), transparent 70%);
+}
+.arc-float-b {
+  width: 90px;
+  height: 90px;
+  right: 6%;
+  bottom: -24px;
+  background: radial-gradient(circle, rgba(239, 109, 79, 0.2), transparent 70%);
+  animation-delay: -2.4s;
+}
+.arc-float-c {
+  width: 70px;
+  height: 70px;
+  left: 42%;
+  top: 12%;
+  background: radial-gradient(circle, rgba(157, 123, 242, 0.18), transparent 70%);
+  animation-delay: -4.2s;
+}
+@keyframes arcFloat {
+  0%,
+  100% {
+    transform: translateY(0) scale(1);
+  }
+  50% {
+    transform: translateY(-12px) scale(1.05);
+  }
+}
+
+/* Hero 标签：珊瑚渐变小徽章 */
+.arc-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  border-radius: 999px;
+  padding: 4px 12px;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--glow-on-color);
+  background: linear-gradient(135deg, var(--glow-coral), var(--glow-amber));
+  box-shadow: 0 2px 0 rgba(201, 74, 50, 0.35), 0 10px 20px -12px rgba(239, 109, 79, 0.55);
+}
+.arc-chip-ghost {
+  background: rgba(255, 255, 255, 0.72);
+  color: var(--glow-coral-deep);
+  border: 1px solid rgba(239, 109, 79, 0.28);
+  box-shadow: 0 2px 0 rgba(201, 74, 50, 0.12);
+}
+
+/* 数值药丸：打卡天数 / XP 等 */
+.arc-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  border-radius: 999px;
+  padding: 5px 11px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--glow-coral-deep);
+  background: linear-gradient(180deg, var(--glow-peach-50), var(--glow-peach-100));
+  border: 1px solid rgba(239, 109, 79, 0.22);
+  box-shadow: 0 2px 0 rgba(201, 74, 50, 0.12);
+}
+.arc-pill-jade {
+  color: var(--glow-jade-deep);
+  background: linear-gradient(180deg, var(--glow-jade-50), var(--glow-jade-100));
+  border-color: rgba(60, 185, 138, 0.26);
+  box-shadow: 0 2px 0 rgba(38, 133, 95, 0.12);
+}
+.arc-pill-gold {
+  color: var(--glow-gold-deep);
+  background: linear-gradient(180deg, var(--glow-gold-50), var(--glow-gold-150));
+  border-color: rgba(246, 196, 69, 0.34);
+  box-shadow: 0 2px 0 rgba(210, 158, 24, 0.14);
+}
+.arc-pill-violet {
+  color: var(--glow-violet-deep);
+  background: linear-gradient(180deg, var(--glow-violet-50), var(--glow-violet-100));
+  border-color: rgba(157, 123, 242, 0.26);
+  box-shadow: 0 2px 0 rgba(116, 84, 196, 0.12);
+}
+
+/* ================= 触感按钮：Duolingo 式实体底影 ================= */
+
+.btn-tact,
+.btn-tact-lg {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  border: none;
+  border-radius: 16px;
+  font-weight: 700;
+  color: var(--glow-on-color);
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+  background: linear-gradient(180deg, var(--glow-coral) 0%, var(--glow-coral-deep) 100%);
+  box-shadow: 0 4px 0 var(--glow-brick), 0 14px 26px -14px rgba(239, 109, 79, 0.65);
+  transform: translateY(0);
+  transition:
+    transform 120ms ease,
+    box-shadow 120ms ease,
+    filter 160ms ease;
+}
+.btn-tact {
+  padding: 11px 22px;
+  font-size: 14px;
+  letter-spacing: 0.02em;
+}
+.btn-tact-lg {
+  padding: 15px 30px;
+  font-size: 16.5px;
+  border-radius: 18px;
+  box-shadow: 0 5px 0 var(--glow-brick), 0 18px 32px -16px rgba(239, 109, 79, 0.68);
+}
+.btn-tact:hover,
+.btn-tact-lg:hover {
+  filter: brightness(1.05);
+  transform: translateY(-1px);
+}
+.btn-tact:active,
+.btn-tact-lg:active {
+  transform: translateY(4px);
+  box-shadow: 0 0 0 var(--glow-brick), 0 6px 12px -8px rgba(239, 109, 79, 0.5);
+  transition-duration: 60ms;
+}
+.btn-tact-lg:active {
+  transform: translateY(5px);
+}
+.btn-tact:focus-visible,
+.btn-tact-lg:focus-visible {
+  outline: 3px solid rgba(239, 109, 79, 0.45);
+  outline-offset: 2px;
+}
+
+/* 次按钮：白底触感，底影用暖灰 */
+.btn-tact-ghost,
+.btn-tact-ghost-lg {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  border: 2px solid rgba(239, 109, 79, 0.3);
+  border-radius: 16px;
+  font-weight: 700;
+  color: var(--glow-coral-deep);
+  background: linear-gradient(180deg, var(--glow-cream), var(--glow-peach-50));
+  box-shadow: 0 4px 0 rgba(201, 74, 50, 0.18), 0 12px 22px -16px rgba(60, 48, 40, 0.35);
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+  transform: translateY(0);
+  transition:
+    transform 120ms ease,
+    box-shadow 120ms ease,
+    border-color 160ms ease;
+}
+.btn-tact-ghost {
+  padding: 11px 22px;
+  font-size: 14px;
+}
+.btn-tact-ghost-lg {
+  padding: 15px 30px;
+  font-size: 16.5px;
+  border-radius: 18px;
+}
+.btn-tact-ghost:hover,
+.btn-tact-ghost-lg:hover {
+  border-color: rgba(239, 109, 79, 0.5);
+  transform: translateY(-1px);
+}
+.btn-tact-ghost:active,
+.btn-tact-ghost-lg:active {
+  transform: translateY(4px);
+  box-shadow: 0 0 0 rgba(201, 74, 50, 0.18);
+  transition-duration: 60ms;
+}
+.btn-tact-ghost:focus-visible,
+.btn-tact-ghost-lg:focus-visible {
+  outline: 3px solid rgba(239, 109, 79, 0.4);
+  outline-offset: 2px;
+}
+@media (prefers-reduced-motion: reduce) {
+  .btn-tact,
+  .btn-tact-lg,
+  .btn-tact-ghost,
+  .btn-tact-ghost-lg {
+    transition: none;
+  }
+  .btn-tact:hover,
+  .btn-tact:active,
+  .btn-tact-lg:hover,
+  .btn-tact-lg:active,
+  .btn-tact-ghost:hover,
+  .btn-tact-ghost:active,
+  .btn-tact-ghost-lg:hover,
+  .btn-tact-ghost-lg:active {
+    transform: none;
+  }
+}
+
+/* ================= 关卡卡片：渐变图标块 + 悬浮抬升 ================= */
+
+.arc-card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  background: linear-gradient(180deg, var(--glow-cream) 0%, var(--glow-cream-2) 100%);
+  border: 1px solid var(--glow-line-warm);
+  border-radius: 22px;
+  padding: 24px 18px 18px;
+  overflow: hidden;
+  transition:
+    transform 220ms var(--ease-out-soft, cubic-bezier(0.16, 1, 0.3, 1)),
+    box-shadow 220ms ease,
+    border-color 220ms ease;
+}
+/* 卡顶一道 3px 渐变条：每档 tint 换色，是卡片的「身份条」 */
+.arc-card::before {
+  content: "";
+  position: absolute;
+  inset: 0 0 auto 0;
+  height: 3px;
+  background: linear-gradient(90deg, var(--glow-coral), var(--glow-amber));
+  opacity: 0.85;
+}
+.arc-card:hover,
+.arc-card:focus-visible {
+  transform: translateY(-5px);
+  border-color: rgba(239, 109, 79, 0.32);
+  box-shadow: 0 4px 8px rgba(60, 48, 40, 0.05), 0 26px 48px -26px rgba(239, 109, 79, 0.45);
+}
+.arc-card:focus-visible {
+  outline: 2px solid rgba(239, 109, 79, 0.5);
+  outline-offset: 2px;
+}
+@media (prefers-reduced-motion: reduce) {
+  .arc-card:hover,
+  .arc-card:focus-visible {
+    transform: none;
+  }
+}
+
+/* 图标块：tint 渐变 + 内高光，图标走 currentColor */
+.arc-emoji {
+  width: 62px;
+  height: 62px;
+  border-radius: 20px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 28px;
+  line-height: 1;
+  border: 1px solid rgba(255, 255, 255, 0.75);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.85),
+    0 3px 0 rgba(0, 0, 0, 0.06),
+    0 12px 22px -14px rgba(60, 48, 40, 0.35);
+}
+.arc-tint-rose {
+  background: linear-gradient(160deg, var(--glow-rose-tint), var(--glow-rose-tint-2));
+  color: var(--glow-rose-ink);
+}
+.arc-tint-sky {
+  background: linear-gradient(160deg, var(--glow-sky-tint), var(--glow-sky-tint-2));
+  color: var(--glow-sky-ink);
+}
+.arc-tint-lilac {
+  background: linear-gradient(160deg, var(--glow-lilac-tint), var(--glow-lilac-tint-2));
+  color: var(--glow-lilac-ink);
+}
+.arc-tint-peach {
+  background: linear-gradient(160deg, var(--glow-peach-tint), var(--glow-peach-tint-2));
+  color: var(--glow-peach-ink);
+}
+.arc-tint-mint {
+  background: linear-gradient(160deg, var(--glow-mint-tint), var(--glow-mint-tint-2));
+  color: var(--glow-mint-ink);
+}
+
+.arc-card-title {
+  margin-top: 15px;
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--game-ink);
+  text-wrap: balance;
+}
+.arc-card-desc {
+  margin-top: 7px;
+  flex: 1;
+  max-width: 30ch;
+  font-size: 11.5px;
+  line-height: 1.75;
+  color: var(--game-mute);
+}
+/* 底部规则提示：药丸样式，取代原来的虚线分隔 */
+.arc-card-meta {
+  margin-top: 14px;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  border-radius: 999px;
+  padding: 5px 12px;
+  font-size: 10.5px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  color: var(--glow-coral-deep);
+  background: linear-gradient(180deg, var(--glow-peach-50), var(--glow-peach-100));
+  border: 1px solid rgba(239, 109, 79, 0.18);
+}
+
+/* 分区标题：序号换成渐变徽章 */
+.arc-kicker {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  font-family: ui-monospace, monospace;
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.22em;
+  text-transform: uppercase;
+  color: var(--glow-coral-deep);
+}
+.arc-kicker::before {
+  content: "";
+  width: 18px;
+  height: 3px;
+  border-radius: 99px;
+  background: linear-gradient(90deg, var(--glow-coral), var(--glow-amber));
+}
+
+/* ================= 数据面板：渐变环 + 光泽进度条 ================= */
+
+/* 进度条：渐变填充 + 顶部高光 + 流动光泽 */
+.bar-glow {
+  height: 10px;
+  border-radius: 99px;
+  background: var(--glow-track);
+  overflow: hidden;
+  box-shadow: inset 0 1px 2px rgba(60, 48, 40, 0.08);
+}
+.bar-glow > span {
+  position: relative;
+  display: block;
+  height: 100%;
+  border-radius: 99px;
+  background: linear-gradient(90deg, var(--glow-coral), var(--glow-amber));
+  box-shadow: 0 0 12px rgba(239, 109, 79, 0.4);
+  transition: width 520ms var(--ease-out-soft, cubic-bezier(0.16, 1, 0.3, 1));
+}
+/* 流动高光条 */
+.bar-glow > span::after {
+  content: "";
+  position: absolute;
+  inset: 1px 8px auto 8px;
+  height: 3px;
+  border-radius: 99px;
+  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.65), transparent);
+}
+
+/* 迷你柱状图：渐变柱 + 顶部光点 */
+.trend-glow-bar {
+  border-radius: 3px 3px 1px 1px;
+  background: linear-gradient(180deg, var(--glow-sky), var(--glow-sky-deep));
+  box-shadow: 0 2px 6px -2px rgba(91, 157, 217, 0.5);
+}
+
+/* 数据大数：发光下划线 */
+.stat-glow {
+  position: relative;
+}
+.stat-glow::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: -4px;
+  height: 3px;
+  border-radius: 99px;
+  background: linear-gradient(90deg, var(--glow-coral), transparent);
+  opacity: 0.55;
+}
+
+/* 连击药丸：金橙渐变 + 微光 */
+.combo-glow {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  border-radius: 999px;
+  padding: 3px 10px;
+  font-size: 11.5px;
+  font-weight: 700;
+  color: var(--glow-on-color);
+  background: linear-gradient(135deg, var(--glow-amber), var(--glow-coral));
+  box-shadow: 0 2px 0 rgba(210, 134, 14, 0.4), 0 8px 16px -8px rgba(245, 166, 35, 0.6);
+  animation: comboGlow 1.6s ease-in-out infinite;
+}
+@keyframes comboGlow {
+  0%,
+  100% {
+    box-shadow: 0 2px 0 rgba(210, 134, 14, 0.4), 0 8px 16px -8px rgba(245, 166, 35, 0.6);
+  }
+  50% {
+    box-shadow: 0 2px 0 rgba(210, 134, 14, 0.4), 0 10px 22px -6px rgba(245, 166, 35, 0.85);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .combo-glow {
+    animation: none;
+  }
+}
+
+/* ================= 星级：金渐变 + 发光 ================= */
+
+.star-glow {
+  filter: drop-shadow(0 2px 4px rgba(210, 158, 24, 0.45));
+}
+
+/* ================= 答题选项：触感卡 + 判定光效 ================= */
+
+.opt-tact {
+  position: relative;
+  display: flex;
+  width: 100%;
+  min-height: 58px;
+  align-items: flex-start;
+  gap: 12px;
+  border: 2px solid var(--glow-line-warm);
+  border-radius: 14px;
+  padding: 13px 16px;
+  text-align: left;
+  background: linear-gradient(180deg, var(--glow-cream), var(--glow-cream-2));
+  box-shadow: 0 3px 0 var(--glow-clay);
+  cursor: pointer;
+  transition:
+    transform 120ms ease,
+    box-shadow 120ms ease,
+    border-color 160ms ease,
+    background 160ms ease;
+}
+.opt-tact:hover:not(:disabled) {
+  border-color: rgba(239, 109, 79, 0.45);
+  background: linear-gradient(180deg, var(--glow-peach-50), var(--glow-peach-100));
+  transform: translateY(-1px);
+}
+.opt-tact:active:not(:disabled) {
+  transform: translateY(3px);
+  box-shadow: 0 0 0 var(--glow-clay);
+  transition-duration: 60ms;
+}
+.opt-tact:disabled {
+  cursor: default;
+}
+/* 判定正确：翡翠光 */
+.opt-tact.is-correct {
+  border-color: var(--glow-jade);
+  background: linear-gradient(180deg, var(--glow-jade-50), var(--glow-jade-100));
+  box-shadow: 0 3px 0 rgba(38, 133, 95, 0.3), 0 0 0 3px rgba(60, 185, 138, 0.18);
+}
+/* 判定错误：珊瑚光 + 轻微横向震动 */
+.opt-tact.is-wrong {
+  border-color: var(--glow-coral);
+  background: linear-gradient(180deg, var(--glow-rose-50), var(--glow-rose-100));
+  box-shadow: 0 3px 0 rgba(201, 74, 50, 0.28), 0 0 0 3px rgba(239, 109, 79, 0.16);
+  animation: optShake 320ms ease;
+}
+@keyframes optShake {
+  0%,
+  100% {
+    transform: translateX(0);
+  }
+  25% {
+    transform: translateX(-4px);
+  }
+  60% {
+    transform: translateX(3px);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .opt-tact.is-wrong {
+    animation: none;
+  }
+}
+/* 未选中淡出 */
+.opt-tact.is-dim {
+  opacity: 0.55;
+}
+
+/* ================= HUD 光效零件 ================= */
+
+/* 命值心：满心发光 */
+.heart-glow {
+  filter: drop-shadow(0 1px 3px rgba(239, 109, 79, 0.5));
+}
+
+/* 计时环外壳：白色圆底 + 柔和投影 */
+.timer-shell {
+  border-radius: 999px;
+  background: var(--glow-on-color);
+  box-shadow: 0 2px 0 var(--glow-clay), 0 8px 16px -10px rgba(60, 48, 40, 0.3);
+}
+
+/* 关卡点阵：当前点呼吸光环 */
+.dot-now {
+  box-shadow: 0 0 0 3px rgba(239, 109, 79, 0.22);
+  animation: dotPulse 1.6s ease-in-out infinite;
+}
+@keyframes dotPulse {
+  0%,
+  100% {
+    box-shadow: 0 0 0 3px rgba(239, 109, 79, 0.22);
+  }
+  50% {
+    box-shadow: 0 0 0 5px rgba(239, 109, 79, 0.12);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .dot-now {
+    animation: none;
+  }
+}
+
+/* ================= 开局 / 结算卡：庆祝光效 ================= */
+
+/* 开局卡顶部渐变带 */
+.intro-band {
+  background: linear-gradient(135deg, var(--glow-coral), var(--glow-amber) 55%, var(--glow-gold));
+  opacity: 0.92;
+}
+
+/* 结算星容器：三颗星底下散一圈光晕 */
+.result-aura {
+  position: relative;
+}
+.result-aura::before {
+  content: "";
+  position: absolute;
+  inset: -18px;
+  border-radius: 999px;
+  background: radial-gradient(circle, rgba(246, 196, 69, 0.28), transparent 70%);
+  pointer-events: none;
+}
+
+/* 结算数字块：白底触感小卡 */
+.result-stat {
+  position: relative;
+  border: 2px solid var(--glow-line-warm);
+  border-radius: 16px;
+  background: linear-gradient(180deg, var(--glow-cream), var(--glow-on-color)8ef);
+  box-shadow: 0 3px 0 var(--glow-clay);
+  overflow: hidden;
+}
+.result-stat::before {
+  content: "";
+  position: absolute;
+  inset: 0 0 auto 0;
+  height: 3px;
+  background: linear-gradient(90deg, var(--glow-gold), var(--glow-amber));
+  opacity: 0.8;
+}
+
+/* ================= 小入口链接：触感小按钮 ================= */
+
+.mini-tact {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  border: 2px solid var(--glow-line-warm);
+  border-radius: 14px;
+  padding: 11px 12px;
+  text-align: center;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--game-ink);
+  background: linear-gradient(180deg, var(--glow-cream), var(--glow-cream-2));
+  box-shadow: 0 3px 0 var(--glow-clay);
+  transition:
+    transform 120ms ease,
+    box-shadow 120ms ease,
+    border-color 160ms ease;
+}
+.mini-tact:hover {
+  border-color: rgba(239, 109, 79, 0.4);
+  color: var(--glow-coral-deep);
+  transform: translateY(-1px);
+}
+.mini-tact:active {
+  transform: translateY(3px);
+  box-shadow: 0 0 0 var(--glow-clay);
+  transition-duration: 60ms;
+}
+
+/* ================= 任务勾选行 ================= */
+
+.check-glow {
+  width: 20px;
+  height: 20px;
+  border-radius: 999px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 2px solid var(--glow-clay);
+  background: var(--glow-on-color);
+  transition:
+    background 200ms ease,
+    border-color 200ms ease,
+    box-shadow 200ms ease;
+}
+.check-glow.is-done {
+  border-color: var(--glow-jade);
+  background: linear-gradient(160deg, var(--glow-jade), var(--glow-jade-deep));
+  box-shadow: 0 2px 0 rgba(38, 133, 95, 0.35), 0 6px 14px -8px rgba(60, 185, 138, 0.6);
+}
+
+/* ================= 鼓励卡：暖光渐变 ================= */
+
+.nudge-glow {
+  position: relative;
+  border-radius: 16px;
+  border: 1px solid rgba(245, 166, 35, 0.28);
+  background:
+    radial-gradient(90% 120% at 100% 0%, rgba(245, 166, 35, 0.18), transparent 60%),
+    linear-gradient(165deg, var(--glow-gold-50), var(--glow-gold-100));
+  box-shadow: 0 3px 0 rgba(210, 134, 14, 0.12);
+}
+
+/* ================= 闯关内 .btn-game 族 → 触感覆盖 =================
+   .btn-game 在首页（home-body）也在用，所以只在 .arcade-skin 里覆盖：
+   16 个游戏子页共用这套按钮，改这里就整体换装，不动各游戏文件。 */
+
+.arcade-skin .btn-game,
+.arcade-skin .btn-game-lg {
+  border: none;
+  border-radius: 16px;
+  font-weight: 700;
+  color: var(--glow-on-color);
+  background: linear-gradient(180deg, var(--glow-coral) 0%, var(--glow-coral-deep) 100%);
+  background-image: none;
+  box-shadow: 0 4px 0 var(--glow-brick), 0 14px 26px -14px rgba(239, 109, 79, 0.65);
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+.arcade-skin .btn-game {
+  padding: 11px 22px;
+  font-size: 14px;
+}
+.arcade-skin .btn-game-lg {
+  padding: 15px 30px;
+  font-size: 16.5px;
+  border-radius: 18px;
+  box-shadow: 0 5px 0 var(--glow-brick), 0 18px 32px -16px rgba(239, 109, 79, 0.68);
+}
+.arcade-skin .btn-game:hover {
+  color: var(--glow-on-color);
+  filter: brightness(1.05);
+  transform: translateY(-1px);
+  background-image: none;
+  box-shadow: 0 4px 0 var(--glow-brick), 0 16px 28px -14px rgba(239, 109, 79, 0.7);
+}
+.arcade-skin .btn-game-lg:hover {
+  transform: translateY(-1px);
+  background-image: none;
+}
+.arcade-skin .btn-game:active,
+.arcade-skin .btn-game-lg:active {
+  transform: translateY(4px);
+  box-shadow: 0 0 0 var(--glow-brick), 0 6px 12px -8px rgba(239, 109, 79, 0.5);
+  transition-duration: 60ms;
+}
+
+.arcade-skin .btn-game-ghost,
+.arcade-skin .btn-game-ghost-lg {
+  border: 2px solid rgba(239, 109, 79, 0.3);
+  border-radius: 16px;
+  font-weight: 700;
+  color: var(--glow-coral-deep);
+  background: linear-gradient(180deg, var(--glow-cream), var(--glow-peach-50));
+  background-image: none;
+  box-shadow: 0 4px 0 rgba(201, 74, 50, 0.18), 0 12px 22px -16px rgba(60, 48, 40, 0.35);
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+.arcade-skin .btn-game-ghost {
+  padding: 11px 22px;
+  font-size: 14px;
+}
+.arcade-skin .btn-game-ghost-lg {
+  padding: 15px 30px;
+  font-size: 16.5px;
+  border-radius: 18px;
+}
+.arcade-skin .btn-game-ghost:hover,
+.arcade-skin .btn-game-ghost-lg:hover {
+  color: var(--glow-coral-deep);
+  border-color: rgba(239, 109, 79, 0.5);
+  background-image: none;
+  transform: translateY(-1px);
+}
+.arcade-skin .btn-game-ghost:active,
+.arcade-skin .btn-game-ghost-lg:active {
+  transform: translateY(4px);
+  box-shadow: 0 0 0 rgba(201, 74, 50, 0.18);
+  transition-duration: 60ms;
+}
+@media (prefers-reduced-motion: reduce) {
+  .arcade-skin .btn-game:hover,
+  .arcade-skin .btn-game:active,
+  .arcade-skin .btn-game-lg:hover,
+  .arcade-skin .btn-game-lg:active,
+  .arcade-skin .btn-game-ghost:hover,
+  .arcade-skin .btn-game-ghost:active,
+  .arcade-skin .btn-game-ghost-lg:hover,
+  .arcade-skin .btn-game-ghost-lg:active {
+    transform: none;
+    filter: none;
+  }
+}
+
+/* ================= 闯关内卡片与答题选项统一升级 =================
+   各游戏文件的选项卡是 Tailwind 原子类拼的（border-line / bg-correct-soft…），
+   逐个改文件会漂移；这里按「类名含什么」把判定光效与触感直接压上去。 */
+
+.arcade-skin .card-soft {
+  border-color: var(--glow-line-warm);
+  border-radius: 20px;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.85),
+    0 2px 6px rgba(60, 48, 40, 0.04),
+    0 22px 44px -30px rgba(180, 110, 70, 0.4);
+}
+
+/* 答题选项底影：min-h 是各游戏选项卡的共同特征 */
+.arcade-skin button[class*="min-h-"][class*="rounded-[12px]"] {
+  box-shadow: 0 3px 0 var(--glow-clay);
+  transition:
+    transform 120ms ease,
+    box-shadow 120ms ease,
+    border-color 160ms ease,
+    background-color 160ms ease;
+}
+.arcade-skin button[class*="min-h-"][class*="rounded-[12px]"]:hover:not(:disabled) {
+  transform: translateY(-1px);
+  box-shadow: 0 4px 0 var(--glow-clay-2);
+}
+.arcade-skin button[class*="min-h-"][class*="rounded-[12px]"]:active:not(:disabled) {
+  transform: translateY(3px);
+  box-shadow: 0 0 0 var(--glow-clay);
+  transition-duration: 60ms;
+}
+
+/* 判定态：翡翠光 / 珊瑚光 + 错误横震 */
+.arcade-skin [class*="bg-correct-soft"] {
+  border-color: var(--glow-jade) !important;
+  box-shadow:
+    0 3px 0 rgba(38, 133, 95, 0.28),
+    0 0 0 3px rgba(60, 185, 138, 0.16) !important;
+}
+.arcade-skin [class*="bg-wrong-soft"] {
+  border-color: var(--glow-coral) !important;
+  box-shadow:
+    0 3px 0 rgba(201, 74, 50, 0.24),
+    0 0 0 3px rgba(239, 109, 79, 0.14) !important;
+  animation: optShake 320ms ease;
+}
+@media (prefers-reduced-motion: reduce) {
+  .arcade-skin [class*="bg-wrong-soft"] {
+    animation: none;
+  }
+}
+
+/* 翻牌 / 消除类的格子底影 */
+.arcade-skin [class*="h-[74px]"][class*="rounded-[12px]"],
+.arcade-skin [class*="min-h-[60px]"][class*="rounded-[12px]"],
+.arcade-skin [class*="min-h-[62px]"][class*="rounded-[12px]"] {
+  box-shadow: 0 3px 0 var(--glow-clay);
+  transition:
+    transform 120ms ease,
+    box-shadow 120ms ease,
+    border-color 160ms ease;
+}
+.arcade-skin [class*="h-[74px]"][class*="rounded-[12px]"]:hover:not(:disabled),
+.arcade-skin [class*="min-h-[60px]"][class*="rounded-[12px]"]:hover:not(:disabled),
+.arcade-skin [class*="min-h-[62px]"][class*="rounded-[12px]"]:hover:not(:disabled) {
+  transform: translateY(-2px);
+}

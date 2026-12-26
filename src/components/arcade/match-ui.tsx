@@ -39,28 +39,46 @@ export function GameIntro({
   large?: boolean;
 }) {
   return (
-    <div className={`card-soft mx-auto mt-5 w-full max-w-[860px] ${large ? "p-8 sm:p-10" : "p-6 sm:p-8"}`}>
-      <p className={`tracking-[0.24em] g-blue uppercase ${large ? "text-[12.5px]" : "text-[10.5px]"}`}>Ready</p>
-      <h2 className={`mt-2.5 font-serif g-ink ${large ? "text-[28px]" : "text-[22px]"}`}>准备好了就开始</h2>
-      <ul className={`mt-5 ${large ? "space-y-3" : "space-y-2"}`}>
-        {bullets.map((line) => (
+    <div
+      className={`card-soft mx-auto mt-6 w-full max-w-[860px] overflow-hidden ${large ? "p-8 sm:p-10" : "p-6 sm:p-8"}`}
+    >
+      {/* 顶部渐变带：开局仪式感 */}
+      <div className="intro-band -mx-6 -mt-6 mb-6 h-[5px] sm:-mx-8 sm:-mt-8" aria-hidden="true" />
+      <div className="flex flex-wrap items-center gap-2">
+        <span className="arc-chip">Ready</span>
+        <span className="arc-pill-gold arc-pill">准备好了就开始</span>
+      </div>
+      <h2 className={`mt-3.5 font-serif g-ink ${large ? "text-[30px]" : "text-[24px]"}`}>本关说明</h2>
+      <ul className={`mt-5 ${large ? "space-y-3" : "space-y-2.5"}`}>
+        {bullets.map((line, i) => (
           <li key={line} className={`flex gap-2.5 leading-[1.8] g-mute ${large ? "text-[15.5px]" : "text-[12.5px]"}`}>
-            <span aria-hidden="true" className={`mt-[7px] shrink-0 rounded-full bg-[#c9d2e0] ${large ? "h-[7px] w-[7px]" : "h-[5px] w-[5px]"}`} />
+            <span
+              aria-hidden="true"
+              className={`mt-[5px] flex shrink-0 items-center justify-center rounded-full font-mono font-semibold text-white ${
+                large ? "h-[18px] w-[18px] text-[10px]" : "h-[16px] w-[16px] text-[9px]"
+              }`}
+              style={{
+                background: "linear-gradient(150deg, var(--glow-coral), var(--glow-amber))",
+                boxShadow: "0 2px 0 rgba(201,74,50,0.28)",
+              }}
+            >
+              {i + 1}
+            </span>
             <span className="min-w-0">{line}</span>
           </li>
         ))}
       </ul>
       {note && <p className={`mt-4 leading-[1.7] g-mute ${large ? "text-[13.5px]" : "text-[11.5px]"}`}>{note}</p>}
       <div className="mt-7 flex flex-wrap items-center gap-3.5">
-        <button type="button" onClick={onStart} className={large ? "btn-game-lg" : "btn-game"}>
+        <button type="button" onClick={onStart} className={large ? "btn-tact-lg" : "btn-tact"}>
           {cta}
         </button>
         {onBack ? (
-          <button type="button" onClick={onBack} className={large ? "btn-game-ghost-lg" : "btn-game-ghost"}>
+          <button type="button" onClick={onBack} className={large ? "btn-tact-ghost-lg" : "btn-tact-ghost"}>
             {backLabel}
           </button>
         ) : (
-          <Link href="/arcade" className={large ? "btn-game-ghost-lg" : "btn-game-ghost"}>
+          <Link href="/arcade" className={large ? "btn-tact-ghost-lg" : "btn-tact-ghost"}>
             {backLabel}
           </Link>
         )}
@@ -99,21 +117,28 @@ export function GameResult({
   large?: boolean;
 }) {
   return (
-    <div className={`card-soft mx-auto mt-5 w-full max-w-[860px] ${large ? "p-8 sm:p-10" : "p-6 sm:p-8"}`}>
-      <div className="flex flex-wrap items-start justify-between gap-3">
+    <div
+      className={`card-soft mx-auto mt-6 w-full max-w-[860px] overflow-hidden ${large ? "p-8 sm:p-10" : "p-6 sm:p-8"}`}
+    >
+      <div className="intro-band -mx-6 -mt-6 mb-6 h-[5px] sm:-mx-8 sm:-mt-8" aria-hidden="true" />
+      <div className="flex flex-wrap items-start justify-between gap-4">
         <div className="min-w-0">
-          <p className={`tracking-[0.24em] g-blue uppercase ${large ? "text-[12.5px]" : "text-[10.5px]"}`}>Round clear</p>
-          <h2 className={`mt-2.5 font-serif g-ink ${large ? "text-[29px]" : "text-[23px]"}`}>{headline}</h2>
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="arc-chip">Round clear</span>
+          </div>
+          <h2 className={`mt-3 font-serif g-ink ${large ? "text-[31px]" : "text-[25px]"}`}>{headline}</h2>
           {subline && <p className={`mt-2 leading-[1.8] g-mute ${large ? "text-[15px]" : "text-[12.5px]"}`}>{subline}</p>}
         </div>
-        <StarRow stars={stars} size={large ? 28 : 22} />
+        <div className="result-aura shrink-0 px-2">
+          <StarRow stars={stars} size={large ? 32 : 26} />
+        </div>
       </div>
 
-      <div className={`mt-6 grid grid-cols-3 ${large ? "gap-3" : "gap-2.5"}`}>
+      <div className={`mt-7 grid grid-cols-3 ${large ? "gap-3.5" : "gap-3"}`}>
         {stats.map((cell) => (
-          <div key={cell.label} className={`min-w-0 rounded-[12px] border g-line ${large ? "px-4 py-3.5" : "px-3 py-2.5"}`}>
+          <div key={cell.label} className={`result-stat min-w-0 ${large ? "px-4 py-4" : "px-3.5 py-3"}`}>
             <p className={`g-mute ${large ? "text-[12.5px]" : "text-[10.5px]"}`}>{cell.label}</p>
-            <p className={`mt-1.5 truncate font-mono leading-none font-semibold g-ink ${large ? "text-[21px]" : "text-[17px]"}`}>
+            <p className={`mt-1.5 truncate font-mono leading-none font-semibold g-ink ${large ? "text-[23px]" : "text-[18px]"}`}>
               {cell.value}
             </p>
           </div>
@@ -123,7 +148,7 @@ export function GameResult({
       {wrong && wrong.length > 0 && (
         <div className="mt-6">
           <p className={`g-mute ${large ? "text-[14px]" : "text-[12px]"}`}>{wrongTitle ?? "这几个没记住，已经排到下一轮复习："}</p>
-          <ul className="mt-2.5 divide-y divide-[#eef1f6] border-t g-line">
+          <ul className="mt-2.5 divide-y divide-[#f3ece2] border-t g-line">
             {wrong.map((item) => (
               <li key={item.word} className={`flex flex-wrap items-baseline gap-x-2.5 gap-y-1 ${large ? "py-2.5" : "py-2"}`}>
                 <span className={`font-mono font-medium g-ink ${large ? "text-[16px]" : "text-[13.5px]"}`}>{item.word}</span>
@@ -135,21 +160,21 @@ export function GameResult({
       )}
 
       <div className={`mt-7 flex flex-wrap ${large ? "gap-3" : "gap-2.5"}`}>
-        <button type="button" onClick={onAgain} className={large ? "btn-game-lg" : "btn-game"}>
+        <button type="button" onClick={onAgain} className={large ? "btn-tact-lg" : "btn-tact"}>
           {againLabel}
         </button>
         {onBack ? (
           <>
-            <button type="button" onClick={onBack} className={large ? "btn-game-ghost-lg" : "btn-game-ghost"}>
+            <button type="button" onClick={onBack} className={large ? "btn-tact-ghost-lg" : "btn-tact-ghost"}>
               {backLabel}
             </button>
           </>
         ) : (
           <>
-            <Link href="/arcade" className={large ? "btn-game-ghost-lg" : "btn-game-ghost"}>
+            <Link href="/arcade" className={large ? "btn-tact-ghost-lg" : "btn-tact-ghost"}>
               {backLabel}
             </Link>
-            <Link href="/vocab" className={large ? "btn-game-ghost-lg" : "btn-game-ghost"}>
+            <Link href="/vocab" className={large ? "btn-tact-ghost-lg" : "btn-tact-ghost"}>
               看生词本
             </Link>
           </>

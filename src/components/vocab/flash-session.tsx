@@ -186,13 +186,13 @@ export function FlashSession({ words, onExit }: Props) {
         : "bg-surface border-line";
 
   return (
-    <div className="mx-auto flex min-h-[calc(100vh-60px)] max-w-[640px] flex-col px-5 pb-8">
+    <div className="vocab-skin mx-auto flex min-h-[calc(100vh-60px)] max-w-[640px] flex-col px-5 pb-8">
       {/* 顶栏 */}
       <div className="flex items-center justify-between border-b border-line py-4">
         <button
           type="button"
           onClick={onExit}
-          className="text-[13px] text-ink-mute transition-colors hover:text-ink"
+          className="rounded-full border border-line px-3 py-1.5 text-[12px] text-ink-soft transition-colors hover:border-ink-mute hover:text-ink"
         >
           ← 返回词表
         </button>

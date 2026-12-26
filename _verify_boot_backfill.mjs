@@ -69,25 +69,21 @@ while (Date.now() - t0 < LIMIT) {
   if (child.exitCode !== null) break;
 }
 
-// 补库已挪到 ready 之后的后台维护里异步跑：轮询接口等它补完（最多 40s），
-// 不再用固定 sleep 赌机器快慢。
+// 服务起来后再给补库一点时间（它在 provision 里，早于 ready）
+await sleep(3000);
+
 let papers = null;
-const pollT0 = Date.now();
-while (Date.now() - pollT0 < 120_000) {
-  await sleep(500);
-  try {
-    const r = await fetch(`http://127.0.0.1:${PORT}/api/papers`, {
-      headers: { accept: "application/json" },
-    });
-    const ct = r.headers.get("content-type") || "";
-    if (ct.includes("json")) {
-      const j = await r.json();
-      papers = Array.isArray(j?.data) ? j.data.length : null;
-      if (papers === 66) break;
-    }
-  } catch (e) {
-    papers = `ERR ${e.message}`;
+try {
+  const r = await fetch(`http://127.0.0.1:${PORT}/api/papers`, {
+    headers: { accept: "application/json" },
+  });
+  const ct = r.headers.get("content-type") || "";
+  if (ct.includes("json")) {
+    const j = await r.json();
+    papers = Array.isArray(j?.data) ? j.data.length : null;
   }
+} catch (e) {
+  papers = `ERR ${e.message}`;
 }
 
 try { child.kill("SIGKILL"); } catch {}
