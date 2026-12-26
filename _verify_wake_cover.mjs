@@ -418,11 +418,17 @@ try {
       waking: document.documentElement.getAttribute("data-waking"),
       wordText: document.querySelector(".pet-word")?.innerText?.replace(/\s+/g, " ").slice(0, 100) ?? null,
     }));
-    await sleep(500);
-    const rest = await page.evaluate(() => ({
-      cover: !!document.querySelector("[data-wake-cover]"),
-      waking: document.documentElement.getAttribute("data-waking"),
-    }));
+    // 统一进度组件收场带 170ms 补满 + 70ms 停留 + 180ms 淡出，等它真正卸掉再断言
+    const rest = await page
+      .waitForFunction(
+        () => !document.querySelector("[data-wake-cover]") && !document.documentElement.hasAttribute("data-waking"),
+        { timeout: 4000, polling: 40 },
+      )
+      .then(() => ({ cover: false, waking: null }))
+      .catch(async () => ({
+        cover: !!document.querySelector("[data-wake-cover]"),
+        waking: document.documentElement.getAttribute("data-waking"),
+      }));
     check("B3a 查词遇到 503 x-boot-state 时遮罩亮起", coverShown, `lookupCalls=${lookupCalls} bootCalls=${bootCalls}`);
     check("B3b 等就绪后自动重发 /api/lookup 且词卡正常出现", word && lookupCalls === 2 && /abandon/i.test(out.wordText || ""), JSON.stringify({ lookupCalls, wordText: out.wordText }));
     check("B3c 重发成功后遮罩撤下", !rest.cover && rest.waking === null, JSON.stringify(rest));
@@ -434,12 +440,22 @@ try {
   {
     const { page, errs } = await newPage({ width: 1440, height: 900, deviceScaleFactor: 1 }, null);
     await page.goto(BASE + "/", { waitUntil: "networkidle2", timeout: 45000 });
+    // 统一进度组件在首屏进场结束前也会短暂带 data-waking="1" 兜底骨架；
+    // 等进场进度收完再开始盯，避免把「进场」误算成「唤醒」。
+    await page
+      .waitForFunction(
+        () => !document.querySelector("[data-pixel-progress]") && !document.documentElement.hasAttribute("data-waking"),
+        { timeout: 5000, polling: 40 },
+      )
+      .catch(() => {});
     await page.evaluate(() => {
       window.__wakeSeen = 0;
       const mo = new MutationObserver(() => {
-        if (document.querySelector("[data-wake-cover]")) window.__wakeSeen++;
+        // 统一进度组件在切板块时也会亮起（route 进度，用户要求），这里只盯「唤醒」：
+        // 只有 wake 类型的进度会话才算误弹唤醒遮罩。
+        if (document.querySelector('[data-progress-kind="wake"]')) window.__wakeSeen++;
       });
-      mo.observe(document.documentElement, { childList: true, subtree: true, attributes: true, attributeFilter: ["data-wake-cover", "data-waking"] });
+      mo.observe(document.documentElement, { childList: true, subtree: true, attributes: true, attributeFilter: ["data-wake-cover", "data-waking", "data-progress-kind"] });
       window.__wakeMO = mo;
     });
     await page.evaluate(() => {

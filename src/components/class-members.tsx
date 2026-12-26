@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { apiFetch } from "@/lib/api-client";
+import { startProgress } from "@/lib/progress-client";
 
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
@@ -123,6 +124,7 @@ export function ClassMembers({
     setDeleting(true);
     try {
       await apiFetch(`/api/admin/classes/${classId}`, { method: "DELETE" });
+      startProgress("route", { label: "班级列表" });
       router.push("/admin/classes");
       router.refresh();
     } catch (err) {

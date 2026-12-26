@@ -1165,7 +1165,7 @@ function holdingPage() {
   .veil {
     position: absolute; top: 0; right: 0; height: 100%; width: 100%;
     background: rgba(208, 194, 168, .58);
-    transition: width 1s cubic-bezier(.22, .61, .36, 1);
+    transition: width .34s cubic-bezier(.22, .61, .36, 1);
   }
   /* 边界那道朱砂细线：读到这里的意思。
      ------------------------------------------------------------
@@ -1184,7 +1184,7 @@ function holdingPage() {
       rgba(166, 57, 43, .85) 88%,
       rgba(166, 57, 43, 0) 100%
     );
-    transition: left 1s cubic-bezier(.22, .61, .36, 1), opacity .4s ease;
+    transition: left .34s cubic-bezier(.22, .61, .36, 1), opacity .4s ease;
   }
   /* 线上一粒小光点，像扫描头 */
   .edge::after {
@@ -1209,6 +1209,21 @@ function holdingPage() {
     font-variant-numeric: tabular-nums;
   }
   .pct b { font-weight: 700; color: #a6392b; }
+
+  /* 窗下显式进度条：0 在左、100 在右，宽度 = 进度百分比。
+     与页面内 PixelProgress 同款（同一套读数：条宽 / 朱砂线 / 蒙层 / 数字），
+     引导页和 SPA 内进度画面切换时视觉完全连续。 */
+  .bar {
+    position: relative; height: 8px; margin: 14px 2px 0;
+    border: 1px solid #b9ac93; border-radius: 999px;
+    background: #efe7d6; overflow: hidden;
+    box-shadow: inset 0 1px 2px rgba(90, 70, 40, .08);
+  }
+  .bar i {
+    display: block; height: 100%; width: 0%; border-radius: 999px;
+    background: linear-gradient(90deg, #c0503f 0%, #a6392b 100%);
+    transition: width .34s cubic-bezier(.22, .61, .36, 1);
+  }
 
   /* 像素动画：都用 steps 缓动，跳帧才像像素画，而不是平滑插值 */
   .steam, .star, .tail, .glow { will-change: transform, opacity; }
@@ -1261,7 +1276,7 @@ function holdingPage() {
      窗口内的雾与朱砂线同样是位移动画，一并停掉。 */
   @media (prefers-reduced-motion: reduce) {
     .mk { transition: none; }
-    .veil, .edge { transition: none; }
+    .veil, .edge, .bar i { transition: none; }
     .steam, .star, .tail, .glow { animation: none; }
   }
 
@@ -1555,6 +1570,7 @@ function holdingPage() {
     </div>
 
     <div class="pct"><b id="pct">0</b>%</div>
+    <div class="bar" aria-hidden="true"><i id="barfill"></i></div>
 
     <p class="mark">阅栈 AI</p>
     <p class="tagline">左文章<span class="dot"></span>右题目<span class="dot"></span>各滚各的</p>
@@ -1567,6 +1583,7 @@ function holdingPage() {
   var veil = document.getElementById("veil");
   var edge = document.getElementById("edge");
   var pct = document.getElementById("pct");
+  var barfill = document.getElementById("barfill");
   var phaseEl = document.getElementById("phase");
   var secs = document.getElementById("secs");
   var errBox = document.getElementById("err");
@@ -1609,8 +1626,10 @@ function holdingPage() {
    * 否则每 1.2s 轮询重绘都会重置 transition，勾会闪一下。
    */
   function show(p) {
+    p = Math.max(0, Math.min(100, p));
     veil.style.width = Math.max(0, 100 - p).toFixed(2) + "%";
     edge.style.left = p.toFixed(2) + "%";
+    if (barfill) barfill.style.width = p.toFixed(2) + "%";
     pct.textContent = String(Math.round(p));
 
     var n = marks.length || 1;

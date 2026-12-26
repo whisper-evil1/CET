@@ -6,6 +6,7 @@ import { DemoLogin, type DemoAccount } from "@/components/demo-login";
 import { withSharecode } from "@/lib/share-code";
 import { ResetPassword } from "@/components/reset-password";
 import { postJson } from "@/lib/api-client";
+import { finishProgress, markBooted, startProgress } from "@/lib/progress-client";
 import { cloud, cloudReady } from "@/lib/cloud";
 import { checkEmail } from "@/lib/email-rules";
 import { PasswordInput } from "@/components/auth/password-input";
@@ -73,6 +74,8 @@ export function LoginForm({
    * 只要 cookie 在就一定进得去；而且同样不把登录页留在历史记录里。
    */
   const hardNavigate = (to: string) => {
+    // 登录时的进度组件已经走到 100%：标记一下，让新页面别再重播一遍进场进度
+    markBooted();
     window.location.replace(to);
   };
   const [mode, setMode] = useState<Mode>(initialMode);
@@ -309,31 +312,44 @@ export function LoginForm({
     failHint?: string,
     /** 覆盖登录后的落点：管理员演示号要直达 /admin，而不是回首页 */
     navigateTo?: string,
+    /** 调用方（演示号 / 注册流程）已经亮起的进度会话，复用同一段进度 */
+    existingToken?: number,
   ) => {
-    const result = await signIn("credentials", {
-      email: accountEmail,
-      password: accountPassword,
-      redirect: false,
-    });
-
-    if (result?.error) {
-      throw new Error(failHint ?? c.errors.loginFail);
-    }
-
-    // 记住我：勾选才写邮箱 / 请浏览器记密码；取消时顺手清掉旧邮箱
-    const normalized = accountEmail.trim().toLowerCase();
+    // 登录全程走统一进度组件（像素书桌 + 左→右进度条），进度跟接口响应耗时同步；
+    // 真正登录成功后走到 100% 再跳转，失败立即收场把错误提示露出来。
+    const token =
+      existingToken ?? startProgress("task", { label: "正在登录", expectedMs: 900 });
+    let ok = false;
     try {
-      if (remember) window.localStorage.setItem(REMEMBER_KEY, normalized);
-      else window.localStorage.removeItem(REMEMBER_KEY);
-    } catch {
-      /* 隐私模式下 localStorage 会抛错，忽略 */
+      const result = await signIn("credentials", {
+        email: accountEmail,
+        password: accountPassword,
+        redirect: false,
+      });
+
+      if (result?.error) {
+        throw new Error(failHint ?? c.errors.loginFail);
+      }
+
+      // 记住我：勾选才写邮箱 / 请浏览器记密码；取消时顺手清掉旧邮箱
+      const normalized = accountEmail.trim().toLowerCase();
+      try {
+        if (remember) window.localStorage.setItem(REMEMBER_KEY, normalized);
+        else window.localStorage.removeItem(REMEMBER_KEY);
+      } catch {
+        /* 隐私模式下 localStorage 会抛错，忽略 */
+      }
+      if (remember) void rememberPassword(normalized, accountPassword);
+
+      // 顺带把云会话建起来，成功与否都不影响这次登录
+      await ensureCloudSession(normalized, accountPassword);
+
+      ok = true;
+      await finishProgress(token, true);
+      hardNavigate(navigateTo ?? safeNext);
+    } finally {
+      if (!ok) void finishProgress(token, false);
     }
-    if (remember) void rememberPassword(normalized, accountPassword);
-
-    // 顺带把云会话建起来，成功与否都不影响这次登录
-    await ensureCloudSession(normalized, accountPassword);
-
-    hardNavigate(navigateTo ?? safeNext);
   };
 
   const handleSubmit = async (event: React.FormEvent) => {
@@ -358,52 +374,65 @@ export function LoginForm({
           return;
         }
 
-        const verified = await cloud.auth.verifyOtp({
-          verificationId: challenge.verificationId,
-          token: code.trim(),
-          isExistingUser: challenge.isExistingUser,
-          ...(channel === "phone" ? { phone: value } : { email: value }),
-        });
+        // 验证码校验 → 探针 → 建会话：整段等待都由进度组件呈现
+        const token = startProgress("task", { label: "正在登录", expectedMs: 1000 });
+        // 失败时先收掉进度（收场动画不阻塞错误提示）再写错误文案
+        const fail = (msg: string) => {
+          void finishProgress(token, false);
+          setError(msg);
+        };
+        try {
+          const verified = await cloud.auth.verifyOtp({
+            verificationId: challenge.verificationId,
+            token: code.trim(),
+            isExistingUser: challenge.isExistingUser,
+            ...(channel === "phone" ? { phone: value } : { email: value }),
+          });
 
-        if (verified.error) {
-          setError(localizeServerMessage(verified.error.message ?? c.errors.otpVerifyFail, lang));
+          if (verified.error) {
+            fail(localizeServerMessage(verified.error.message ?? c.errors.otpVerifyFail, lang));
+            return;
+          }
+
+          const accessToken = await cloud.auth.getAccessToken();
+          if (!accessToken) {
+            fail(c.errors.cloudSessionFail);
+            return;
+          }
+
+          // 先用服务端探针确认这个 token 能换到云端身份，并把失败原因显示出来，
+          // 避免只看到「会话建立失败」这种无法定位的提示。
+          const probe = (await fetch(withSharecode("/api/auth/otp-probe"), {
+            method: "POST",
+            headers: { "content-type": "application/json" },
+            body: JSON.stringify({ accessToken, originHint: window.location.origin }),
+          })
+            .then((res) => res.json())
+            .catch(() => null)) as { ok?: boolean; status?: number | null; reason?: string } | null;
+
+          if (!probe?.ok) {
+            const detail = [probe?.status ?? "", probe?.reason ?? "network"].filter(Boolean).join(" ");
+            fail(c.errors.probeFail(detail));
+            return;
+          }
+
+          const result = await signIn("cloud-otp", {
+            accessToken,
+            originHint: window.location.origin,
+            redirect: false,
+          });
+          if (result?.error) {
+            fail(c.errors.otpSignInFail);
+            return;
+          }
+
+          await finishProgress(token, true);
+          hardNavigate(safeNext);
           return;
+        } catch (err) {
+          void finishProgress(token, false);
+          throw err;
         }
-
-        const accessToken = await cloud.auth.getAccessToken();
-        if (!accessToken) {
-          setError(c.errors.cloudSessionFail);
-          return;
-        }
-
-        // 先用服务端探针确认这个 token 能换到云端身份，并把失败原因显示出来，
-        // 避免只看到「会话建立失败」这种无法定位的提示。
-        const probe = (await fetch(withSharecode("/api/auth/otp-probe"), {
-          method: "POST",
-          headers: { "content-type": "application/json" },
-          body: JSON.stringify({ accessToken, originHint: window.location.origin }),
-        })
-          .then((res) => res.json())
-          .catch(() => null)) as { ok?: boolean; status?: number | null; reason?: string } | null;
-
-        if (!probe?.ok) {
-          const detail = [probe?.status ?? "", probe?.reason ?? "network"].filter(Boolean).join(" ");
-          setError(c.errors.probeFail(detail));
-          return;
-        }
-
-        const result = await signIn("cloud-otp", {
-          accessToken,
-          originHint: window.location.origin,
-          redirect: false,
-        });
-        if (result?.error) {
-          setError(c.errors.otpSignInFail);
-          return;
-        }
-
-        hardNavigate(safeNext);
-        return;
       }
 
       if (mode === "register") {
@@ -431,15 +460,22 @@ export function LoginForm({
           setError(c.reg.pwdShort);
           return;
         }
-        await postJson("/api/auth/register", {
-          email: checked.email,
-          password,
-          name: name.trim() || undefined,
-          code: digits,
-          verificationId: regSent.verificationId,
-        });
-        await loginWithPassword(checked.email, password, c.errors.registerAutoLoginFail);
-        return;
+        // 注册 + 自动登录走同一段进度：从提交注册开始一直跟到 100%
+        const token = startProgress("task", { label: "正在注册并登录", expectedMs: 1200 });
+        try {
+          await postJson("/api/auth/register", {
+            email: checked.email,
+            password,
+            name: name.trim() || undefined,
+            code: digits,
+            verificationId: regSent.verificationId,
+          });
+          await loginWithPassword(checked.email, password, c.errors.registerAutoLoginFail, undefined, token);
+          return;
+        } catch (err) {
+          void finishProgress(token, false);
+          throw err;
+        }
       }
 
       await loginWithPassword(email, password);
@@ -468,6 +504,9 @@ export function LoginForm({
     setEmail(account.email);
     setPassword(account.password);
 
+    // 一键演示号：点下去就亮进度组件，进度一路跟到登录完成
+    const token = startProgress("task", { label: "正在登录", expectedMs: 1000 });
+
     // 让人看见账号密码被填进表单，再自动提交；过短会像没填，过长像卡住
     await new Promise((resolve) => setTimeout(resolve, 420));
 
@@ -482,8 +521,10 @@ export function LoginForm({
         account.password,
         undefined,
         withSharecode(account.next),
+        token,
       );
     } catch (err) {
+      void finishProgress(token, false);
       const detail = err instanceof Error ? err.message : "未知原因";
       setDemoError(
         account.key === "admin" ? c.demo.failAdmin(detail) : c.demo.failStudent(detail),

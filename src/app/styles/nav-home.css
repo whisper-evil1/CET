@@ -343,69 +343,25 @@
 }
 
 /* ==================================================================
-   v6 页面切换过渡
+   页面切换过渡（正文淡入）
    ------------------------------------------------------------------
-   目标：点导航后「翻页」而不是「白闪重载」。
-   两层动作，都很轻：
-     1) 顶部一道 2px 朱砂线，沿 x 轴从 0 拉到 100% 再淡出（300ms）；
-     2) 正文整体 opacity 0.55 → 1 浮上来（260ms），关键帧在
-        html.page-turning body 上，不额外包一层 div。
+   2026-12-26：顶部的 2px 朱砂进度线（.page-transition）与导航胶囊
+   （.nav-watch*）全部移除 —— 等待反馈统一由 PixelProgress（像素书桌 +
+   左→右进度条）承担，避免两条进度/两个提示同时出现。
+
+   这里只保留正文 opacity 0.55 → 1 的柔和浮现（260ms），关键帧挂在
+   html.page-turning body 上，不额外包一层 div。
 
    为什么正文只动 opacity：
      .glass-scope::before 是 position:fixed。祖先一旦有 transform/filter/
      will-change，fixed 的包含块就从视口降级成那个祖先，光斑会整块跳位。
      opacity 只建层叠上下文，不改包含块，是这里唯一安全的选择。
 
-   为什么用 animation：transition 要「先写初始态、下一帧撤掉」，
+   为什么用 animation：Transition 要「先写初始态、下一帧撤掉」，
    中途会闪一帧更暗的状态；animation 每次靠 remove→reflow→add 稳定重播。
 
    注意不要放进 @layer：老内核会整块丢弃（见 layout.tsx 的 LEGACY_CSS_PROBE）。
    ================================================================== */
-
-.page-transition {
-  position: fixed;
-  top: 0;
-  left: 0;
-  right: 0;
-  height: 2px;
-  z-index: 9500;
-  pointer-events: none;
-  overflow: hidden;
-}
-
-.page-transition__bar {
-  display: block;
-  height: 100%;
-  width: 100%;
-  transform-origin: 0 50%;
-  background: linear-gradient(
-    90deg,
-    rgba(166, 57, 43, 0) 0%,
-    rgba(166, 57, 43, 0.85) 42%,
-    rgba(192, 123, 114, 0.95) 72%,
-    rgba(166, 57, 43, 0.2) 100%
-  );
-  box-shadow: 0 0 10px rgba(166, 57, 43, 0.4);
-}
-
-.page-transition[data-phase="enter"] .page-transition__bar {
-  animation: pageBarSweep 300ms var(--ease-out-soft) both;
-}
-
-@keyframes pageBarSweep {
-  0% {
-    transform: scaleX(0);
-    opacity: 1;
-  }
-  55% {
-    transform: scaleX(1);
-    opacity: 1;
-  }
-  100% {
-    transform: scaleX(1);
-    opacity: 0;
-  }
-}
 
 /* 正文浮现。选择器直指 body：不新增包裹 div，也就不动任何页面的布局结构。 */
 html.page-turning body {
@@ -421,121 +377,10 @@ html.page-turning body {
   }
 }
 
-/* 减少动态偏好：过渡层整段不播（组件侧也已在 matchMedia 里跳过，
+/* 减少动态偏好：过渡整段不播（组件侧也已在 matchMedia 里跳过，
    这里兜住「改了系统设置但组件已挂载」的情况） */
 @media (prefers-reduced-motion: reduce) {
-  .page-transition,
   html.page-turning body {
     animation: none !important;
-    display: none !important;
   }
 }
-
-/* ---------- 导航看门狗（components/nav-watchdog.tsx） ----------
-   站内点击后立刻亮起的细进度条与状态胶囊：服务休眠时让用户知道点击生效，
-   同时盖住 RSC 请求挂起那几秒没有任何反馈的空窗。 */
-.nav-watch__bar {
-  position: fixed;
-  top: 0;
-  left: 0;
-  right: 0;
-  height: 2px;
-  z-index: 9600;
-  pointer-events: none;
-  overflow: hidden;
-}
-.nav-watch__bar::after {
-  content: "";
-  position: absolute;
-  top: 0;
-  bottom: 0;
-  left: -42%;
-  width: 42%;
-  background: linear-gradient(
-    90deg,
-    rgba(166, 57, 43, 0),
-    rgba(166, 57, 43, 0.85) 45%,
-    rgba(192, 123, 114, 0.95) 70%,
-    rgba(166, 57, 43, 0)
-  );
-  box-shadow: 0 0 10px rgba(166, 57, 43, 0.35);
-  animation: navWatchSlide 1.1s linear infinite;
-}
-@keyframes navWatchSlide {
-  0% {
-    left: -42%;
-  }
-  100% {
-    left: 102%;
-  }
-}
-.nav-watch__pill {
-  position: fixed;
-  top: 14px;
-  left: 50%;
-  transform: translateX(-50%);
-  z-index: 9600;
-  pointer-events: none;
-  display: inline-flex;
-  align-items: center;
-  gap: 7px;
-  max-width: calc(100vw - 32px);
-  padding: 6px 14px;
-  border: 1px solid rgba(166, 57, 43, 0.26);
-  border-radius: 999px;
-  background: rgba(250, 248, 243, 0.95);
-  color: #7c2c18;
-  font-size: 12.5px;
-  line-height: 1.3;
-  white-space: nowrap;
-  overflow: hidden;
-  box-shadow: 0 8px 22px -14px rgba(23, 24, 26, 0.55);
-  /* 延迟 160ms 淡入：正常 SPA 导航在 300ms 内完成时不会闪出胶囊，
-     真正卡住时（服务休眠）仍能很快给到「正在打开…」的反馈。 */
-  opacity: 0;
-  animation: navWatchIn 0.18s ease-out 160ms both;
-}
-.nav-watch__pill i {
-  flex: none;
-  width: 6px;
-  height: 6px;
-  border-radius: 50%;
-  background: var(--color-accent);
-  animation: navWatchPulse 1s ease-in-out infinite;
-}
-@keyframes navWatchIn {
-  from {
-    opacity: 0;
-    transform: translate(-50%, -6px);
-  }
-  to {
-    opacity: 1;
-    transform: translate(-50%, 0);
-  }
-}
-@keyframes navWatchPulse {
-  0%,
-  100% {
-    opacity: 0.35;
-    transform: scale(0.8);
-  }
-  50% {
-    opacity: 1;
-    transform: scale(1);
-  }
-}
-@media (prefers-reduced-motion: reduce) {
-  .nav-watch__bar::after,
-  .nav-watch__pill,
-  .nav-watch__pill i {
-    animation: none;
-  }
-  .nav-watch__pill {
-    opacity: 1;
-  }
-  .nav-watch__bar::after {
-    left: 0;
-    width: 100%;
-  }
-}
-

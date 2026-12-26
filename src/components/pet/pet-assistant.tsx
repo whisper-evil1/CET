@@ -16,6 +16,7 @@ import { cloud, cloudReady } from "@/lib/cloud";
 import { streamCloudText, rankModels, describeCloudError, type StreamFactory } from "@/lib/cloud-stream";
 import { currentSharecode, withSharecode } from "@/lib/share-code";
 import { apiFetch } from "@/lib/api-client";
+import { startProgress } from "@/lib/progress-client";
 
 /**
  * 星宠学习伙伴 —— 悬浮在页面右下角的小宠物，也是站内的学习助手。
@@ -760,6 +761,14 @@ export function PetAssistant() {
   };
 
   const goTo = (path: string) => {
+    // 宠物指令跳转同样是板块切换：亮起统一进度组件，路由提交后由 NavWatchdog 收场
+    try {
+      if (path !== window.location.pathname + window.location.search) {
+        startProgress("route", { label: "页面" });
+      }
+    } catch {
+      /* ignore */
+    }
     router.push(path);
     setOpen(false);
   };
