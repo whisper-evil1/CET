@@ -1136,6 +1136,78 @@ check(
 await page.screenshot({ path: `${OUT}/home-1440-en.png` });
 await page.evaluate(() => localStorage.setItem("cet.login.lang", "zh"));
 
+/* ---------------- 17. 其他板块背景：跟首页同款四色动态画布 + 天蓝光晕，比首页更浅、且不透到组件上 ---------------- */
+{
+  const secPg = await browser.newPage();
+  await secPg.setViewport({ width: 1440, height: 900 });
+  const secErrors = [];
+  secPg.on("console", (m) => { if (m.type() === "error") secErrors.push("console:" + m.text().slice(0, 160)); });
+  secPg.on("pageerror", (e) => secErrors.push("PAGEERR " + String(e).slice(0, 160)));
+  const routes = ["/vocab", "/mistakes", "/favorites", "/insights", "/leaderboard", "/profile", "/papers", "/arcade", "/create", "/vocab/stats", "/arcade/vocab"];
+  const rows = [];
+  for (const r of routes) {
+    await secPg.goto(BASE + r, { waitUntil: "networkidle2", timeout: 60000 });
+    await sleep(500);
+    await secPg.mouse.move(900, 320, { steps: 4 });
+    await sleep(320);
+    rows.push(await secPg.evaluate((route) => {
+      const a = document.querySelector(".home-ambient");
+      const g = document.querySelector(".home-ambient-glow");
+      const c = document.querySelector(".home-ambient-canvas");
+      const hdr = document.querySelector("header.sticky");
+      const gs = document.querySelector(".glass-scope");
+      const gc = g ? getComputedStyle(g) : null;
+      const hc = hdr ? getComputedStyle(hdr) : null;
+      const card = document.querySelector(".glass-card, .card-game, .arcade-card");
+      const cc = card ? getComputedStyle(card) : null;
+      return {
+        route,
+        ambient: !!a,
+        soft: !!a && a.classList.contains("home-ambient--soft"),
+        ambientZ: a ? getComputedStyle(a).zIndex : null,
+        ambientCount: document.querySelectorAll(".home-ambient").length,
+        canvasCount: document.querySelectorAll(".home-ambient-canvas").length,
+        canvasOp: c ? getComputedStyle(c).opacity : null,
+        glowInAmbient: !!g && g.parentElement === a,
+        glowOp: gc ? Number(gc.opacity) : 0,
+        glowSky: !!gc && gc.backgroundImage.includes("rgba(126, 200, 250") && gc.mixBlendMode === "multiply",
+        htmlBg: getComputedStyle(document.documentElement).backgroundColor,
+        bodyBg: getComputedStyle(document.body).backgroundColor,
+        headerBg: hc ? hc.backgroundColor : null,
+        headerBackdrop: hc ? hc.backdropFilter : null,
+        oldSpots: gs ? getComputedStyle(gs, "::before").display : "none",
+        cardBg: cc ? cc.backgroundColor : null,
+        cardBackdrop: cc ? cc.backdropFilter : null,
+        dx: document.documentElement.scrollWidth - window.innerWidth,
+      };
+    }, r));
+  }
+  // 首页保持原饱和度（不带 --soft）
+  await secPg.goto(BASE + "/", { waitUntil: "networkidle2", timeout: 60000 });
+  await sleep(500);
+  const homeAmb = await secPg.evaluate(() => {
+    const a = document.querySelector(".home-ambient");
+    const c = document.querySelector(".home-ambient-canvas");
+    return { soft: !!a && a.classList.contains("home-ambient--soft"), canvasOp: c ? getComputedStyle(c).opacity : null };
+  });
+  const okRows = rows.every(
+    (x) =>
+      x.ambient && x.soft && x.ambientZ === "-1" && x.ambientCount === 1 && x.canvasCount === 1 && x.canvasOp === "0.55" &&
+      x.glowInAmbient && x.glowOp >= 0.8 && x.glowSky &&
+      x.htmlBg === "rgb(250, 248, 243)" && x.bodyBg === "rgba(0, 0, 0, 0)" &&
+      x.headerBg === "rgb(250, 248, 243)" && x.headerBackdrop === "none" &&
+      x.oldSpots === "none" && x.dx <= 1 &&
+      (x.cardBg === null || (/^rgb\(/.test(x.cardBg) && x.cardBackdrop === "none")),
+  );
+  const secReal = secErrors.filter((e) => !e.includes("/.cloud/auth/v1/signin") && !(e.startsWith("console:") && e.includes("status of 400")));
+  check(
+    "其他板块背景：11 个板块页统一换成首页同款四色动态画布 + 天蓝光晕（z-index:-1 在纸底之上、组件之下；比首页浅一档 opacity .55；卡片不透明不透背景；页头实色纸底；旧静态光斑关闭；无溢出）",
+    okRows && !homeAmb.soft && homeAmb.canvasOp === "1" && secReal.length === 0,
+    { rows: rows.map((x) => [x.route, x.soft, x.canvasOp, x.ambientZ, x.glowSky, x.headerBg, x.oldSpots, x.cardBg, x.cardBackdrop, x.dx]), homeAmb, secErrors: secReal.slice(0, 4) },
+  );
+  await secPg.close();
+}
+
 await sleep(300);
 // 登录页会先探一次云 Auth（构建里的生产域名 /.cloud/auth/v1/signin），本地没有云端配置时返回 400 后自动回落本地库登录 ——
 // 与线上验收脚本同一口径：把这条已知探测单独归类，只有「除它之外再无任何 4xx / 报错」才算通过。

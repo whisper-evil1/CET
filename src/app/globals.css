@@ -68,8 +68,11 @@ body {
   height: 100%;
 }
 
-/* iOS 横屏/放大手势下会自动放大字号，锁住，避免版式跳动 */
+/* iOS 横屏/放大手势下会自动放大字号，锁住，避免版式跳动。
+   纸底挪到 html：全站动态背景层（.home-ambient，z-index:-1）要画在纸底之上、正文之下，
+   body 不能再盖一层不透明纸底。 */
 html {
+  background: var(--color-paper);
   -webkit-text-size-adjust: 100%;
   text-size-adjust: 100%;
 }
@@ -119,7 +122,8 @@ aside.drawer-in {
 }
 
 body {
-  background: var(--color-paper);
+  /* 纸底在 html 上（见上），body 保持透明，让 z-index:-1 的全站环境画布透出来 */
+  background: transparent;
   color: var(--color-ink);
   font-family: var(--font-sans);
   font-feature-settings: "tnum" 1;
@@ -1582,17 +1586,10 @@ body {
    原来五团里有红、蓝、绿、赭各一颗，在纸色底上边界看得清，像没擦干净的印色；
    绿色尤其容易把纸面拖成灰绿。alpha 收到 0.09~0.14、模糊 60px 之后，
    斑点彻底化开，只剩一层不均匀的冷暖光，玻璃仍有东西可折射。 */
+/* 2026-12-26：各板块背景统一换成首页那套四色动态柔光画布 + 天蓝鼠标光晕
+   （.home-ambient，挂在 root layout）；原来这层静态三色光斑不再叠加，整层关掉。 */
 .glass-scope::before {
-  content: "";
-  position: fixed;
-  inset: -14%;
-  z-index: -1;
-  pointer-events: none;
-  background:
-    radial-gradient(30% 26% at 22% 12%, rgba(166, 57, 43, 0.14), transparent 70%),
-    radial-gradient(28% 24% at 78% 8%, rgba(58, 95, 120, 0.13), transparent 70%),
-    radial-gradient(36% 30% at 52% 68%, rgba(138, 100, 32, 0.09), transparent 74%);
-  filter: blur(60px) saturate(120%);
+  display: none;
 }
 
 /* 卡片本体。
@@ -2085,20 +2082,6 @@ body {
   .year-drawer__slide {
     transition-duration: 1ms;
   }
-}
-
-/* 纸感页（首页 / 试卷库）用的淡环境光。
-   同一套光斑放在「错题 / 闯关 / 搜题」上是对的：那几页玻片多、纸色少；
-   但首页和试卷库是整片纸，0.26 的红蓝斑铺满视口会在纸面上留下灰绿调子，
-   像印脏了。这里只留三团、alpha 压到 0.1 上下、模糊 64px ——
-   玻璃卡还有东西可折射（卡片自己还带一点点折射色），
-   但远看只是一层不均匀的暖光，不会冒出「一颗颗彩球」。 */
-.glass-scope--paper::before {
-  background:
-    radial-gradient(46% 40% at 26% 10%, rgba(166, 57, 43, 0.1), transparent 72%),
-    radial-gradient(42% 36% at 76% 6%, rgba(58, 95, 120, 0.09), transparent 70%),
-    radial-gradient(52% 44% at 54% 62%, rgba(138, 100, 32, 0.07), transparent 74%);
-  filter: blur(64px) saturate(115%);
 }
 
 /* ==================================================================
@@ -5006,14 +4989,15 @@ html.page-turning body {
   animation-delay: 900ms;
 }
 
-/* ---------- 首页环境背景：随风改形状的浅色柔光画布 + 跟随鼠标的天蓝光晕 ----------
-   canvas 低分辨率作画再拉满全屏（见 home-ambient.tsx），z-index:0 压在正文之下、纸底之上；
-   首页的静态纸感光斑（.glass-scope--paper::before）改由这层画布承担，其它纸感页不受影响。
-   画布与光晕整层都在卡片下面：光晕只染背景，不压组件。 */
+/* ---------- 全站环境背景：随风改形状的浅色柔光画布 + 跟随鼠标的天蓝光晕 ----------
+   canvas 低分辨率作画再拉满全屏（见 home-ambient.tsx），挂在 root layout 全站共用；
+   z-index:-1 画在 html 纸底之上、所有正文与卡片之下（body 背景已改透明，见 body 规则）。
+   原来各页的静态光斑（.glass-scope::before）关掉，统一由这层动态画布承担。
+   画布与光晕整层都在组件下面：光晕只染背景，不压组件。 */
 .home-ambient {
   position: fixed;
   inset: 0;
-  z-index: 0;
+  z-index: -1;
   overflow: hidden;
   pointer-events: none;
 }
@@ -5023,6 +5007,10 @@ html.page-turning body {
   display: block;
   width: 100%;
   height: 100%;
+}
+/* 其它板块（除首页与登录页）：背景整体比首页再浅一档，不抢内容 */
+.home-ambient--soft .home-ambient-canvas {
+  opacity: 0.55;
 }
 /* 光晕和画布同在 .home-ambient（z-index:0、DOM 在正文之前）里，所以永远在卡片/文字下面，
    只影响背景纸底，不会再盖到组件上压出一片阴影。
@@ -5043,13 +5031,10 @@ html.page-turning body {
   transition: opacity 0.4s ease;
   will-change: transform;
 }
-.home-main.glass-scope--paper::before {
-  display: none;
-}
-/* 首页：背景动效（柔光画布 + 鼠标光晕）整层都在组件下面，组件自身也不透出下层——
-   hero 玻璃卡改成不透明暖纸底并关掉 backdrop 取样，页头用实色纸底；
-   其它页面仍是原来的半透明玻璃 / 毛玻璃，不受影响。 */
-.home-page > header.sticky {
+/* 背景动效（柔光画布 + 鼠标光晕）整层都在组件下面，页头全站统一用实色纸底、不做毛玻璃取样，
+   避免滚动时动态背景在导航栏里透出一层模糊色；
+   首页 hero 玻璃卡改成不透明暖纸底并关掉 backdrop 取样。 */
+header.sticky {
   background-color: var(--color-paper);
   -webkit-backdrop-filter: none;
   backdrop-filter: none;
@@ -5063,6 +5048,48 @@ html.page-turning body {
   -webkit-backdrop-filter: none;
   backdrop-filter: none;
 }
+/* 全站背景动效都在组件下面：各板块的玻璃卡改成不透明暖纸底、关掉 backdrop 取样，
+   不再把下层四色背景透到卡片上（与首页 hero 卡同一套纸底）。 */
+.glass-card,
+.glass-scope .arcade-card,
+.glass-scope .card-game {
+  background-color: #fffdf9;
+  background-image:
+    radial-gradient(120% 90% at 8% 0%, rgba(166, 57, 43, 0.045) 0%, transparent 55%),
+    radial-gradient(90% 80% at 100% 10%, rgba(58, 95, 120, 0.05) 0%, transparent 60%),
+    linear-gradient(155deg, #fffefb 0%, #fbf8f1 52%, #fdfbf6 100%);
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+/* 闯关页按钮：给实色底托住半透明白渐变，背景色不再透进按钮 */
+.btn-game {
+  background-color: #f3eef8;
+}
+.btn-game:hover {
+  background-color: #f4eef9;
+}
+.btn-game-lg {
+  background-color: #f9f2f0;
+}
+.btn-game-lg:hover {
+  background-color: #fbf5f3;
+}
+.btn-game-ghost,
+.btn-game-ghost-lg {
+  background-color: #fffdfa;
+}
+.btn-game,
+.btn-game:hover,
+.btn-game-lg,
+.btn-game-lg:hover,
+.btn-game-ghost,
+.btn-game-ghost:hover,
+.btn-game-ghost-lg,
+.btn-game-ghost-lg:hover {
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+
 @media (max-width: 640px), (pointer: coarse) {
   .home-ambient-glow {
     display: none;

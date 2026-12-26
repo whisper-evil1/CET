@@ -568,6 +568,60 @@ try {
   const navInfo = await nav.evaluate(() => ({ path: location.pathname, title: document.title, len: document.body.innerText.length }));
   check("带 sharecode 深链 /vocab 可直达", navInfo.path === "/vocab" && navInfo.len > 100, navInfo);
 
+  // 10.5 其他板块背景：与首页同款四色动态画布 + 天蓝光晕，但更浅一档且不透到组件上
+  {
+    const sec = await browser.newPage();
+    track(sec, "sections");
+    await sec.setViewport({ width: 1440, height: 900 });
+    const routes = ["/vocab", "/mistakes", "/favorites", "/insights", "/leaderboard", "/profile", "/papers", "/arcade", "/create", "/vocab/stats", "/arcade/vocab"];
+    const rows = [];
+    for (const r of routes) {
+      await sec.goto(withShare(r), { waitUntil: "domcontentloaded", timeout: 60000 });
+      await sleep(900);
+      rows.push(await sec.evaluate((route) => {
+        const a = document.querySelector(".home-ambient");
+        const c = document.querySelector(".home-ambient-canvas");
+        const g = document.querySelector(".home-ambient-glow");
+        const hdr = document.querySelector("header.sticky");
+        const gs = document.querySelector(".glass-scope");
+        const card = document.querySelector(".glass-card, .card-game, .arcade-card");
+        const gc = g ? getComputedStyle(g) : null;
+        const cc = card ? getComputedStyle(card) : null;
+        return {
+          route,
+          ambient: !!a,
+          soft: !!a && a.classList.contains("home-ambient--soft"),
+          z: a ? getComputedStyle(a).zIndex : null,
+          canvasOp: c ? getComputedStyle(c).opacity : null,
+          canvasCount: document.querySelectorAll(".home-ambient-canvas").length,
+          glowInAmbient: !!g && g.parentElement === a,
+          glowSky: !!gc && gc.backgroundImage.includes("rgba(126, 200, 250") && gc.mixBlendMode === "multiply",
+          bodyBg: getComputedStyle(document.body).backgroundColor,
+          headerBg: hdr ? getComputedStyle(hdr).backgroundColor : null,
+          headerBackdrop: hdr ? getComputedStyle(hdr).backdropFilter : null,
+          oldSpots: gs ? getComputedStyle(gs, "::before").display : "none",
+          cardBg: cc ? cc.backgroundColor : null,
+          cardBackdrop: cc ? cc.backdropFilter : null,
+          dx: document.documentElement.scrollWidth - window.innerWidth,
+        };
+      }, r));
+    }
+    const ok = rows.every(
+      (x) =>
+        x.ambient && x.soft && x.z === "-1" && x.canvasOp === "0.55" && x.canvasCount === 1 &&
+        x.glowInAmbient && x.glowSky && x.bodyBg === "rgba(0, 0, 0, 0)" &&
+        x.headerBg === "rgb(250, 248, 243)" && x.headerBackdrop === "none" &&
+        x.oldSpots === "none" && x.dx <= 1 &&
+        (x.cardBg === null || (/^rgb\(/.test(x.cardBg) && x.cardBackdrop === "none")),
+    );
+    check(
+      "线上其他板块背景：11 页统一淡一档四色动态画布 + 天蓝光晕（z-index:-1 在组件之下、opacity .55）；卡片不透明不透背景；页头实色纸底；旧静态光斑关闭；无溢出",
+      ok,
+      rows.map((x) => [x.route, x.soft, x.canvasOp, x.z, x.glowSky, x.headerBg, x.oldSpots, x.cardBg, x.cardBackdrop, x.dx]),
+    );
+    await sec.close();
+  }
+
   // 线上登录页会先探 /.cloud/auth/v1/signin（云 Auth 未启用，返回 400 后回落到本地库登录），
   // 是平台既有行为，与首页改动无关；单独记录、不计入页面报错。
   const cloudProbe = badResp.filter((x) => x.includes("/.cloud/auth/v1/signin"));

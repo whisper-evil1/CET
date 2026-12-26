@@ -1,9 +1,11 @@
 "use client";
 
 import { useEffect, useRef } from "react";
+import { usePathname } from "next/navigation";
 
 /**
- * 首页环境背景（纯装饰，pointer-events: none，不挡任何点击）。
+ * 全站环境背景（纯装饰，pointer-events: none，不挡任何点击）。
+ * 2026-12-26 起挂在 root layout，除登录页（自带星点/插画视觉，不叠这层）外所有板块共用。
  *
  * 1) 底层 canvas：4 团有机形状的淡色柔光——淡黄 / 淡粉 / 淡绿 / 淡蓝，各占一角；
  *    每团由 10 个控制点的闭合曲线围成，半径受多条不同频率的正弦叠加驱动持续变形，
@@ -11,8 +13,8 @@ import { useEffect, useRef } from "react";
  *    低分辨率作画再拉满全屏，每帧只是 4 次模糊填充，几乎不占 GPU
  *    （不支持 ctx.filter 的内核退化为同节奏的径向渐变椭圆）。
  *    色彩参考图：很浅的彩色光晕交融在白底上，色值 190~252、alpha 0.28~0.32，整体仍是浅色系。
- * 2) 天蓝光晕：跟着鼠标走（约 400px），和画布同处 .home-ambient 这一背景层（z-index:0，
- *    在正文/卡片之下，不会盖在组件上形成阴影）；天蓝 multiply 只轻压背景的红绿通道，
+ * 2) 天蓝光晕：跟着鼠标走（约 400px），和画布同处 .home-ambient 这一背景层（z-index:-1，
+ *    在纸底之上、正文/卡片之下，不会盖在组件上形成阴影）；天蓝 multiply 只轻压背景的红绿通道，
  *    纸底上是一团透亮的天蓝；缓动跟随，鼠标离开窗口淡出；触屏不显示。
  * 减少动态偏好时只画一帧静态柔光，不跑动画循环；标签页隐藏时停表。
  */
@@ -132,8 +134,12 @@ function drawBlob(ctx: CanvasRenderingContext2D, w: number, h: number, b: Blob, 
 export function HomeAmbient() {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const glowRef = useRef<HTMLSpanElement>(null);
+  // 登录页保留自己的星点 / 插画舞台，不叠这层动态背景
+  const pathname = usePathname();
+  const hidden = pathname === "/login" || (pathname?.startsWith("/login/") ?? false);
 
   useEffect(() => {
+    if (hidden) return;
     const canvas = canvasRef.current;
     const glow = glowRef.current;
     if (!canvas) return;
@@ -232,12 +238,17 @@ export function HomeAmbient() {
       document.removeEventListener("mouseleave", onLeave);
       document.removeEventListener("visibilitychange", onVisibility);
     };
-  }, []);
+  }, [hidden]);
+
+  if (hidden) return null;
+
+  // 首页用原饱和度；其它板块整层再浅一档（见 globals.css .home-ambient--soft）
+  const soft = pathname !== "/";
 
   return (
-    <div className="home-ambient" aria-hidden="true" data-home-ambient>
+    <div className={`home-ambient${soft ? " home-ambient--soft" : ""}`} aria-hidden="true" data-home-ambient>
       <canvas ref={canvasRef} className="home-ambient-canvas" />
-      {/* 光晕放在同一背景层（容器 z-index:0，DOM 在 main 之前）：永远在卡片/文字下面，
+      {/* 光晕放在同一背景层（容器 z-index:-1，在纸底之上、正文之前）：永远在卡片/文字下面，
           只染背景纸底，不会盖在组件上压出阴影；饱和金黄 multiply 让纸底略深一点、偏暖不透灰。 */}
       <span ref={glowRef} className="home-ambient-glow" aria-hidden="true" />
     </div>

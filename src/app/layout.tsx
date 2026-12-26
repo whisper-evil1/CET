@@ -7,6 +7,7 @@ import { AccentCursor } from "@/components/cursor-dot";
 import { PageTransition } from "@/components/page-transition";
 import { NavWatchdog } from "@/components/nav-watchdog";
 import { PetAssistant } from "@/components/pet/pet-assistant";
+import { HomeAmbient } from "@/components/home/home-ambient";
 import { POLYFILLS, FLOOR_CHECK } from "@/lib/compat-scripts";
 
 /**
@@ -82,6 +83,10 @@ export default function RootLayout({
             当前禁用了 JavaScript：文章和题目仍可阅读，但答题、查词、AI 解析等交互无法使用。开启后即可正常使用。
           </div>
         </noscript>
+        {/* 全站环境背景：四色动态柔光画布 + 跟随鼠标的天蓝光晕（原仅首页，2026-12-26 提到 layout 全站共用，登录页组件内自行排除）。
+            固定在视口最底层（z-index:-1，在纸底之上、所有正文与卡片之下），
+            首页的 HomePage 不再单独挂载，避免出现两层画布。 */}
+        <HomeAmbient />
         {children}
       </body>
     </html>

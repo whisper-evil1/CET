@@ -5,7 +5,6 @@ import { getAdminEmails } from "@/lib/admin";
 import { SiteHeader } from "@/components/site-header";
 import { SiteLangProvider } from "@/components/site-lang";
 import { HomeBody } from "@/components/home/home-body";
-import { HomeAmbient } from "@/components/home/home-ambient";
 import { buildDailyAccuracy, HOME_TREND_DAYS } from "@/lib/daily-accuracy";
 import { getLoginStreak } from "@/lib/login-streak";
 
@@ -124,7 +123,6 @@ export default async function HomePage({
   return (
     <SiteLangProvider>
       <div className="home-page min-h-screen relative">
-        <HomeAmbient />
         <SiteHeader active="home" />
         <HomeBody
           stats={{
