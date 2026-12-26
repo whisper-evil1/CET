@@ -622,15 +622,23 @@ try {
     await sec.close();
   }
 
-  // 线上登录页会先探 /.cloud/auth/v1/signin（云 Auth 未启用，返回 400 后回落到本地库登录），
-  // 是平台既有行为，与首页改动无关；单独记录、不计入页面报错。
-  const cloudProbe = badResp.filter((x) => x.includes("/.cloud/auth/v1/signin"));
-  const realErrors = errors.filter((e) => !(e.includes("status of 400") && cloudProbe.length > 0 && !badResp.some((x) => !x.includes("/.cloud/auth/v1/signin"))));
-  const otherBad = badResp.filter((x) => !x.includes("/.cloud/auth/v1/signin"));
-  check("首页/深链 0 控制台或页面报错（排除已知云登录探测 400）", realErrors.length === 0 && otherBad.length === 0, {
+  // 已知平台云服务探测（与首页样式改动无关，演示账号未开通 WorkBuddy 云 Auth / 云模型）：
+  //   - 登录页探 /.cloud/auth/v1/signin 返回 400 后回落本地库登录；
+  //   - /mistakes 的 AI 面板挂载即预取 cloud.llm.models.list()（/.cloud/llm/models）返回 401，组件 catch 后走服务端兜底；
+  //   - 其它页面在未登录云会话时探 /.cloud/auth/v1/user/me 返回 401。
+  // 仅把「/.cloud/ 下且 400/401/403」的响应视为已知探测；任何其它 ≥400 响应或控制台报错仍判失败。
+  const cloudBad = badResp.filter((x) => x.includes("/.cloud/") && /\s40[013]\s/.test(x));
+  const otherBad = badResp.filter((x) => !cloudBad.includes(x));
+  const cloudProbe = cloudBad.filter((x) => x.includes("/.cloud/auth/v1/signin"));
+  const realErrors = errors.filter((e) => {
+    const m = e.match(/status of (400|401|403)/);
+    return !(m && otherBad.length === 0 && cloudBad.some((x) => x.includes(" " + m[1] + " ")));
+  });
+  check("首页/深链 0 控制台或页面报错（排除已知云服务探测 400/401/403）", realErrors.length === 0 && otherBad.length === 0, {
     realErrors: realErrors.slice(0, 4),
     otherBad: otherBad.slice(0, 6),
     knownCloudAuthProbe: cloudProbe.length,
+    knownCloudProbes: cloudBad.slice(0, 6),
   });
 } catch (e) {
   check("脚本执行未抛异常", false, String(e?.message ?? e).slice(0, 200));
