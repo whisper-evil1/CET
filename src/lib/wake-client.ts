@@ -22,7 +22,7 @@ export const AWAKE_EVENT = "cet:awake";
 export type BootProbe = "ready" | "booting" | "timeout" | "offline";
 
 const BOOT_URL = "/__boot";
-const POLL_MS = 420;
+const POLL_MS = 150;
 /** 遮罩最长停留时间：超过就收场，把后续交给原本的错误提示 / 重试流程 */
 export const WAKE_WAIT_MAX_MS = 75_000;
 
@@ -83,7 +83,7 @@ export function waitUntilReady(maxMs: number = WAKE_WAIT_MAX_MS): Promise<boolea
   readyWait = (async () => {
     const begun = Date.now();
     while (Date.now() - begun < maxMs) {
-      if ((await probeBoot(1800)) === "ready") return true;
+      if ((await probeBoot(900)) === "ready") return true;
       await sleep(POLL_MS);
     }
     return false;

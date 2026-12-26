@@ -111,7 +111,7 @@ function waitForApp(timeoutMs = 240000) {
       sock.once("error", () => {
         sock.destroy();
         if (Date.now() > deadline) reject(new Error("Next 服务启动超时"));
-        else setTimeout(tick, 250);
+        else setTimeout(tick, 40);
       });
     };
     tick();
@@ -167,6 +167,58 @@ const NEXT_BIN = path.join("node_modules", "next", "dist", "bin", "next");
 
 /** npm 可执行名：Windows 上必须带 .cmd，否则 spawn 直接 ENOENT */
 const NPM = process.platform === "win32" ? "npm.cmd" : "npm";
+
+const PRISMA_CLI = path.join("node_modules", "prisma", "build", "index.js");
+
+/**
+ * 跑 Prisma CLI：直接 node 起 CLI 入口，不走 `npm exec -- prisma`。
+ *
+ * npm exec 每次要额外起一个 npm 进程、解析缓存与 workspace，冷启动路径上实测
+ * 多花 0.3～0.6 秒（本机 Windows 上还会直接 spawn EINVAL）；prisma 包自带
+ * build/index.js 入口，交给当前 node 跑与 `npx prisma` 等价。万一包里没有
+ * 这个入口（裁剪安装），再退回 npm exec 兜底。
+ */
+function runPrisma(env, args, label, timeoutMs = 300000) {
+  if (fs.existsSync(PRISMA_CLI)) {
+    return run(process.execPath, [PRISMA_CLI, ...args], label, {
+      env,
+      timeoutMs,
+      capture: true,
+    });
+  }
+  return run(NPM, ["exec", "--", "prisma", ...args], label, {
+    env,
+    timeoutMs,
+    capture: true,
+  });
+}
+
+/** 跑一条命令只取退出码与短输出（用于快速校验，不因非零退出抛错） */
+function runCode(cmd, args, env, timeoutMs = 30000) {
+  return new Promise((resolve) => {
+    const p = spawn(cmd, args, { stdio: ["ignore", "pipe", "pipe"], env });
+    let out = "";
+    const take = (c) => {
+      out = (out + String(c)).slice(-600);
+    };
+    p.stdout.on("data", take);
+    p.stderr.on("data", take);
+    const timer = setTimeout(() => {
+      try {
+        p.kill("SIGKILL");
+      } catch {}
+      resolve({ code: -1, out: out || "校验超时" });
+    }, timeoutMs);
+    p.on("error", (e) => {
+      clearTimeout(timer);
+      resolve({ code: -1, out: e.message || String(e) });
+    });
+    p.on("exit", (code) => {
+      clearTimeout(timer);
+      resolve({ code: code == null ? -1 : code, out });
+    });
+  });
+}
 
 function has(...seg) {
   return fs.existsSync(path.join(...seg));
@@ -437,11 +489,7 @@ async function provision(env) {
   if (!prismaReady()) {
     phase = "installing";
     log("生成 Prisma Client（当前平台）");
-    await run(NPM, ["exec", "--", "prisma", "generate"], "prisma generate", {
-      env,
-      timeoutMs: 300000,
-      capture: true,
-    });
+    await runPrisma(env, ["generate"], "prisma generate", 300000);
   }
 
   /**
@@ -452,22 +500,41 @@ async function provision(env) {
    * 保存作品就会 P2021 报错，而 withApi 只回一句「服务器开小差了」，
    * 完全看不出是「表不存在」。
    *
-   * db push 是幂等的：结构一致时几百毫秒返回，不会动数据。
+   * db push 是幂等的：结构一致时不到 1 秒返回，不会动数据。
    * 真遇到破坏性变更而失败，也只记日志不阻塞启动——服务先能跑。
    */
   phase = "installing";
+  const pushAt = Date.now();
   try {
-    await run(NPM, ["exec", "--", "prisma", "db", "push", "--skip-generate"], "prisma db push", {
-      env,
-      timeoutMs: 300000,
-      capture: true,
-    });
-    log("数据库结构已对齐");
+    /**
+     * 先花 ~0.2 秒校验运行库结构，结构确实与 schema 一致就跳过 db push：
+     * db push 要起完整 Prisma CLI + schema 引擎，实测 1.0～1.5 秒，是冷启动
+     * 关键路径上最大的一笔开销，而绝大多数冷启动库里结构本来就是好的。
+     * ensure-schema.mjs 只在「schema 文本哈希 + 数据库 URL 未变，且所有表/列
+     * 都在」时才 exit 0；任何 schema 变更（含只加索引）或库被换掉都会让它
+     * 返回非零，老老实实去跑 db push。
+     */
+    let check = await runCode(process.execPath, ["scripts/ensure-schema.mjs"], env, 30000);
+    let pushed = false;
+    if (check.code !== 0) {
+      log(`数据库结构需同步（${(check.out || `校验退出码 ${check.code}`).trim().slice(0, 160)}），执行 db push`);
+      await runPrisma(env, ["db", "push", "--skip-generate"], "prisma db push", 300000);
+      pushed = true;
+      // 写回对齐标记；失败只影响下一次启动还要不要跑 db push，不阻塞
+      check = await runCode(process.execPath, ["scripts/ensure-schema.mjs", "--mark"], env, 30000);
+      if (check.code !== 0) {
+        log(`结构校验标记未写回（${(check.out || check.code).trim().slice(0, 120)}），下次仍会 db push`);
+      }
+    }
+    log(
+      `数据库结构已对齐（${Date.now() - pushAt}ms，${pushed ? "db push" : "校验通过跳过 push"}）`
+    );
 
     /**
      * 一次性数据救援：若运行库被清空（用户 ≤1 且零作答），用 prisma/bootstrap.db 补回。
      * 只在首次执行，之后写标记，不会在用户主动清空数据时反复覆盖。
      * 背景见 scripts/restore-bootstrap.mjs 顶部注释。
+     * 留在关键路径上：库为空时先让它补回数据，再对外服务。
      */
     try {
       // 脚本自己会 console.log，capture 会把结论带进 /__boot 的 logTail
@@ -479,49 +546,49 @@ async function provision(env) {
     } catch (e) {
       log("初始数据检查跳过:", e.message);
     }
-
-    /**
-     * 管理员补建：线上库是容器自己的持久库，本地 admin:create 建的账号传不上来，
-     * 白名单里有邮箱、库里却没有这行，登录就被拒。这里按 .env 的
-     * ADMIN_BOOTSTRAP_EMAIL / ADMIN_BOOTSTRAP_PASSWORD 补一行，已存在则完全不动。
-     * 失败只记日志：后台进不去不影响站点本身能用。
-     */
-    try {
-      await run(process.execPath, ["scripts/ensure-admin.mjs"], "ensure admin", {
-        // 必须显式传 env：ensure-admin 自己会读 .env，而 .env 的 DATABASE_URL
-        // 指向项目内的 dev.db，不覆盖的话管理员会被建到那个空库里去
-        env,
-        timeoutMs: 60000,
-        capture: true,
-      });
-    } catch (e) {
-      log("管理员账号补建失败（不阻塞启动）:", e.message);
-    }
-
   } catch (e) {
     log("数据库结构同步失败（不阻塞启动）:", e.message);
+  }
+
+  return installed;
+}
+
+/**
+ * 就绪后的后台维护：管理员补建、增量补题库、历史登录日回填。
+ *
+ * 这三步都不影响首屏能不能打开——只影响「后台有没有管理员」「新加的试卷有没有补齐」
+ * 「连续登录天数有没有历史」，却在冷启动时各自要起一个 Node 进程 + Prisma Client，
+ * 实测合起来约 0.5～0.8 秒，全压在 phase=ready 之前就是访客多盯半秒引导页。
+ * 改成先对外服务、再在后台串行补（串行是为了避免多个 SQLite 写事务互相抢锁）。
+ */
+async function runPostReadyMaintenance(env) {
+  const begun = Date.now();
+
+  /**
+   * 管理员补建：线上库是容器自己的持久库，本地 admin:create 建的账号传不上来，
+   * 白名单里有邮箱、库里却没有这行，登录就被拒。这里按 .env 的
+   * ADMIN_BOOTSTRAP_EMAIL / ADMIN_BOOTSTRAP_PASSWORD 补一行，已存在则完全不动。
+   * 失败只记日志：后台进不去不影响站点本身能用。
+   */
+  try {
+    await run(process.execPath, ["scripts/ensure-admin.mjs"], "ensure admin", {
+      // 必须显式传 env：ensure-admin 自己会读 .env，而 .env 的 DATABASE_URL
+      // 指向项目内的 dev.db，不覆盖的话管理员会被建到那个空库里去
+      env,
+      timeoutMs: 60000,
+      capture: true,
+    });
+  } catch (e) {
+    log("管理员账号补建失败（不阻塞启动）:", e.message);
   }
 
   /**
    * 增量补题库：把 bootstrap.db 里有、运行库里没有的试卷补进去。
    *
-   * 为什么放在 db push 的 try 之外（这一步是刻意的）：
-   *   db push、restore-bootstrap、补库原来挤在同一个 try 里，任何一步抛错都会
-   *   连带跳过后面所有步骤，日志却只有一行「不阻塞启动」。2026-12 在 Windows
-   *   上就撞到过：`spawn EINVAL` 让 db push 失败，补库因此**一行日志都没打**
-   *   就被跳过，看起来像「补库跑了但没活可干」。补库只依赖运行库文件本身
-   *   （表结构由 bootstrap 带来，与 db push 是否有变更无关），没有理由受它牵连。
-   *
    * 与 restore-bootstrap 分工不同，两者不能互相替代：
    *   restore-bootstrap 处理「库被清空」，判据是用户数低于基准，做法是整库替换；
    *   这里处理「库还在、但题库停在旧版本」，做法是**只补试卷、绝不动用户表**。
-   *
-   * 为什么必须有这一步：runtimeDbUrl() 只在运行库不存在时才从 bootstrap 复制一次，
-   * 之后永不覆盖（防「发一次版用户数据清零一次」）。副作用是后续往 bootstrap.db
-   * 新增的试卷永远进不到线上 —— 线上曾长期停在只有 2 套示例卷。
-   *
-   * 幂等：脚本按试卷 id 判断，已存在的整卷跳过，每次启动跑一遍也只补缺的那部分。
-   * 失败只记日志：题库补不上不该挡住站点启动。
+   * 必须独立 try/catch：任何一步抛错都不能牵连后面。
    */
   try {
     await run(process.execPath, ["scripts/backfill-papers.mjs"], "backfill papers", {
@@ -535,13 +602,8 @@ async function provision(env) {
 
   /**
    * 历史登录日回填：LoginDay 表是「首页日程卡 · 连续登录天数」这一版才加的，
-   * 线上存量用户在表里没有任何历史行；不回填的话他们第一次打开首页只被记上「今天」，
-   * 一律显示「连续 1 天」，真实来过的历史全被抹掉。
-   *
-   * 这里在每次启动时按真实历史记录（注册日/签到/作答/每日一练/评论/生词/复习/收藏/创作）
-   * 把缺的登录日补进 LoginDay：幂等（已有行不删不改，补过的再跑 0 行），用户量级下毫秒级。
-   * 放在 db push 的 try 之外、独立 try/catch：表没建成或脚本失败都不阻塞启动；
-   * 首页取数时 getLoginStreak 还有一层按用户的按需回填补救。
+   * 线上存量用户在表里没有任何历史行；不回填的话他们第一次打开首页只被记上「今天」。
+   * 幂等（已有行不删不改，补过的再跑 0 行），首页取数时还有按需回填补救。
    */
   try {
     await run(process.execPath, ["scripts/backfill-login-days.mjs"], "backfill login days", {
@@ -553,7 +615,7 @@ async function provision(env) {
     log("登录日补记跳过:", e.message);
   }
 
-  return installed;
+  log(`后台维护完成（${Date.now() - begun}ms）`);
 }
 
 async function startNext(env) {
@@ -573,7 +635,9 @@ async function startNext(env) {
       }, 2000);
     }
   });
+  const nextWaitAt = Date.now();
   await waitForApp();
+  log(`Next 内网端口已监听（${Date.now() - nextWaitAt}ms）`);
 }
 
 /**
@@ -993,7 +1057,10 @@ async function bootstrap() {
 
     phase = "ready";
     log(`服务就绪，外部端口 ${PORT} → 内部端口 ${APP_PORT}，总耗时 ${((Date.now() - startedAt) / 1000).toFixed(1)}s`);
-    // 先对外服务，再补 ffmpeg：它只影响视频功能，不该挡住全站
+    // 先对外服务，再跑后台维护与 ffmpeg：它们只影响后台/视频功能，不该挡住全站
+    void runPostReadyMaintenance(env).catch((e) =>
+      log("后台维护异常:", (e && e.message) || e)
+    );
     void ensureFfmpeg(env)
       .catch((e) => log("ffmpeg 准备异常:", (e && e.message) || e))
       .finally(() => {
@@ -1020,6 +1087,9 @@ async function bootstrap() {
         phase = "ready";
         errMsg = `${errMsg}（已用旧产物启动，功能可能落后于源码）`;
         log("已用旧产物启动");
+        void runPostReadyMaintenance(env).catch((e) =>
+          log("后台维护异常:", (e && e.message) || e)
+        );
         return;
       } catch (e2) {
         log("旧产物也无法启动:", e2.message);
@@ -1531,7 +1601,7 @@ function holdingPage() {
    *
    * 分母摊到 94 而不是 100：progress() 里 starting 阶段的基线就是 94，
    * 而它的上限是 99（渐近，永远到不了 100）。若按 100 分，
-   * 第三勾只会在 enter() 的 show(100) 里亮起 —— 那时距跳转只剩 320ms，
+   * 第三勾只会在 enter() 的 show(100) 里亮起 —— 那时距跳转只剩 120ms，
    * 等于白画。改成 94，第三个勾在「马上翻到第一页」亮起，
    * 收官动作看得见，剩下的 5% 正好是"已批完、还在进门"的缓冲。
    *
@@ -1580,7 +1650,7 @@ function holdingPage() {
      * 引导页的像素场景刚淡出，页面又从头播一遍同一段动画，像卡住了。
      */
     try { sessionStorage.setItem("cet:booted", String(Date.now())); } catch (e) {}
-    setTimeout(function () { location.replace(location.pathname + q); }, 320);
+    setTimeout(function () { location.replace(location.pathname + q); }, 120);
   }
 
   function tick() {
@@ -1589,9 +1659,10 @@ function holdingPage() {
       .then(function (j) {
         if (j.ready) { enter(); return; }
         paint(j);
-        setTimeout(tick, 1200);
+        // 350ms 轮询：就绪后最多再等 ~0.35s 就进门（原 1.2s，白等近一秒）
+        setTimeout(tick, 350);
       })
-      .catch(function () { setTimeout(tick, 2500); });
+      .catch(function () { setTimeout(tick, 500); });
   }
 
   tick();
@@ -1653,7 +1724,7 @@ const server = http.createServer((req, res) => {
         // 启动器自身的版本标记。只用于远程判断「容器里跑的是哪一版启动器」——
         // 发布后改没生效时，靠它一眼分开「没上传」和「上传了但逻辑不对」，
         // 否则只能靠推断。不含业务信息，也不影响任何行为。
-        bootRev: "v3-fastboot",
+        bootRev: "v4-fastboot",
         // 容器里 @next 下的 swc 目录名。用于校准 swcPresent() 的判定——
         // 架构与 libc 组合不止 x64-gnu 一种，写死就会永远判缺失。
         swcDirs: (() => {

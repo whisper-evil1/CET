@@ -115,7 +115,7 @@ export function NavWatchdog() {
        * 直接摆在页面上；探到未就绪就广播唤醒，让全屏的像素书桌遮罩盖住它。
        * 探到 ready（正常导航）什么都不做 —— 不改变既有慢页面的骨架体验。
        */
-      void probeBoot(1200).then((bootState) => {
+      void probeBoot(700).then((bootState) => {
         if (pendingRef.current && (bootState === "booting" || bootState === "timeout")) {
           notifyWaking();
         }
@@ -126,7 +126,7 @@ export function NavWatchdog() {
           setState((prev) => (prev ? { ...prev, slow: true } : prev));
           // 已经慢了 1.1s 还没跳走：再确认一次是不是在唤醒（首探可能刚好卡在网关前）
           if (pendingRef.current) {
-            void probeBoot(1200).then((bootState) => {
+            void probeBoot(700).then((bootState) => {
               if (pendingRef.current && (bootState === "booting" || bootState === "timeout")) {
                 notifyWaking();
               }

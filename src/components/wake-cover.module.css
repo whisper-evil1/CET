@@ -20,7 +20,7 @@
   opacity: 1;
   /* 遮住等待期间的骨架屏与点击，避免用户误点未就绪的界面 */
   pointer-events: auto;
-  transition: opacity 0.24s ease;
+  transition: opacity 0.18s ease;
 }
 
 .out {

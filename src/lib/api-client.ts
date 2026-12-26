@@ -36,7 +36,7 @@ export const WAKING_CODE = 503;
 export const REQUEST_TIMEOUT_MS = 20_000;
 
 /** 请求发出多久还没回音，就去问一次 /__boot 是否在冷启动（见 wake-client.ts） */
-const WAKE_PROBE_AFTER_MS = 500;
+const WAKE_PROBE_AFTER_MS = 320;
 
 /**
  * 检测到平台拦截时，除了抛错，还广播一个全局事件，让 ShareCodeSync 组件
@@ -89,7 +89,7 @@ export async function apiFetch<T>(
     let settled = false;
     const probeTimer = setTimeout(() => {
       if (settled) return;
-      void probeBoot(1800).then((state) => {
+      void probeBoot(900).then((state) => {
         if (!settled && (state === "booting" || state === "timeout")) notifyWaking();
       });
     }, WAKE_PROBE_AFTER_MS);

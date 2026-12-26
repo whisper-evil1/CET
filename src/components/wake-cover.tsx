@@ -44,7 +44,7 @@ export function WakeCover() {
         // 就绪后再停一小会儿：让刚放行的 RSC 分片 / 接口响应先落到界面上，
         // 避免遮罩一撤正好看到骨架那半帧。没就绪（超时）则快速收场交还错误提示。
         await new Promise<void>((r) =>
-          window.setTimeout(r, ready ? 260 : 60),
+          window.setTimeout(r, ready ? 90 : 40),
         );
         if (!aliveRef.current) return;
         notifyAwake();
@@ -53,7 +53,7 @@ export function WakeCover() {
           if (!aliveRef.current) return;
           setPhase("off");
           document.documentElement.removeAttribute("data-waking");
-        }, 240);
+        }, 180);
       })();
     };
 
