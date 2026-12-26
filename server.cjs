@@ -1636,9 +1636,8 @@ const server = http.createServer((req, res) => {
   // 必须忽略查询串：引导页的轮询是 fetch("/__boot" + location.search)，
   // 分享链接带着 ?sharecode=…，原来用 req.url === "/__boot" 精确比较，
   // 一带分享码就落到下面「未就绪转发/就绪 proxy」分支 —— 冷启动时拿到
-  // 503/404，r.json() 解析失败进 catch 每 2.5s 重试一次、永远等不到 ready，
-  // 引导页就卡在 0%「正在把台灯拧亮」不动（用户截图里 0% 那一帧）。
-  // 同时保留原来的精确匹配，兼容不带参数的探活脚本。
+  // 404/HTML，r.json() 解析失败进 catch 每 2.5s 重试一次、永远等不到 ready，
+  // 引导页就卡在 0%「正在把台灯拧亮」不动。改成只看路径部分，忽略查询串。
   const bootPath = (req.url || "").split("?")[0];
   if (bootPath === "/__boot") {
     res.writeHead(200, { "content-type": "application/json; charset=utf-8" });
@@ -1732,34 +1731,40 @@ const server = http.createServer((req, res) => {
   }
 
   /**
-   * 站内跳转（RSC）与文档请求，在未就绪时必须分开处理。
+   * 未就绪阶段按请求性质分流（2026-12 复现并定位）。
    *
-   * 背景（2026-12 复现并定位）：容器闲置被平台回收，下次请求要在原地冷启动。
-   * 冷启动期间本进程对**所有**请求都返回引导页 HTML，包括站内跳转 ——
-   * 而 Next 的 <Link> 点击发的是 RSC 请求（`RSC: 1` / `accept: text/x-component`，
-   * 要的是分片载荷）。拿一整页 HTML 去喂它，Next 解析失败后会**退化成 MPA
-   * 整页导航**（NavigationResultTag.MPA），浏览器真的去打开新地址：
-   * 于是整站被引导页顶掉、地址栏已经变了，用户看到的就是截图里那屏
-   * 「正在铺开真题卷 · 8%」，而且点一次跳一次，回不到原页面。
+   * 背景：容器闲置被平台回收，下次请求要在原地冷启动。冷启动期间本进程若
+   * 对所有请求都回引导页 HTML，会踩两个坑：
    *
-   * 处理分两层：
-   *   1. 主路 —— 挂起等待就绪（最多 RSC_WAIT_MS），就绪后照常转发。
-   *      悬着不响比报错更好：浏览器不会主动超时，用户只是「点了一下、稍慢」，
-   *      页面不跳走、不白屏、不丢当前状态，落点还是他点的那个页面。
-   *      冷启动实测 4.2 秒，其中 3.4 秒是白跑的 prisma generate（已修，见
-   *      prismaReady），修完后只剩解包约 0.8 秒，8 秒上限足够宽裕。
-   *   2. 兜底 —— 真的等超了才回 503。带 x-boot-state: waking 让人能远程
-   *      分辨「在唤醒」与「真崩了」，不让前端在错误里盲目重试。
+   *   1. 站内跳转（Next 的 <Link> 发的是 RSC 请求：`RSC: 1` /
+   *      `accept: text/x-component`，要的是分片载荷）。拿整页 HTML 去喂它，
+   *      Next 解析失败会退化成 MPA 整页导航，整站被引导页顶掉、地址栏已变，
+   *      用户看到的就是那屏「正在铺开真题卷 · 8%」，点一次跳一次。
+   *   2. 静态子资源（宠物图、头像、JS/CSS 分包、字体……）。页面久置后宠物
+   *      切入睡姿、或唤醒时点它换回待机帧，这张图往往是久置后的第一个请求，
+   *      正好撞上冷启动；拿到 200 HTML 后浏览器按图片解码失败，图上只剩裂图
+   *      图标 —— 用户看到的就是「不操作一会儿，宠物变成一张裂图」。页面里
+   *      其它 <img> 在刷新/切换时同样会中招。
+   *
+   * 所以只有**文档导航**（地址栏进入/刷新，Sec-Fetch-Dest: document，或旧内核
+   * 按 Accept: text/html 判断）才给引导页（它自己每 3 秒刷新一次等就绪）；
+   * RSC 与静态子资源一律挂起等就绪（最多 WAIT_MS）再转发，等超时或启动失败
+   * 才回 503 + retry-after，前端按此退避重试即可（宠物图见 pet-assistant.tsx）。
    *
    * 只拦 GET/HEAD：POST 的 server action 带请求体，挂起会让 socket 积压；
    * 且 action 在未就绪时本就该明确失败，不该假装排队。
    */
-  const isRsc =
-    req.headers["rsc"] === "1" ||
-    (req.headers["accept"] || "").includes("text/x-component");
+  const method = req.method || "GET";
+  const isGet = method === "GET" || method === "HEAD";
+  const accept = String(req.headers["accept"] || "").toLowerCase();
+  const dest = String(req.headers["sec-fetch-dest"] || "").toLowerCase();
+  const isRsc = req.headers["rsc"] === "1" || accept.includes("text/x-component");
+  const isDocNav = dest
+    ? dest === "document" || dest === "iframe" || dest === "frame"
+    : isGet && accept.includes("text/html");
 
-  if (isRsc) {
-    if (req.method !== "GET" && req.method !== "HEAD") {
+  if (isRsc || !isDocNav) {
+    if (!isGet) {
       res.writeHead(503, {
         "content-type": "text/plain; charset=utf-8",
         "cache-control": "no-store",
@@ -1770,7 +1775,7 @@ const server = http.createServer((req, res) => {
       return;
     }
 
-    // 客户端中途关页就别再等了，否则每个被放弃的跳转都留一个定时器。
+    // 客户端中途关页就别再等了，否则每个被放弃的请求都留一个定时器。
     // 盯 res 而不是 req：req 的 close 在请求体读完时也可能触发（Node 16+），
     // 那会把「正常等着的请求」误判成已放弃，永远不转发。
     let gone = false;
@@ -1778,7 +1783,9 @@ const server = http.createServer((req, res) => {
       if (!res.writableEnded) gone = true;
     });
 
-    const RSC_WAIT_MS = 8000;
+    // 冷启动实测 4.2 秒，其中 3.4 秒是白跑的 prisma generate（已修，见
+    // prismaReady），修完后只剩解包约 0.8 秒，8 秒上限足够宽裕。
+    const WAIT_MS = 8000;
     const begun = Date.now();
     const timer = setInterval(() => {
       if (gone) {
@@ -1792,7 +1799,7 @@ const server = http.createServer((req, res) => {
       }
       // error 是终局，再等也不会有结果，立刻给结论
       const elapsed = Date.now() - begun;
-      if (phase === "error" || elapsed >= RSC_WAIT_MS) {
+      if (phase === "error" || elapsed >= WAIT_MS) {
         clearInterval(timer);
         if (res.headersSent) return;
         res.writeHead(503, {
@@ -1813,7 +1820,7 @@ const server = http.createServer((req, res) => {
     "cache-control": "no-store, must-revalidate",
     "content-length": Buffer.byteLength(html),
   });
-  res.end(req.method === "HEAD" ? undefined : html);
+  res.end(method === "HEAD" ? undefined : html);
 });
 
 server.keepAliveTimeout = 65000;

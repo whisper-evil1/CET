@@ -741,13 +741,45 @@
    画布与光晕整层都在组件下面：光晕只染背景，不压组件。 */
 .home-ambient {
   position: fixed;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  left: 0;
   inset: 0;
   z-index: -1;
   overflow: hidden;
   pointer-events: none;
 }
+/* CSS 兜底柔光：与画布首帧（t=0）同位置、同色的四团浅柔光。
+   脚本没跑 / 画布上下文拿不到 / 绘制抛错 / 极老内核时，背景仍有同样的四色晕，
+   不会整片退回纯纸色；画布成功画出第一帧后 .home-ambient--live 会把它收起，避免两层叠色。 */
+.home-ambient::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  inset: 0;
+  pointer-events: none;
+  background:
+    radial-gradient(52% 58% at 31% 35%, rgba(251, 240, 186, 0.3) 0%, rgba(251, 240, 186, 0.16) 55%, rgba(251, 240, 186, 0) 100%),
+    radial-gradient(50% 58% at 92% 26%, rgba(251, 208, 220, 0.3) 0%, rgba(251, 208, 220, 0.16) 55%, rgba(251, 208, 220, 0) 100%),
+    radial-gradient(52% 56% at 67% 70%, rgba(202, 234, 210, 0.28) 0%, rgba(202, 234, 210, 0.15) 55%, rgba(202, 234, 210, 0) 100%),
+    radial-gradient(52% 56% at 19% 81%, rgba(192, 220, 243, 0.3) 0%, rgba(192, 220, 243, 0.16) 55%, rgba(192, 220, 243, 0) 100%);
+}
+.home-ambient--soft::before {
+  opacity: 0.55;
+}
+.home-ambient--live::before {
+  display: none;
+}
 .home-ambient-canvas {
   position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  left: 0;
   inset: 0;
   display: block;
   width: 100%;

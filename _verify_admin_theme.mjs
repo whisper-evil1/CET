@@ -103,6 +103,7 @@ try {
     { path: "/admin/account", shot: "admin-account-1440", wide: true },
     { path: `/admin/users/${admin.id}`, shot: "admin-user-1440", wide: true },
     { path: "/admin/classes", shot: "admin-classes-1440", wide: true },
+    { path: "/admin/ai-logs", shot: "admin-ai-logs-1440", wide: true },
     { path: "/admin", shot: "admin-home-390", wide: false },
     { path: "/admin/analytics", shot: "admin-analytics-390", wide: false },
   ];

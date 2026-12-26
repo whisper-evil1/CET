@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import { usePathname } from "next/navigation";
 
 /**
@@ -17,6 +17,10 @@ import { usePathname } from "next/navigation";
  *    在纸底之上、正文/卡片之下，不会盖在组件上形成阴影）；天蓝 multiply 只轻压背景的红绿通道，
  *    纸底上是一团透亮的天蓝；缓动跟随，鼠标离开窗口淡出；触屏不显示。
  * 减少动态偏好时只画一帧静态柔光，不跑动画循环；标签页隐藏时停表。
+ *
+ * 兜底（2026-12-26）：.home-ambient::before 用纯 CSS 画同样四色的静态柔光；
+ * 画布成功画出第一帧后给容器加 home-ambient--live 把 CSS 底层收掉（避免两层叠色）。
+ * 这样脚本没跑 / 画布上下文拿不到 / 绘制抛错 / 极老内核时，背景依然有，不会整片变回纯纸色。
  */
 
 const SCALE = 0.25;
@@ -134,12 +138,16 @@ function drawBlob(ctx: CanvasRenderingContext2D, w: number, h: number, b: Blob, 
 export function HomeAmbient() {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const glowRef = useRef<HTMLSpanElement>(null);
+  // 画布是否已真实画出第一帧：只有画出来了才把 CSS 兜底柔光隐掉
+  const [live, setLive] = useState(false);
   // 登录页保留自己的星点 / 插画舞台，不叠这层动态背景
   const pathname = usePathname();
   const hidden = pathname === "/login" || (pathname?.startsWith("/login/") ?? false);
 
   useEffect(() => {
     if (hidden) return;
+    // 每次重新挂载都先让 CSS 兜底顶住，首帧画出来后再切到画布
+    setLive(false);
     const canvas = canvasRef.current;
     const glow = glowRef.current;
     if (!canvas) return;
@@ -168,6 +176,7 @@ export function HomeAmbient() {
     let gx = tx;
     let gy = ty;
     let glowOn = false;
+    let painted = false;
 
     const paint = (now: number) => {
       const t = (now - t0) / 1000;
@@ -181,17 +190,31 @@ export function HomeAmbient() {
         glow.style.transform = `translate3d(${gx.toFixed(1)}px, ${gy.toFixed(1)}px, 0) translate(-50%, -50%)`;
         glow.style.opacity = glowOn ? "1" : "0";
       }
+      if (!painted) {
+        painted = true;
+        setLive(true);
+      }
+    };
+
+    // 画布绘制异常（极老内核 / 画布被策略禁掉等）：停下循环，保留 CSS 兜底柔光，不让异常冒到控制台
+    const safePaint = (now: number) => {
+      try {
+        paint(now);
+      } catch {
+        running = false;
+      }
     };
 
     const loop = (now: number) => {
       if (!running) return;
-      paint(now);
+      safePaint(now);
+      if (!running) return;
       raf = window.requestAnimationFrame(loop);
     };
 
     const onResize = () => {
       resize();
-      if (reduce) paint(performance.now());
+      if (reduce) safePaint(performance.now());
     };
     const onMove = (e: PointerEvent) => {
       if (e.pointerType === "touch") return;
@@ -201,12 +224,12 @@ export function HomeAmbient() {
       if (reduce) {
         gx = tx;
         gy = ty;
-        paint(performance.now());
+        safePaint(performance.now());
       }
     };
     const onLeave = () => {
       glowOn = false;
-      if (reduce) paint(performance.now());
+      if (reduce) safePaint(performance.now());
     };
     const onVisibility = () => {
       if (reduce) return;
@@ -225,7 +248,7 @@ export function HomeAmbient() {
     document.addEventListener("visibilitychange", onVisibility);
 
     if (reduce) {
-      paint(performance.now());
+      safePaint(performance.now());
     } else {
       raf = window.requestAnimationFrame(loop);
     }
@@ -246,7 +269,7 @@ export function HomeAmbient() {
   const soft = pathname !== "/";
 
   return (
-    <div className={`home-ambient${soft ? " home-ambient--soft" : ""}`} aria-hidden="true" data-home-ambient>
+    <div className={`home-ambient${soft ? " home-ambient--soft" : ""}${live ? " home-ambient--live" : ""}`} aria-hidden="true" data-home-ambient>
       <canvas ref={canvasRef} className="home-ambient-canvas" />
       {/* 光晕放在同一背景层（容器 z-index:-1，在纸底之上、正文之前）：永远在卡片/文字下面，
           只染背景纸底，不会盖在组件上压出阴影；饱和金黄 multiply 让纸底略深一点、偏暖不透灰。 */}

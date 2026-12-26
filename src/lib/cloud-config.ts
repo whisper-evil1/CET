@@ -25,9 +25,9 @@
 export const CLOUD_ENABLED =
   (process.env.NEXT_PUBLIC_CLOUD_ENABLED ?? "true").trim().toLowerCase() !== "false";
 
-const FALLBACK_ENDPOINT = "https://cet-reading-02555.app.workbuddy.host";
+const FALLBACK_ENDPOINT = "https://cet-reading-82947.app.workbuddy.host";
 const FALLBACK_PUBLISHABLE_KEY =
-  "wbpk_MfXmaijifCP3WLo92qALnn_wYmIQ4U7JdFOKbrvG7HBzs31bGvAwo5Y";
+  "wbpk_OygaSgZtVbaToy3nF2JfCs_fTRCb0qfheEAaCDwGYQZ4NzYfKmxuihC";
 
 /** endpoint：构建期可由 NEXT_PUBLIC_CLOUD_ENDPOINT 覆盖，否则用本项目实例 */
 const endpoint = (process.env.NEXT_PUBLIC_CLOUD_ENDPOINT ?? "").trim() || FALLBACK_ENDPOINT;
