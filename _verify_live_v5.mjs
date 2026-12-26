@@ -656,7 +656,17 @@ try {
     const rows = [];
     for (const r of routes) {
       await sec.goto(withShare(r), { waitUntil: "domcontentloaded", timeout: 60000 });
-      await sleep(900);
+      // 生词本 / 个人中心等重页面客户端水合较慢，画布首帧约 2s 才打上 --live；等它出现再断言，避免误判
+      await sec
+        .waitForFunction(
+          () => {
+            const a = document.querySelector(".home-ambient");
+            return !a || a.classList.contains("home-ambient--live");
+          },
+          { timeout: 8000 },
+        )
+        .catch(() => {});
+      await sleep(150);
       rows.push(await sec.evaluate((route) => {
         const a = document.querySelector(".home-ambient");
         const c = document.querySelector(".home-ambient-canvas");
