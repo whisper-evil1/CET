@@ -514,9 +514,9 @@ export const ANALYTICS_CSS = `
 }
 `;
 
-/** 数字字体（Rajdhani 三段）。路径放 public/fonts/，构建后由 ./ 直接提供 */
-export const ANALYTICS_FONTS = `
-@font-face{font-family:"Rajdhani";src:url("/fonts/Rajdhani-Medium.ttf") format("truetype");font-weight:500;font-display:swap}
-@font-face{font-family:"Rajdhani";src:url("/fonts/Rajdhani-SemiBold.ttf") format("truetype");font-weight:600;font-display:swap}
-@font-face{font-family:"Rajdhani";src:url("/fonts/Rajdhani-Bold.ttf") format("truetype");font-weight:700;font-display:swap}
-`;
+/**
+ * 数字字体 Rajdhani 的 @font-face 已统一收在 src/app/styles/fonts.css（woff2 优先、
+ * ttf 兜底），组件侧不得再私写 —— 否则 check:frontend 的「无组件私写 @font-face」
+ * 守卫会失败，且会绕过字体体积预算。这里保留空串仅为兼容各页 `FONTS + CSS` 的拼接。
+ */
+export const ANALYTICS_FONTS = "";

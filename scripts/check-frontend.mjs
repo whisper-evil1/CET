@@ -25,7 +25,7 @@ const DIST = process.env.NEXT_DIST_DIR?.trim() || ".next";
 const HEX_ALLOWLIST = new Set([
   "src/app/styles/tokens.css", // 令牌定义处，色值本体就是十六进制
   "src/components/charts/student-data-css.ts", // 仪表信号色（teal/blue/amber…），有意独立于纸感色板
-  "src/components/admin-analytics-dark.tsx", // 管理端暗色主题，独立主题板
+  "src/components/admin-analytics-theme.tsx", // 管理端白天主题，独立主题板（dark 版已退役）
 ]);
 const HEX_BUDGET = 1000; // 基线 946（2026-12-26）；只防增长，不追历史存量
 const WOFF2_BUDGET_BYTES = 120 * 1024;
