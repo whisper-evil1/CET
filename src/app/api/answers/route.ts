@@ -54,20 +54,38 @@ export const POST = withApi(async (request: Request) => {
 
   const isCorrect = body.choice === question.answer;
 
-  await prisma.answer.upsert({
+  // 覆盖式落库，同时保留首次作答与错题翻转证据（供实测报告算消化率）
+  const prev = await prisma.answer.findUnique({
     where: { userId_questionId: { userId, questionId: question.id } },
-    create: {
-      userId,
-      questionId: question.id,
-      choice: body.choice,
-      isCorrect,
-      viewedAnalysis: false,
-    },
-    update: {
-      choice: body.choice,
-      isCorrect,
-    },
+    select: { isCorrect: true, attempts: true, redeemedAt: true, firstIsCorrect: true },
   });
+  if (!prev) {
+    await prisma.answer.create({
+      data: {
+        userId,
+        questionId: question.id,
+        choice: body.choice,
+        isCorrect,
+        viewedAnalysis: false,
+        attempts: 1,
+        firstIsCorrect: isCorrect,
+      },
+    });
+  } else {
+    // 消化口径：只有一开始就答错、现在改对才算「错题消化」；
+    // 首答正确后来做错再改回正确的，不污染消化率。
+    const redeemed =
+      prev.firstIsCorrect === false && !prev.isCorrect && isCorrect && !prev.redeemedAt;
+    await prisma.answer.update({
+      where: { userId_questionId: { userId, questionId: question.id } },
+      data: {
+        choice: body.choice,
+        isCorrect,
+        attempts: prev.attempts + 1,
+        ...(redeemed ? { redeemedAt: new Date() } : {}),
+      },
+    });
+  }
 
   // 同步排行榜统计与打卡，失败不影响答题结果返回
   try {

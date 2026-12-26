@@ -27,6 +27,11 @@ model User {
   passwordSet Boolean @default(true)
   name      String?
   avatar    String?
+  /// 订阅档位：free | member | campus（见 src/lib/plan.ts）
+  plan        String    @default("free")
+  /// 档位有效期；null 表示长期有效（如校园版签约期内）
+  planExpiresAt DateTime?
+  planNote    String?
   createdAt DateTime @default(now())
 
   comments  Comment[]
@@ -41,6 +46,7 @@ model User {
   loginDays LoginDay[]
   books     WordBook[]
   classMembers ClassMember[]
+  planUsage PlanUsage[]
 }
 
 model Paper {
@@ -140,11 +146,18 @@ model Answer {
   choice         String
   isCorrect      Boolean
   viewedAnalysis Boolean  @default(false)
+  /// 作答次数（含重做）。同一题唯一，后一次覆盖前一次的 choice/isCorrect
+  attempts       Int      @default(1)
+  /// 首次作答是否正确。null = v2.8 之前的历史数据未记录
+  firstIsCorrect Boolean?
+  /// 首次答错、后续改对的时间（错题消化的证据）。只在 false→true 翻转时写一次
+  redeemedAt     DateTime?
   createdAt      DateTime @default(now())
   updatedAt      DateTime @updatedAt
 
   @@unique([userId, questionId])
   @@index([userId, createdAt])
+  @@index([redeemedAt])
 }
 
 model Comment {
@@ -497,4 +510,53 @@ model PlatformReport {
   createdAt DateTime @default(now())
 
   @@index([createdAt])
+}
+
+/// AI 调用审计：每次真实/降级模型调用落一条（模型/耗时/token/结果/安全标记）。
+model AiCallLog {
+  id             String   @id @default(cuid())
+  userId         String?
+  /// 调用入口：chat / assistant / grade / eval / pet / tool-loop
+  surface        String
+  provider       String
+  model          String
+  /// live=真实模型 mock=模拟流 local=本地规则 fallback=降级
+  mode           String   @default("live")
+  /// ok | error | blocked（输入被拦） | moderated（输出被审）
+  status         String   @default("ok")
+  durationMs     Int      @default(0)
+  promptTokens     Int    @default(0)
+  completionTokens Int    @default(0)
+  totalTokens      Int    @default(0)
+  toolCalls      Int      @default(0)
+  inputChars     Int      @default(0)
+  outputChars    Int      @default(0)
+  /// JSON 数组：SafetyFlag[]，如 [{"code":"ignore_previous","severity":"high"}]
+  safetyFlags    String   @default("[]")
+  errorCode      String?
+  errorMsg       String?
+  requestId      String?
+  createdAt      DateTime @default(now())
+
+  @@index([createdAt])
+  @@index([userId, createdAt])
+  @@index([surface, createdAt])
+  @@index([status, createdAt])
+}
+
+/// 每日功能配额用量（free/member/campus 档位扣减用）。
+/// 一个用户一天一个入口一行；surface 如 ai_assistant / ai_chat / photo_solve。
+model PlanUsage {
+  id        String   @id @default(cuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  /// 本地日 YYYY-MM-DD（UTC+8），与 LoginDay 同口径
+  day       String
+  /// ai_assistant | ai_chat | photo_solve | creation
+  surface   String
+  count     Int      @default(0)
+  updatedAt DateTime @updatedAt
+
+  @@unique([userId, day, surface])
+  @@index([day, surface])
 }

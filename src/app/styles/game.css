@@ -1,0 +1,957 @@
+/*
+  自 globals.css 拆出 · game.css
+  原文件第 435–1384 行，顺序与层叠关系不变。
+  由 scripts 原样切分；色值与 @theme 完全一致的已改写为 var(--color-*)。
+  新增样式请放进对应功能文件，不要回写 globals.css。
+*/
+
+/* ================= v2.3 学习台 / 闯关 / 创作平台 =================
+   参考图借的是「卡片节奏 + 游戏化信息层级」，不是它的蓝紫渐变。
+   这里的卡片仍然是纸底 + 1px 细线 + 极浅投影，只是圆角放大到 16px，
+   和正文区的直角答题卡区分开：功能区柔和，阅读区仍像印刷品。 */
+
+.card-soft {
+  background: var(--color-surface);
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-soft);
+  box-shadow: var(--shadow-soft);
+}
+
+/* 功能色块：底是低饱和 tint，字用对应的深色，白底上也不会糊成一片 */
+.tile-jade {
+  background: var(--color-tint-jade);
+  border: 1px solid rgba(47, 107, 81, 0.16);
+  color: var(--color-jade-ink);
+}
+.tile-amber {
+  background: var(--color-tint-amber);
+  border: 1px solid rgba(138, 100, 32, 0.16);
+  color: var(--color-amber-ink);
+}
+.tile-indigo {
+  background: var(--color-tint-indigo);
+  border: 1px solid rgba(67, 69, 127, 0.16);
+  color: var(--color-indigo-ink);
+}
+.tile-rose {
+  background: var(--color-tint-rose);
+  border: 1px solid rgba(143, 74, 56, 0.16);
+  color: var(--color-rose-ink);
+}
+.tile-sky {
+  background: var(--color-tint-sky);
+  border: 1px solid rgba(58, 95, 120, 0.16);
+  color: var(--color-sky-ink);
+}
+
+/* Hero 的极淡纸纹叠色：两层 radial，比图片省一个请求，也不会被阻断 */
+.hero-paper {
+  background-image:
+    radial-gradient(120% 90% at 8% 0%, rgba(166, 57, 43, 0.07) 0%, transparent 55%),
+    radial-gradient(90% 80% at 100% 10%, rgba(58, 95, 120, 0.08) 0%, transparent 60%);
+}
+
+/* 连击/得分数字跳动：只在数值变化时加这个类，动画一次性 */
+.pop {
+  animation: popIn 260ms var(--ease-out-soft);
+}
+@keyframes popIn {
+  0% {
+    transform: scale(0.86);
+    opacity: 0.4;
+  }
+  100% {
+    transform: scale(1);
+    opacity: 1;
+  }
+}
+
+/* 连击彩蛋：答对 3 连起，中心炸出一圈星火 + 一句鼓励。
+   纯 CSS 动画，不引第三方动效库；父级要 relative 才能定位。 */
+.combo-burst {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  pointer-events: none;
+  z-index: 30;
+  overflow: hidden;
+}
+.combo-burst-text {
+  font-family: var(--font-serif, Georgia, serif);
+  font-size: 26px;
+  font-weight: 600;
+  color: #b3261e;
+  text-shadow: 0 2px 12px rgba(255, 255, 255, 0.9);
+  animation: comboText 1100ms var(--ease-out-soft, ease-out) forwards;
+}
+.combo-spark {
+  position: absolute;
+  font-size: 18px;
+  color: #c8873f;
+  opacity: 0;
+  animation: comboSpark 900ms ease-out forwards;
+}
+@keyframes comboText {
+  0% {
+    transform: scale(0.6) translateY(6px);
+    opacity: 0;
+  }
+  30% {
+    transform: scale(1.06) translateY(0);
+    opacity: 1;
+  }
+  70% {
+    transform: scale(1) translateY(0);
+    opacity: 1;
+  }
+  100% {
+    transform: scale(1) translateY(-14px);
+    opacity: 0;
+  }
+}
+@keyframes comboSpark {
+  0% {
+    transform: rotate(var(--angle, 0deg)) translateY(0) scale(0.6);
+    opacity: 0;
+  }
+  25% {
+    opacity: 1;
+  }
+  100% {
+    transform: rotate(var(--angle, 0deg)) translateY(-86px) scale(1.2);
+    opacity: 0;
+  }
+}
+
+/* 进度环：SVG 描边动画在旧内核也能跑，不用 conic-gradient */
+.ring-track {
+  stroke: var(--color-line);
+}
+.ring-value {
+  stroke: var(--color-accent);
+  transition: stroke-dashoffset 420ms var(--ease-out-soft);
+}
+
+/* 横滑卡片条（小屏下「更多作品」），隐去滚动条，保留可滚动 */
+.rail {
+  display: flex;
+  gap: 10px;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+  scrollbar-width: none;
+}
+.rail::-webkit-scrollbar {
+  display: none;
+}
+
+/* ================= v2.7 趣味闯关页皮肤：柔和淡彩 =================
+   v2.5 那版是照着稿子做的亮蓝 + 彩块，用户看过之后明确要求：
+   不要扁平蓝，改淡粉 / 淡蓝 / 淡紫，别太突出；卡片按关卡分开摆。
+   所以这里把变量整体换低饱和的暖灰 + 淡彩，强调色只留暗玫瑰一档。
+
+   范围仍然只到 .arcade-skin 里面：其它页面的纸感与朱砂一个字都不动。 */
+.arcade-skin {
+  --game-blue: #9a7268; /* 强调色：暗玫瑰，只给链接、进度条、数据用 */
+  --game-blue-deep: #7f5a52;
+  --game-blue-soft: #f9f2f0;
+  --game-green: #7f9e88;
+  --game-green-soft: #eef5f0;
+  --game-amber: #b9945f;
+  --game-amber-soft: #fbf4e7;
+  --game-violet: #8d82a3;
+  --game-violet-soft: #f4f1fa;
+  --game-line: #eee8de;
+  --game-heart: #c07b72;
+  --game-ink: #24211d;
+  --game-mute: #7c7468;
+  --game-shadow: 0 1px 2px rgba(60, 48, 40, 0.03), 0 18px 36px -30px rgba(60, 48, 40, 0.4);
+}
+
+.card-game {
+  background: #fffdfa;
+  border: 1px solid var(--game-line);
+  border-radius: 18px;
+  box-shadow: var(--game-shadow);
+}
+
+/* ---------- 按钮：液态玻璃胶囊 ----------
+   v2.7 那版是纯平面淡紫块（#f3eef8），在纸底上像一块贴纸，按下去也没有任何反馈。
+   这里换成同源于 .glass-card 的做法：半透白渐变 + 内高光 + backdrop-filter，
+   外加「按下 1px 沉下去、阴影收拢」的触感。
+
+   为什么不用 transform: scale 做按压：
+   旧内核（Chrome < 64 一类）在 overflow 容器里对 transform 子元素做栅格化，
+   12px 的小字会糊；translateY 只移动不算缩放，糊字风险低得多。
+   同时给 :active 换 transition-duration: 90ms，按下立刻响应、松开靠
+   260ms 的缓冲弹回 —— 这就是「按得动」的手感来源。
+
+   主/次两档靠「底色透明度的差别 + 边框强度」区分，不靠色相：
+   色相一变就和纸感朱砂打架。 */
+.btn-game,
+.btn-game-ghost,
+.btn-game-lg,
+.btn-game-ghost-lg {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  border-radius: 999px;
+  font-weight: 500;
+  line-height: 1.2;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+  transform: translateY(0);
+  transition:
+    transform 220ms var(--ease-out-soft, cubic-bezier(0.16, 1, 0.3, 1)),
+    box-shadow 220ms ease,
+    border-color 220ms ease,
+    background-color 220ms ease,
+    color 180ms ease;
+  /* 高光条：顶部一道 1px 白线是「玻璃边缘」最省的表达 */
+  background-repeat: no-repeat;
+  background-size: 100% 100%;
+}
+
+/* --- 主按钮：暖白玻璃 + 暗玫瑰字 --- */
+.btn-game {
+  padding: 10px 18px;
+  font-size: 13px;
+  color: #4a3f52;
+  border: 1px solid rgba(255, 255, 255, 0.78);
+  background-image:
+    radial-gradient(120% 150% at 14% -60%, rgba(255, 255, 255, 0.95), rgba(255, 255, 255, 0) 62%),
+    linear-gradient(158deg, rgba(243, 238, 248, 0.92), rgba(236, 228, 244, 0.72));
+  background-color: rgba(246, 241, 250, 0.7);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.95),
+    inset 0 -1px 0 rgba(120, 90, 130, 0.1),
+    0 1px 2px rgba(60, 48, 40, 0.05),
+    0 10px 22px -16px rgba(74, 63, 82, 0.55);
+  -webkit-backdrop-filter: blur(10px) saturate(160%);
+  backdrop-filter: blur(10px) saturate(160%);
+}
+.btn-game:hover {
+  color: #3d3444;
+  border-color: rgba(255, 255, 255, 0.98);
+  background-image:
+    radial-gradient(120% 150% at 14% -60%, rgba(255, 255, 255, 1), rgba(255, 255, 255, 0) 62%),
+    linear-gradient(158deg, rgba(246, 241, 250, 1), rgba(232, 223, 242, 0.86));
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 1),
+    inset 0 -1px 0 rgba(120, 90, 130, 0.12),
+    0 2px 4px rgba(60, 48, 40, 0.06),
+    0 16px 30px -18px rgba(74, 63, 82, 0.6);
+  transform: translateY(-1px);
+}
+
+/* --- 次按钮：几乎全透的玻璃片，只留边框 --- */
+.btn-game-ghost {
+  padding: 10px 18px;
+  font-size: 13px;
+  color: var(--game-ink, #24211d);
+  border: 1px solid rgba(255, 255, 255, 0.66);
+  background-image: linear-gradient(158deg, rgba(255, 255, 255, 0.46), rgba(255, 255, 255, 0.18));
+  background-color: rgba(255, 253, 250, 0.4);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.9),
+    0 1px 2px rgba(60, 48, 40, 0.04),
+    0 8px 18px -16px rgba(60, 48, 40, 0.4);
+  -webkit-backdrop-filter: blur(8px) saturate(150%);
+  backdrop-filter: blur(8px) saturate(150%);
+}
+.btn-game-ghost:hover {
+  border-color: rgba(255, 255, 255, 0.95);
+  background-image: linear-gradient(158deg, rgba(255, 255, 255, 0.72), rgba(255, 255, 255, 0.34));
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 1),
+    0 2px 4px rgba(60, 48, 40, 0.05),
+    0 12px 24px -16px rgba(60, 48, 40, 0.45);
+  transform: translateY(-1px);
+}
+
+/* --- 大号版：背单词等板块整体放大一档，玻璃更厚 --- */
+.btn-game-lg,
+.btn-game-ghost-lg {
+  gap: 8px;
+  padding: 15px 28px;
+  font-size: 16px;
+}
+.btn-game-lg {
+  color: var(--game-blue-deep, #7f5a52);
+  border: 1px solid rgba(255, 255, 255, 0.8);
+  background-image:
+    radial-gradient(120% 150% at 14% -60%, rgba(255, 255, 255, 0.98), rgba(255, 255, 255, 0) 62%),
+    linear-gradient(158deg, rgba(249, 242, 240, 0.95), rgba(243, 233, 231, 0.74));
+  background-color: rgba(249, 242, 240, 0.72);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 1),
+    inset 0 -1px 0 rgba(127, 90, 82, 0.1),
+    0 2px 4px rgba(60, 48, 40, 0.05),
+    0 16px 32px -20px rgba(127, 90, 82, 0.55);
+  -webkit-backdrop-filter: blur(12px) saturate(165%);
+  backdrop-filter: blur(12px) saturate(165%);
+}
+.btn-game-lg:hover {
+  border-color: rgba(255, 255, 255, 1);
+  background-image:
+    radial-gradient(120% 150% at 14% -60%, rgba(255, 255, 255, 1), rgba(255, 255, 255, 0) 62%),
+    linear-gradient(158deg, rgba(252, 247, 246, 1), rgba(240, 229, 227, 0.88));
+  transform: translateY(-1px);
+}
+.btn-game-ghost-lg {
+  color: var(--game-mute, #7c7468);
+  border: 1px solid rgba(255, 255, 255, 0.6);
+  background-image: linear-gradient(158deg, rgba(255, 255, 255, 0.42), rgba(255, 255, 255, 0.16));
+  background-color: rgba(255, 255, 255, 0.34);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.88);
+  -webkit-backdrop-filter: blur(10px) saturate(150%);
+  backdrop-filter: blur(10px) saturate(150%);
+}
+.btn-game-ghost-lg:hover {
+  border-color: rgba(255, 255, 255, 0.92);
+  background-image: linear-gradient(158deg, rgba(255, 255, 255, 0.7), rgba(255, 255, 255, 0.3));
+  transform: translateY(-1px);
+}
+
+/* --- 按下：沉 1px + 阴影收拢 + 内阴影加深，四档共用 --- */
+.btn-game:active,
+.btn-game-ghost:active,
+.btn-game-lg:active,
+.btn-game-ghost-lg:active {
+  transform: translateY(1px);
+  transition-duration: 90ms;
+  box-shadow:
+    inset 0 1px 3px rgba(60, 48, 40, 0.16),
+    inset 0 0 0 1px rgba(255, 255, 255, 0.5),
+    0 1px 2px rgba(60, 48, 40, 0.04);
+}
+
+/* 禁用态：不透明、不响应 hover/active。用 :disabled 与 aria-disabled 两条，
+   因为部分按钮是 <Link>/<button> 混用的，aria-disabled 更通用。 */
+.btn-game:disabled,
+.btn-game-ghost:disabled,
+.btn-game-lg:disabled,
+.btn-game-ghost-lg:disabled,
+.btn-game[aria-disabled="true"],
+.btn-game-ghost[aria-disabled="true"],
+.btn-game-lg[aria-disabled="true"],
+.btn-game-ghost-lg[aria-disabled="true"] {
+  opacity: 0.45;
+  cursor: not-allowed;
+  transform: none;
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.6);
+}
+
+/* 键盘聚焦：朱砂细环，和卡片 .glass-card 的 focus 风格一致 */
+.btn-game:focus-visible,
+.btn-game-ghost:focus-visible,
+.btn-game-lg:focus-visible,
+.btn-game-ghost-lg:focus-visible {
+  outline: 2px solid rgba(166, 57, 43, 0.45);
+  outline-offset: 2px;
+}
+
+/* 老内核没有 backdrop-filter：退回足够不透明的白，保证字不发灰 */
+@supports not ((-webkit-backdrop-filter: blur(1px)) or (backdrop-filter: blur(1px))) {
+  .btn-game {
+    background-color: #f3eef8;
+  }
+  .btn-game-ghost {
+    background-color: #fffdfa;
+  }
+  .btn-game-lg {
+    background-color: #f9f2f0;
+  }
+  .btn-game-ghost-lg {
+    background-color: #fdfaf4;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .btn-game:hover,
+  .btn-game-ghost:hover,
+  .btn-game-lg:hover,
+  .btn-game-ghost-lg:hover,
+  .btn-game:active,
+  .btn-game-ghost:active,
+  .btn-game-lg:active,
+  .btn-game-ghost-lg:active {
+    transform: none;
+    transition-duration: 1ms;
+  }
+}
+
+/* 功能入口卡：hover 只变边框与投影，不做 scale ——
+   手机没有 hover，且 transform 会在旧内核上把子元素文字糊掉 */
+.tile-game {
+  transition: box-shadow 180ms ease, border-color 180ms ease;
+}
+.tile-game:hover {
+  border-color: #e4d8c8;
+  box-shadow: 0 2px 4px rgba(60, 48, 40, 0.04), 0 18px 34px -24px rgba(60, 48, 40, 0.35);
+}
+
+/* 进度条：暖灰轨道 + 暗玫瑰填充，纯 div 宽度，不用 conic-gradient */
+.bar-game {
+  height: 8px;
+  border-radius: 99px;
+  background: #f1ece4;
+  overflow: hidden;
+}
+.bar-game > span {
+  display: block;
+  height: 100%;
+  border-radius: 99px;
+  background: var(--game-blue);
+  transition: width 420ms var(--ease-out-soft);
+}
+
+/* 插画块底色：三关各一档，都是极浅的 tint，和稿子里彩色头图同构 */
+.art-game {
+  border-radius: 14px;
+  border: 1px solid transparent;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+}
+.art-jade {
+  background: var(--game-green-soft);
+  border-color: #cdeee1;
+}
+.art-amber {
+  background: var(--game-amber-soft);
+  border-color: #f6e2c0;
+}
+.art-violet {
+  background: var(--game-violet-soft);
+  border-color: #dcdefb;
+}
+.art-rose {
+  background: #fdecea;
+  border-color: #f7d2cd;
+}
+.art-teal {
+  background: #e9f7ef;
+  border-color: #c9ebda;
+}
+
+/* 语义色类。
+   不写 text-[var(--game-mute)] 这类任意值：Tailwind 对「只是一个 var()」的取值
+   无法判断该生成 font-size 还是 color，会静默生成错的那条。写成具名类最稳。 */
+.g-ink {
+  color: var(--game-ink);
+}
+.g-mute {
+  color: var(--game-mute);
+}
+.g-blue {
+  color: var(--game-blue);
+}
+.g-blue-deep {
+  color: var(--game-blue-deep);
+}
+.g-line {
+  border-color: var(--game-line);
+}
+.g-green-bg {
+  background: var(--game-green);
+  border-color: var(--game-green);
+}
+.g-blue-soft-bg {
+  background: var(--game-blue-soft);
+}
+
+/* 三关页面（背单词/阅读/写作）里用的是通用的 .card-soft。
+   与其把组件的类名一个个换掉，不如在闯关作用域里给 .card-soft 换个皮 ——
+   组件内部一个字不用改，其它页面也不受影响。
+   注意这条必须写在 .card-soft 之后：两条都是无层级规则，靠顺序决出胜负。 */
+.arcade-skin .card-soft {
+  background: #fffdfa;
+  border: 1px solid var(--game-line);
+  border-radius: 18px;
+  box-shadow: var(--game-shadow);
+}
+
+/* 阅读原文在小屏整段展开，交给页面滚动。
+   手机上「页面里再套一层内部滚动」非常难用：手指滑到文章区就被吃掉，
+   滑不出去也翻不到下一段。桌面仍是独立的可滚动栏（双栏对照）。 */
+@media (max-width: 1023px) {
+  .scroll-pane.scroll-open {
+    max-height: none;
+    overflow-y: visible;
+  }
+}
+
+
+
+
+/* ================= v2.7 闯关页：柔和淡彩 + 分区卡片 =================
+ * 这版按用户的四条要求改：
+ *   1. 分板块 —— 每个关卡一张独立卡片，不再把一整区塞进一个大白框；
+ *   2. 图标改 emoji 色块，和参考稿一致；
+ *   3. 去掉扁平亮蓝，换成低饱和的淡粉 / 淡蓝 / 淡紫 / 淡杏；
+ *   4. 不用星级，卡片底部只留一行「时长 / 命数 / 判定」说明。
+ *
+ * 仍然只作用于 .arcade-skin：其它页面的纸感与朱砂强调色一个字都不动。
+ * ------------------------------------------------------------------ */
+
+/* ---------- 关卡卡片：一关一块 ---------- */
+.arcade-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  background: #fffdfa;
+  border: 1px solid #f0e9df;
+  border-radius: 20px;
+  padding: 22px 18px 16px;
+  transition: border-color 180ms ease, box-shadow 180ms ease, transform 180ms ease;
+}
+.arcade-card:hover,
+.arcade-card:focus-visible {
+  border-color: #e4d8c8;
+  box-shadow: 0 2px 4px rgba(60, 48, 40, 0.04), 0 18px 34px -24px rgba(60, 48, 40, 0.35);
+  transform: translateY(-2px);
+}
+.arcade-card:focus-visible {
+  outline: 2px solid #c8a99f;
+  outline-offset: 2px;
+}
+
+.arcade-emoji {
+  width: 56px;
+  height: 56px;
+  border-radius: 18px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 26px;
+  line-height: 1;
+  border: 1px solid transparent;
+}
+/* 图标块：底色是页签色，图标走 currentColor，所以每档再补一个同族深色。
+   深色都压在低饱和一档（和 --color-*-ink 同一路），落在淡底上对比 ≥ 4.5:1，
+   但不会跳出来抢标题。 */
+.tint-rose {
+  background: #fbeef0;
+  border-color: #f6dfe3;
+  color: #9c5b62;
+}
+.tint-sky {
+  background: #edf3fa;
+  border-color: #dee8f4;
+  color: #4a6c88;
+}
+.tint-lilac {
+  background: #f4effa;
+  border-color: #e8ddf3;
+  color: #6b5f88;
+}
+.tint-peach {
+  background: #fdf1e6;
+  border-color: #f6e2cf;
+  color: #96683c;
+}
+.tint-mint {
+  background: #eef5ef;
+  border-color: #dcebe0;
+  color: #4b7159;
+}
+
+.arcade-card-title {
+  margin-top: 14px;
+  font-size: 14.5px;
+  font-weight: 600;
+  color: var(--game-ink);
+  text-wrap: balance;
+}
+.arcade-card-desc {
+  margin-top: 7px;
+  flex: 1;
+  max-width: 30ch;
+  font-size: 11.5px;
+  line-height: 1.75;
+  color: var(--game-mute);
+}
+.arcade-card-meta {
+  margin-top: 14px;
+  width: 100%;
+  padding-top: 11px;
+  border-top: 1px dashed #f0e8dc;
+  font-size: 10.5px;
+  letter-spacing: 0.02em;
+  color: #a38d79;
+}
+
+.arcade-kicker {
+  font-family: ui-monospace, monospace;
+  font-size: 10px;
+  letter-spacing: 0.22em;
+  text-transform: uppercase;
+  color: #b5a795;
+}
+
+.arcade-mini-link {
+  border: 1px solid var(--game-line);
+  border-radius: 12px;
+  padding: 10px 12px;
+  text-align: center;
+  font-size: 12px;
+  color: var(--game-ink);
+  transition: border-color 150ms ease, background-color 150ms ease;
+}
+.arcade-mini-link:hover {
+  border-color: #ddd2c4;
+  background: #fdfaf4;
+}
+
+/* ---------- 每日签到：导航入口 ---------- */
+.signin-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+  white-space: nowrap;
+  border: 1px solid #e8e0d4;
+  background: #fffdfa;
+  border-radius: 999px;
+  padding: 3px 10px;
+  font-size: 12px;
+  color: #6f675c;
+  transition: border-color 150ms ease, color 150ms ease;
+}
+.signin-chip:hover {
+  border-color: #d8cbba;
+  color: #24211d;
+}
+.signin-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 999px;
+  background: #cfa49a;
+  box-shadow: 0 0 0 3px #f9eeec;
+}
+.signin-dot.is-done {
+  background: #a9bfae;
+  box-shadow: 0 0 0 3px #eef5f0;
+}
+
+/*
+ * 未签到提醒：把按钮里那颗小点换成朱砂色，并让它「呼吸」。
+ *
+ * 为什么复用药丸里已有的点，而不是新加一个角标：
+ *   药丸只有 12px 宽的文字，再挂一个右上角红点会变成两个点挤在一处，
+ *   既看不清也没层次。让原本那颗装饰点承担提醒职责，信息量没变、像素也没多。
+ *
+ * 呼吸用 box-shadow 的扩散而不是 transform: scale：
+ *   这个 chip 在 sticky header 里，祖先有 backdrop-blur，
+ *   scale 会让文字跟着一起抖；shadow 只影响外圈光晕，文字保持稳。
+ *
+ * prefers-reduced-motion 下停止呼吸 —— 只留静态朱砂点，提醒仍然可见。
+ */
+.signin-chip.is-remind {
+  border-color: #e2c3bc;
+  color: #8a4b40;
+}
+.signin-chip.is-remind .signin-dot {
+  background: var(--color-accent);
+  box-shadow: 0 0 0 3px #f7e6e3;
+  animation: signin-remind 2.4s ease-in-out infinite;
+}
+@keyframes signin-remind {
+  0%,
+  100% {
+    box-shadow: 0 0 0 3px #f7e6e3;
+  }
+  50% {
+    box-shadow: 0 0 0 5px #f2d8d4;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .signin-chip.is-remind .signin-dot {
+    animation: none;
+  }
+}
+
+/* ---------- 每日签到：弹窗 ---------- */
+.signin-mask {
+  position: fixed;
+  inset: 0;
+  z-index: 90;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+  background: rgba(36, 33, 29, 0.34);
+  animation: signin-fade 180ms ease-out;
+}
+.signin-panel {
+  position: relative;
+  width: 100%;
+  max-width: 384px;
+  background: #fffdfa;
+  border: 1px solid #efe7db;
+  border-radius: 26px;
+  box-shadow: 0 40px 80px -40px rgba(36, 33, 29, 0.55);
+  overflow: hidden;
+  animation: signin-pop 280ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+.signin-close {
+  position: absolute;
+  right: 12px;
+  top: 10px;
+  width: 30px;
+  height: 30px;
+  display: grid;
+  place-items: center;
+  border-radius: 999px;
+  color: #a2947f;
+  font-size: 18px;
+  line-height: 1;
+  z-index: 2;
+}
+.signin-close:hover {
+  background: #f6f1e8;
+  color: #5b5348;
+}
+.signin-body,
+.signin-celebrate {
+  position: relative;
+  padding: 26px 24px 22px;
+}
+.signin-kicker {
+  font-family: ui-monospace, monospace;
+  font-size: 9.5px;
+  letter-spacing: 0.24em;
+  text-transform: uppercase;
+  color: #b9a894;
+}
+.signin-title {
+  margin-top: 8px;
+  font-family: var(--font-serif);
+  font-size: 23px;
+  line-height: 1.3;
+  color: #24211d;
+}
+.signin-sub {
+  margin-top: 6px;
+  font-size: 12px;
+  color: #8b8174;
+}
+.signin-week {
+  margin-top: 18px;
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 4px;
+}
+.signin-week-item {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+}
+.signin-week-label {
+  font-size: 10px;
+  color: #a89b89;
+}
+.signin-week-dot {
+  width: 32px;
+  height: 32px;
+  border-radius: 999px;
+  display: grid;
+  place-items: center;
+  font-family: ui-monospace, monospace;
+  font-size: 10.5px;
+  background: #f8f4ec;
+  color: #a2957f;
+  border: 1px solid transparent;
+}
+.signin-week-dot.is-signed {
+  background: #eef5f0;
+  border-color: #dcebe0;
+  color: #5f7d69;
+}
+.signin-week-dot.is-today {
+  box-shadow: 0 0 0 2px #fbf1ef;
+  border-color: #e2c9c2;
+}
+.signin-stats {
+  margin-top: 16px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 24px;
+  padding: 13px 0;
+  border-top: 1px solid #f3ece2;
+  border-bottom: 1px solid #f3ece2;
+  text-align: center;
+}
+.signin-stat-value {
+  font-family: ui-monospace, monospace;
+  font-size: 20px;
+  line-height: 1;
+  font-weight: 600;
+  color: #24211d;
+}
+.signin-stat-label {
+  margin-top: 5px;
+  font-size: 10.5px;
+  color: #a2947f;
+}
+.signin-stat-line {
+  width: 1px;
+  height: 26px;
+  background: #f0e8dc;
+}
+.signin-primary,
+.signin-ghost {
+  margin-top: 18px;
+  width: 100%;
+  border-radius: 999px;
+  padding: 11px 16px;
+  font-size: 13.5px;
+  font-weight: 600;
+  transition: background-color 150ms ease, transform 120ms ease;
+}
+.signin-primary {
+  background: #f7ece9;
+  border: 1px solid #efd9d3;
+  color: #8a5f56;
+}
+.signin-primary:hover {
+  background: #f2e2de;
+}
+.signin-primary:active,
+.signin-ghost:active {
+  transform: translateY(1px);
+}
+.signin-primary:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+.signin-ghost {
+  background: #fffdfa;
+  border: 1px solid #e8e0d4;
+  color: #6f675c;
+}
+.signin-ghost:hover {
+  background: #fdfaf4;
+}
+.signin-note {
+  margin-top: 10px;
+  text-align: center;
+  font-size: 10.5px;
+  line-height: 1.7;
+  color: #a89b89;
+}
+.signin-error {
+  margin-top: 8px;
+  text-align: center;
+  font-size: 11px;
+  color: #b4553f;
+}
+.signin-egg {
+  margin-top: 16px;
+  border-radius: 16px;
+  background: #faf5ec;
+  border: 1px dashed #ecdfc9;
+  padding: 14px 16px;
+  text-align: center;
+}
+.signin-egg-title {
+  font-size: 9.5px;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  color: #b79a6e;
+}
+.signin-egg-en {
+  margin-top: 7px;
+  font-family: var(--font-serif);
+  font-size: 15px;
+  line-height: 1.55;
+  color: #3c3529;
+}
+.signin-egg-zh {
+  margin-top: 5px;
+  font-size: 11.5px;
+  color: #8b8174;
+}
+.signin-confetti-field {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+.signin-confetti {
+  position: absolute;
+  top: -12px;
+  border-radius: 2px;
+  opacity: 0;
+  animation: signin-fall 2200ms cubic-bezier(0.2, 0.7, 0.3, 1) forwards;
+}
+
+@keyframes signin-fall {
+  0% {
+    transform: translateY(-12px) rotate(0deg);
+    opacity: 0;
+  }
+  12% {
+    opacity: 1;
+  }
+  100% {
+    transform: translateY(300px) rotate(460deg);
+    opacity: 0;
+  }
+}
+@keyframes signin-fade {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+@keyframes signin-pop {
+  from {
+    opacity: 0;
+    transform: translateY(10px) scale(0.97);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .signin-confetti {
+    display: none;
+  }
+  .signin-mask,
+  .signin-panel {
+    animation: none;
+  }
+  .arcade-card {
+    transition: none;
+  }
+  .arcade-card:hover {
+    transform: none;
+  }
+}
+
+/* 喇叭按钮在发音时轻微呼吸，给「正在读」一个不打扰的提示 */
+.speaking-pulse {
+  animation: speakPulse 900ms ease-in-out infinite;
+}
+@keyframes speakPulse {
+  0%,
+  100% {
+    box-shadow: 0 0 0 0 rgba(154, 114, 104, 0.24);
+  }
+  50% {
+    box-shadow: 0 0 0 7px rgba(154, 114, 104, 0);
+  }
+}
+

@@ -1,6 +1,7 @@
 import { Errors, fail, ok, withApi } from "@/lib/api-helpers";
 import { currentUserId } from "@/lib/auth";
 import { rateLimit } from "@/lib/rate-limit";
+import { consumeQuota, quotaExceededMessage } from "@/lib/plan";
 import { redactText, redactForLog } from "@/lib/agent-redact";
 import { DifyError, difyEnabled, runWorkflow, uploadImage } from "@/lib/dify-agent";
 import { adaptPhotoOutputs, type PhotoSolveData } from "@/lib/agent-adapter";
@@ -30,6 +31,12 @@ export const POST = withApi(async (request: Request) => {
   const limited = rateLimit(`agent-photo:${userId}`, { windowMs: 10 * 60_000, max: 15 });
   if (!limited.allowed) {
     return Errors.tooMany(`搜题太频繁了，${limited.retryAfterSec} 秒后再试`);
+  }
+
+  // 套餐每日配额（free 5 / member 50 / campus 200 次·日）
+  const quota = await consumeQuota(userId, "photo_solve");
+  if (!quota.ok) {
+    return Errors.tooMany(quotaExceededMessage(quota.state));
   }
 
   let form: FormData;

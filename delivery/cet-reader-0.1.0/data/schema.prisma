@@ -1,0 +1,562 @@
+// 数据模型：v1 阅读模块 + v2.0 套卷扩展。
+// 说明：本地开发用 SQLite（零依赖，一条命令跑起来）。
+// SQLite 不支持 Prisma 的 Json 原生类型，因此 JSON 字段统一用 String 存序列化文本，
+// 由 src/lib/db-mappers.ts 负责 parse/stringify，业务层拿到的永远是强类型对象。
+// 迁到 PostgreSQL 时：datasource.provider 改 postgresql，并把下列 String 字段改回 Json 即可。
+//
+// v2.0 扩展采用增量策略：保留 Paper→Passage→Question 的现有关系不破坏，
+// 新增 Section 层级（Passage.sectionId 可选），音频/证据句/颜色字段都加成可选列，
+// 这样 db push 是增量升级，线上已注册用户和作答数据不丢。
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id        String   @id @default(cuid())
+  email     String   @unique
+  /// 绑定手机号。与邮箱指向同一个账号：手机号登录、邮箱登录都落到这一行
+  phone     String?  @unique
+  password  String
+  /// 是否设置过密码。验证码账号最初没有密码，进「我的」可以直接设一个
+  passwordSet Boolean @default(true)
+  name      String?
+  avatar    String?
+  /// 订阅档位：free | member | campus（见 src/lib/plan.ts）
+  plan        String    @default("free")
+  /// 档位有效期；null 表示长期有效（如校园版签约期内）
+  planExpiresAt DateTime?
+  planNote    String?
+  createdAt DateTime @default(now())
+
+  comments  Comment[]
+  vocab     VocabWord[]
+  favorites Favorite[]
+  answers   Answer[]
+  stats     UserStats[]
+  checkins  Checkin[]
+  creations Creation[]
+  vocabLogs VocabReview[]
+  signIns   SignIn[]
+  loginDays LoginDay[]
+  books     WordBook[]
+  classMembers ClassMember[]
+  planUsage PlanUsage[]
+}
+
+model Paper {
+  id        String    @id @default(cuid())
+  title     String
+  level     String // CET4 | CET6
+  year      Int?
+  month     Int?
+  /// 同场考试的第几套（1/2/3）
+  setNo     Int?
+  /// 内容来源：official = 可核实的官方原题；simulated = 本应用按官方结构编写的仿真材料
+  origin    String    @default("simulated")
+  /// ready = 正文齐备可练；draft = 结构已建、正文待补
+  status    String    @default("ready")
+  /// 隐藏：早期 seed 的示例卷不再出现在试卷列表与闯关抽取里，但数据保留（作答记录不受影响）
+  hidden    Boolean   @default(false)
+  totalTime Int? // 整套考试时长（分钟），考试模式用；PRD 定义 CET4=125 / CET6=130
+  sort      Int       @default(0)
+  passages  Passage[]
+  sections  Section[]
+}
+
+// v2.0 新增：试卷内的一个 Section（写作/听力/阅读/翻译）。
+// Passage 通过 sectionId 可选关联到 Section，老数据走 paperId，新数据走 sectionId。
+model Section {
+  id        String    @id @default(cuid())
+  paperId   String
+  paper     Paper     @relation(fields: [paperId], references: [id], onDelete: Cascade)
+  order     Int
+  type      String // writing | listening | reading | translation
+  title     String // 如 "Section A 短篇新闻"
+  /// 该部分的口径说明：真题原文出自哪里、是否与其他套共用、仿真稿等（页面上原样展示）
+  note      String?
+  timeLimit Int? // 该部分限时（分钟），考试模式用
+  passages  Passage[]
+
+  @@index([paperId, order])
+}
+
+model Passage {
+  id            String     @id @default(cuid())
+  paperId       String
+  paper         Paper      @relation(fields: [paperId], references: [id], onDelete: Cascade)
+  // v2.0 可选：走 Section 层级时填，老数据留空
+  sectionId     String?
+  section       Section?   @relation(fields: [sectionId], references: [id], onDelete: Cascade)
+  order         Int
+  title         String?
+  /// [{ label: "A", text: "..." }] 序列化后的 JSON 文本
+  paragraphs    String
+  // v2.0 听力用：音频地址、时长、逐句原文
+  audioUrl      String?
+  audioDuration Int?
+  /// [{ id:1, start:0.0, end:4.2, text:"..." }] 序列化 JSON
+  transcript    String?
+  questions     Question[]
+
+  @@index([paperId, order])
+  @@index([sectionId])
+}
+
+model Question {
+  id                String           @id @default(cuid())
+  passageId         String
+  passage           Passage          @relation(fields: [passageId], references: [id], onDelete: Cascade)
+  order             Int
+  number            Int              @default(0) // 卷面题号，如 41
+  stem              String
+  /// [{ key: "A", text: "..." }]
+  options           String
+  answer            String
+  analysis          String
+  /// { A: "为什么错", B: "..." }
+  optionAnalysis    String?
+  evidencePara      String? // 依据段落 label，如 "C"
+  evidenceText      String? // 依据原句，前端做高亮定位
+  type              String? // 细节题 | 主旨题 | 推断题 | 词义题 | 态度题
+  // v2.0 听力/阅读通用：答案出自原文第几句，序列化 JSON [7, 8]
+  evidenceSentences String?
+  // v2.0 答案颜色标注用
+  correctColor      String           @default("#22c55e")
+  wrongColor        String           @default("#ef4444")
+  comments          Comment[]
+  favorites         Favorite[]
+  answers           Answer[]
+  experiencePacks   ExperiencePack[]
+
+  @@index([passageId, order])
+}
+
+model Answer {
+  id             String   @id @default(cuid())
+  userId         String
+  user           User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  questionId     String
+  question       Question @relation(fields: [questionId], references: [id], onDelete: Cascade)
+  choice         String
+  isCorrect      Boolean
+  viewedAnalysis Boolean  @default(false)
+  /// 作答次数（含重做）。同一题唯一，后一次覆盖前一次的 choice/isCorrect
+  attempts       Int      @default(1)
+  /// 首次作答是否正确。null = v2.8 之前的历史数据未记录
+  firstIsCorrect Boolean?
+  /// 首次答错、后续改对的时间（错题消化的证据）。只在 false→true 翻转时写一次
+  redeemedAt     DateTime?
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  @@unique([userId, questionId])
+  @@index([userId, createdAt])
+  @@index([redeemedAt])
+}
+
+model Comment {
+  id         String    @id @default(cuid())
+  userId     String
+  user       User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  questionId String
+  question   Question  @relation(fields: [questionId], references: [id], onDelete: Cascade)
+  content    String
+  visibility String    @default("private") // private | public
+  parentId   String?
+  parent     Comment?  @relation("Reply", fields: [parentId], references: [id], onDelete: Cascade)
+  replies    Comment[] @relation("Reply")
+  likes      Int       @default(0)
+  createdAt  DateTime  @default(now())
+
+  @@index([questionId, visibility])
+  @@index([userId])
+}
+
+model VocabWord {
+  id              String   @id @default(cuid())
+  userId          String
+  user            User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  word            String
+  phonetic        String?
+  /// [{ pos: "n.", zh: "..." }]
+  definitions     String
+  example         String?
+  exampleZh       String?
+  sourceContext   String?
+  sourcePassageId String?
+  reviewCount     Int      @default(0)
+  correctStreak   Int      @default(0)
+  status          String   @default("learning") // learning | mastered
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  // ---- v2.1 记忆曲线与优先级 ----
+  // 全部可空或带默认值：线上已有用户的生词数据在 db push 时原样保留。
+  /// 下次该复习的时间；null 视为立即到期（老数据就是 null，会自动进入首次队列）
+  dueAt        DateTime?
+  /// SM-2 的难度因子，答错下调、答对上调
+  ease         Float     @default(2.5)
+  /// 当前间隔（天），0 表示还没进入间隔序列
+  intervalDays Int       @default(0)
+  /// 累计答错次数，用于优先级里的薄弱度
+  lapses       Int       @default(0)
+  /// 0-100 优先级快照，列表排序用（真正排序时按算法实时算）
+  priority     Float     @default(50)
+  /// "cet4,cet6" —— 考纲标签，来自离线词库
+  examTags     String?
+  /// COCA/BNC 综合词频排名，来自词书数据；null 表示不在词书内
+  examRank     Int?
+  /// lookup（刷题点词）| wordbook（词书导入）| import（外部导入）
+  source       String    @default("lookup")
+  wordbookId   String?
+
+  @@unique([userId, word])
+  @@index([userId, status])
+  @@index([userId, status, dueAt])
+}
+
+/// 用户自己的词书。
+///
+/// 为什么要单独一张表，而不是继续用 VocabWord.wordbookId：
+///   - 内置四六级词书是「只读的题库」，用户不该往里面塞词；
+///   - 用户想自己分本（考研核心 / 阅读生词 / 某个单元的听写），
+///     这些本子要有名字、能改能删，还得能同时存在多个；
+///   - 一个词可以同时在几个本子里，WordBookItem 是「书 ↔ 词」的关系，
+///     不能用单词表上的单个字段表达。
+///
+/// 内置词书和「阅读生词」不落这张表：
+///   - 内置词书来自 data/wordbooks.json，虚拟成 exam:cet4 / exam:cet6；
+///   - 阅读生词就是 VocabWord 里 source=lookup 的那些，虚拟成 reading。
+/// 只有用户自己建的本子才写库，避免复制几千行数据。
+model WordBook {
+  id        String   @id @default(cuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  name      String
+  /// 默认词书：加词时默认选中的那本，每个用户最多一本
+  isDefault Boolean  @default(false)
+  note      String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  items WordBookItem[]
+
+  @@unique([userId, name])
+  @@index([userId])
+}
+
+/// 词书里的一条词。
+///
+/// 词形、音标、释义在这里存一份快照：背单词不该依赖「这个词还在不在生词本」，
+/// 用户删了生词本里的词，词书里的这一条要照样能背。
+model WordBookItem {
+  id          String   @id @default(cuid())
+  bookId      String
+  book        WordBook @relation(fields: [bookId], references: [id], onDelete: Cascade)
+  userId      String
+  word        String
+  phonetic    String?
+  /// [{ pos: "n.", zh: "..." }]，与 VocabWord 同构
+  definitions String   @default("[]")
+  /// COCA/BNC 排名，来自内置词书；自建词书里手工加的词为 null
+  rank        Int?
+  createdAt   DateTime @default(now())
+
+  @@unique([bookId, word])
+  @@index([userId, word])
+}
+
+model Favorite {
+  id         String   @id @default(cuid())
+  userId     String
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  questionId String
+  question   Question @relation(fields: [questionId], references: [id], onDelete: Cascade)
+  createdAt  DateTime @default(now())
+
+  @@unique([userId, questionId])
+  @@index([userId])
+}
+
+/// v2.4 单词学习分析：每次复习追加一条流水。
+///
+/// 为什么必须单独建表：VocabWord 上只留了「当前快照」（reviewCount / streak / interval），
+/// 拿它算不出「这周复习量趋势」「按间隔分组的正确率」这类时间序列。
+/// 纯新增表，db push 不动老数据；历史复习没有流水，趋势图会显示「从今天开始记录」。
+model VocabReview {
+  id        String    @id @default(cuid())
+  userId    String
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  wordId    String
+  /// again | hard | good | easy
+  grade     String
+  isCorrect Boolean
+  /// 本次判定后进入的间隔（天），画记忆曲线用
+  intervalDays Int    @default(0)
+  /// 判定后的复习次数，用来分组看「第几次复习的正确率」
+  reviewCount  Int    @default(0)
+  createdAt DateTime  @default(now())
+
+  @@index([userId, createdAt])
+  @@index([wordId])
+  @@index([userId, isCorrect])
+}
+
+/// 词典结果缓存：同一单词只查一次，之后走本地库
+model DictionaryEntry {
+  id          String   @id @default(cuid())
+  word        String   @unique
+  phonetic    String?
+  /// [{ pos: "n.", zh: "..." }]
+  definitions String
+  /// [{ en: "...", zh: "..." }]
+  examples    String?
+  source      String   @default("builtin") // builtin | ai | api
+  fetchedAt   DateTime @default(now())
+}
+
+// v2.0 排行榜：用户按周/按月聚合的统计，页面加载直接读这里，不实时算全表
+model UserStats {
+  id            String   @id @default(cuid())
+  userId        String
+  user          User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  level         String // CET4 | CET6
+  periodType    String // week | month
+  periodKey     String // 2026-W44 | 2026-10
+  checkinDays   Int      @default(0)
+  questionCount Int      @default(0)
+  correctCount  Int      @default(0)
+  accuracy      Float    @default(0)
+  newVocab      Int      @default(0)
+  totalScore    Float    @default(0)
+  updatedAt     DateTime @updatedAt
+
+  @@unique([userId, level, periodType, periodKey])
+  @@index([level, periodType, periodKey, totalScore])
+}
+
+// v2.0 打卡：当天做题 ≥5 道才算打卡，防刷分
+model Checkin {
+  id            String   @id @default(cuid())
+  userId        String
+  user          User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  /// SQLite 不支持 @db.Date，这里用 DateTime 存当天 00:00
+  date          DateTime
+  level         String
+  questionCount Int      @default(0)
+
+  @@unique([userId, date, level])
+  @@index([userId, date])
+}
+
+/**
+ * v2.7 每日签到（弹窗打卡）。
+ *
+ * 与上面的 Checkin 分开存：Checkin 是「当天做题 ≥5 道」的自动统计，
+ * 用于排行榜与打卡日历；SignIn 是用户主动按下的那一次签到，
+ * 只服务于「进站弹窗 + 连续天数 + 每日彩蛋」。
+ * 两者互不写对方的数据，避免把排行榜口径搅乱。
+ */
+model SignIn {
+  id        String   @id @default(cuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  /// 本地日期 YYYY-MM-DD；唯一约束保证一天只签一次
+  day       String
+  /// 当天彩蛋编号，用于同一天重复打开时展示同一句
+  egg       Int      @default(0)
+  createdAt DateTime @default(now())
+
+  @@unique([userId, day])
+  @@index([userId, day])
+}
+
+/// 登录日记录：成功登录、或带登录态打开首页时按 UTC+8 本地日写一行（一天一行），
+/// 首页日程卡的「连续 N 天」由它实时计算，不读客户端可改的本地存储。
+model LoginDay {
+  id        String   @id @default(cuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  /// 本地日期 YYYY-MM-DD（UTC+8）
+  day       String
+  createdAt DateTime @default(now())
+
+  @@unique([userId, day])
+  @@index([userId, day])
+}
+
+// v2.0 AI 经验包：每题生成一次缓存，讨论数变化时标记刷新
+model ExperiencePack {
+  id                  String   @id @default(cuid())
+  questionId          String
+  question            Question @relation(fields: [questionId], references: [id], onDelete: Cascade)
+  pitfall             String
+  correctApproach     String
+  /// ["错误原因1", ...] 序列化 JSON
+  commonMistakes      String
+  /// ["生词1", ...] 序列化 JSON
+  keyVocab            String
+  basedOnCommentCount Int      @default(0)
+  generatedAt         DateTime @default(now())
+
+  @@unique([questionId])
+}
+
+/// v2.3 创作平台：小说英译改编 / 短视频出海。
+/// SQLite 没有 Json 类型（见文件头约定），output / meta 都存序列化文本，
+/// 由 src/lib/creation.ts 负责 parse/stringify，业务层拿到的永远是强类型对象。
+model Creation {
+  id         String   @id @default(cuid())
+  userId     String
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  /// novel | video
+  kind       String
+  title      String
+  /// 中文原文（小说片段 / 口播稿）
+  sourceText String
+  /// 生成结果，序列化 JSON
+  output     String
+  /// 生成参数（风格、目标读者、平台、时长…），序列化 JSON
+  meta       String?
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  @@index([userId, kind, updatedAt])
+}
+
+/* ==================================================================
+   v3.0 班级管理 —— 管理员把学生编成班级，对整班学情做聚合与 AI 诊断
+   ================================================================== */
+
+/// 班级。一个管理员可以建多个班；name 唯一约束在应用层做（按 createdBy 校验），
+/// 这里只保证同一创建者下不重名（SQLite 部分索引不好表达，用 @@unique 兜住）。
+model ClassRoom {
+  id          String   @id @default(cuid())
+  name        String
+  /// 年级 / 学期 / 备注，只作展示与归档
+  grade       String?
+  note        String?
+  /// 创建者（管理员）的 userId；班级归属以此为准，换管理员不受影响
+  createdBy   String
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  members ClassMember[]
+  reports ClassReport[]
+
+  @@unique([createdBy, name])
+  @@index([createdBy])
+}
+
+/// 班级成员。一个学生只能进一个班（unique userId），避免跨班重复计数。
+model ClassMember {
+  id        String   @id @default(cuid())
+  classId   String
+  classRoom ClassRoom @relation(fields: [classId], references: [id], onDelete: Cascade)
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  joinedAt  DateTime @default(now())
+
+  @@unique([userId])
+  @@index([classId])
+}
+
+/// 班级学情分析报告。每次运行 Agent 落一份，保留最近若干份供回看对比。
+model ClassReport {
+  id        String   @id @default(cuid())
+  classId   String
+  classRoom ClassRoom @relation(fields: [classId], references: [id], onDelete: Cascade)
+  /// 生成时用的数据窗口（天）
+  rangeDays Int      @default(30)
+  /// 生成当时的班级学情快照（序列化 JSON），落库后不受后续数据漂移影响
+  snapshot  String
+  /// Agent 工作流轨迹（序列化 JSON）：每一步的入参/产出摘要，供 UI 展示
+  trace     String
+  /// 模型产出的结构化诊断与方案（序列化 JSON）；规则引擎降级时填本地归纳
+  report    String
+  /// agent = 真模型；local = 规则引擎兜底
+  mode      String   @default("local")
+  /// 模型名或 local-rules
+  model     String   @default("local-rules")
+  createdAt DateTime @default(now())
+
+  @@index([classId, createdAt])
+}
+
+/// 平台数据分析 Agent 报告。每次在「数据分析」页运行工作流落一份，保留最近若干份。
+/// 与 ClassReport 同构但不共享表：统计对象是整站，不是某个班；混表会让
+/// 「按 classId 查最近报告」这类查询多出一层「platform 行没有 classId」的分支。
+model PlatformReport {
+  /// 主键
+  id        String   @id @default(cuid())
+  /// 生成时用的数据窗口（天）
+  rangeDays Int      @default(30)
+  /// 生成当时的平台数据快照（序列化 JSON），落库后不受后续数据漂移影响
+  snapshot  String
+  /// Agent 工作流轨迹（序列化 JSON）
+  trace     String
+  /// 模型产出的结构化诊断 / 决策 / 建议（序列化 JSON）
+  report    String
+  /// agent = 真模型；local = 规则引擎兜底
+  mode      String   @default("local")
+  /// 模型名或 local-rules
+  model     String   @default("local-rules")
+  createdAt DateTime @default(now())
+
+  @@index([createdAt])
+}
+
+/// AI 调用审计：每次真实/降级模型调用落一条（模型/耗时/token/结果/安全标记）。
+model AiCallLog {
+  id             String   @id @default(cuid())
+  userId         String?
+  /// 调用入口：chat / assistant / grade / eval / pet / tool-loop
+  surface        String
+  provider       String
+  model          String
+  /// live=真实模型 mock=模拟流 local=本地规则 fallback=降级
+  mode           String   @default("live")
+  /// ok | error | blocked（输入被拦） | moderated（输出被审）
+  status         String   @default("ok")
+  durationMs     Int      @default(0)
+  promptTokens     Int    @default(0)
+  completionTokens Int    @default(0)
+  totalTokens      Int    @default(0)
+  toolCalls      Int      @default(0)
+  inputChars     Int      @default(0)
+  outputChars    Int      @default(0)
+  /// JSON 数组：SafetyFlag[]，如 [{"code":"ignore_previous","severity":"high"}]
+  safetyFlags    String   @default("[]")
+  errorCode      String?
+  errorMsg       String?
+  requestId      String?
+  createdAt      DateTime @default(now())
+
+  @@index([createdAt])
+  @@index([userId, createdAt])
+  @@index([surface, createdAt])
+  @@index([status, createdAt])
+}
+
+/// 每日功能配额用量（free/member/campus 档位扣减用）。
+/// 一个用户一天一个入口一行；surface 如 ai_assistant / ai_chat / photo_solve。
+model PlanUsage {
+  id        String   @id @default(cuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  /// 本地日 YYYY-MM-DD（UTC+8），与 LoginDay 同口径
+  day       String
+  /// ai_assistant | ai_chat | photo_solve | creation
+  surface   String
+  count     Int      @default(0)
+  updatedAt DateTime @updatedAt
+
+  @@unique([userId, day, surface])
+  @@index([day, surface])
+}

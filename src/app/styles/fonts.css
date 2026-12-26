@@ -1,0 +1,35 @@
+/*
+  数字展示字体 · Rajdhani（全站唯一 @font-face 来源）。
+
+  2026-12-26 压缩：三份 TTF 合计约 1.15MB，按 KPI/图表实际用到的
+  ASCII 子集压成 woff2 后约 60KB（每字重 ~20KB）。
+  新内核优先 woff2，极老内核回退到完整 TTF（防字符集被裁后缺字）。
+  font-display:swap —— 字体晚到不挡首屏数字，来了再换成仪表数字体。
+
+  组件侧不要再写 @font-face；数字一律 font-family: var(--font-num)。
+*/
+
+@font-face {
+  font-family: "Rajdhani";
+  src:
+    url("/fonts/Rajdhani-Medium.woff2") format("woff2"),
+    url("/fonts/Rajdhani-Medium.ttf") format("truetype");
+  font-weight: 500;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Rajdhani";
+  src:
+    url("/fonts/Rajdhani-SemiBold.woff2") format("woff2"),
+    url("/fonts/Rajdhani-SemiBold.ttf") format("truetype");
+  font-weight: 600;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Rajdhani";
+  src:
+    url("/fonts/Rajdhani-Bold.woff2") format("woff2"),
+    url("/fonts/Rajdhani-Bold.ttf") format("truetype");
+  font-weight: 700;
+  font-display: swap;
+}

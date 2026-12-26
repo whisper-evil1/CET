@@ -1,0 +1,18 @@
+{
+  "app": {
+    "expected": "0.1.0",
+    "actual": "0.1.0"
+  },
+  "web": {
+    "expected": "2fbbea45fe4813c2",
+    "actual": "2fbbea45fe4813c2"
+  },
+  "backend": {
+    "expected": "0.1.0",
+    "actual": "0.1.0"
+  },
+  "api": {
+    "expected": "v1",
+    "actual": "v1"
+  }
+}

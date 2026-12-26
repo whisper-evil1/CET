@@ -105,3 +105,7 @@ docs/shots/
 # 临时对拍截图与 miora 标注（一次性核对用，不入库）
 _pet_*.png
 _pet_*.miora
+
+# 生成索引与交付包副本不进仓库（可用 scripts/build-rag-vectors.mjs 重建）
+/data/rag-vectors.json
+/delivery/**/executable/

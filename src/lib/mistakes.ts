@@ -1,6 +1,85 @@
 import { prisma } from "./prisma";
 import { parseOptions, parseOptionAnalysis } from "./db-mappers";
+import { pickDailyDrill, type DrillCandidate } from "./effect-metrics";
 import type { MistakeSummary, MistakeItem } from "./types";
+
+export type DailyDrillItem = {
+  questionId: string;
+  paperId: string;
+  paperTitle: string;
+  number: number;
+  stem: string;
+  type: string | null;
+  attempts: number;
+  href: string;
+};
+
+/**
+ * 「今日必做错题」：未消化的曾错题（首答错且尚未改对）按
+ * 「少练优先 → 新错优先」抽 N 题，直接链到 /practice/[paperId]?q=。
+ * 用于拉高错题消化率的触达（报表显示重做率仅约 20%）。
+ */
+export async function getDailyDrill(userId: string, limit = 5): Promise<DailyDrillItem[]> {
+  const rows = await prisma.answer.findMany({
+    where: { userId, firstIsCorrect: false, redeemedAt: null },
+    orderBy: { createdAt: "desc" },
+    select: {
+      attempts: true,
+      createdAt: true,
+      question: {
+        select: {
+          id: true,
+          number: true,
+          stem: true,
+          type: true,
+          passage: { select: { paper: { select: { id: true, title: true } } } },
+        },
+      },
+    },
+  });
+
+  // 同一题只保留一条（以最新作答为准），避免重做记录重复进清单
+  const byQ = new Map<string, DailyDrillItem & { firstWrongAt: Date; attempts: number }>();
+  for (const r of rows) {
+    const qid = r.question.id;
+    const prev = byQ.get(qid);
+    if (prev && prev.firstWrongAt >= r.createdAt) continue;
+    byQ.set(qid, {
+      questionId: qid,
+      paperId: r.question.passage.paper.id,
+      paperTitle: r.question.passage.paper.title,
+      number: r.question.number,
+      stem: r.question.stem,
+      type: r.question.type,
+      attempts: r.attempts ?? 1,
+      href: `/practice/${r.question.passage.paper.id}?q=${qid}`,
+      firstWrongAt: r.createdAt,
+    });
+  }
+
+  const candidates: (DrillCandidate & DailyDrillItem)[] = [...byQ.values()].map((x) => ({
+    questionId: x.questionId,
+    paperId: x.paperId,
+    attempts: x.attempts,
+    firstWrongAt: x.firstWrongAt,
+    paperTitle: x.paperTitle,
+    number: x.number,
+    stem: x.stem,
+    type: x.type,
+    href: x.href,
+  }));
+
+  return pickDailyDrill(candidates, limit).map((x) => ({
+    questionId: x.questionId,
+    paperId: x.paperId,
+    paperTitle: x.paperTitle,
+    number: x.number,
+    stem: x.stem,
+    type: x.type,
+    attempts: x.attempts,
+    href: x.href,
+  }));
+}
 
 /**
  * 取当前用户的错题与聚合分析。全部来自本地 SQLite：一次 findMany（带嵌套题目上下文）

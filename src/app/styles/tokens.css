@@ -1,0 +1,130 @@
+/*
+  自 globals.css 拆出 · tokens.css
+  原文件第 8–126 行（设计令牌唯一来源）。
+
+  合并后的视觉 token 约定：
+    1. 纸感/墨色/页签色/字体/圆角 只在这里定义（@theme）。
+    2. shadcn 别名（--background 等）一律 var() 指回上面的语义令牌，不再抄色值。
+    3. 组件与各功能样式只消费 var(--color-*) / var(--font-*)，禁止再写字面量色。
+    4. 数字展示字体统一走 --font-num（Rajdhani），由 styles/fonts.css 提供 @font-face。
+*/
+
+/*
+  只认 .dark 类，不认系统偏好。shadcn 生成的组件带 dark: 变体（如 button 的
+  dark:bg-input/30），Tailwind v4 默认把 dark: 编成 prefers-color-scheme ——
+  用户系统是深色时按钮底色会自己变，而本站没有深色设计。钉成类选择器后永不命中。
+*/
+@custom-variant dark (&:is(.dark *));
+
+/*
+  设计方向：Editorial（报刊排版）× 纸感
+  - 文章区走暖纸底色 + 衬线正文，长时间阅读不刺眼
+  - 题目区走纯白 + 1px 细线，像答题卡
+  - 单一强调色：朱砂红（只用于当前题号、主按钮、错题判罚）
+  - 对错用绿勾/红叉（中式答题习惯），与强调色区分开
+*/
+
+@theme {
+  --color-paper: #faf8f3;
+  --color-paper-deep: #f4f1e8;
+  --color-surface: #ffffff;
+  --color-ink: #17181a;
+  --color-ink-soft: #43454a;
+  --color-ink-mute: #6a6c71;
+  --color-line: #e3ddd0;
+  --color-line-soft: #efeae0;
+  --color-accent: #a6392b;
+  --color-accent-soft: #f6e7e3;
+  --color-correct: #2e6b4f;
+  --color-correct-soft: #e8f2ec;
+  --color-wrong: #a6392b;
+  --color-wrong-soft: #f8e9e6;
+  --color-mark: #fbeeb0;
+  --color-mark-hover: #f7e394;
+  --color-highlight: #fff3c4;
+
+  --font-serif: "Iowan Old Style", "Palatino Linotype", Palatino, "Book Antiqua", Georgia,
+    "Times New Roman", "Songti SC", serif;
+  --font-sans: "HarmonyOS Sans SC", "PingFang SC", "Source Han Sans SC", "Noto Sans SC",
+    "Microsoft YaHei", system-ui, sans-serif;
+  --font-mono: ui-monospace, "SF Mono", "Cascadia Mono", Consolas, monospace;
+  /* KPI / 图表大数字专用。Rajdhani 的 @font-face 在 styles/fonts.css */
+  --font-num: "Rajdhani", "Bahnschrift", "DIN Alternate", "Segoe UI", sans-serif;
+
+  --radius-card: 10px;
+  --ease-out-soft: cubic-bezier(0.16, 1, 0.3, 1);
+
+  /* v2.3 学习台 / 闯关 / 创作平台用色。
+     仍是纸感底 + 朱砂主色，只加了五个低饱和「页签色」区分功能区，
+     不做蓝紫渐变那一套——那是把参考图硬搬过来，和正文的衬线排版打架。 */
+  --color-tint-jade: #e9f2ec; /* 背单词 */
+  --color-tint-amber: #faf0dd; /* 阅读 */
+  --color-tint-indigo: #ebedf9; /* 写作翻译 */
+  --color-tint-rose: #fbece7; /* 小说英译 */
+  --color-tint-sky: #e7eff5; /* 短视频出海 */
+  --color-jade-ink: #2f6b51;
+  --color-amber-ink: #8a6420;
+  --color-indigo-ink: #43457f;
+  --color-rose-ink: #8f4a38;
+  --color-sky-ink: #3a5f78;
+
+  --radius-soft: 16px;
+  --shadow-soft: 0 1px 2px rgba(40, 32, 20, 0.04), 0 8px 24px -16px rgba(40, 32, 20, 0.18);
+}
+
+:root {
+  --article-size: 17px;
+  --article-leading: 1.85;
+
+  /*
+    shadcn/ui 的令牌值 —— 全部 var() 指回上面的语义令牌，不另抄一套色值。
+      background=paper  foreground=ink  popover=surface  muted-foreground=ink-mute
+      border=line  primary=accent  secondary=paper-deep  destructive=wrong
+    注意：这里**不包含 --accent**。shadcn 的 --accent 在它自己的语义里是
+    「悬停底色（浅灰）」，而本站的 --color-accent 是朱砂主色、全站 374 处在用。
+    两者同名不同义，一旦按官方模板写 @theme inline { --color-accent: var(--accent) }，
+    朱砂会被替换成 #f6e7e3，整站主色直接消失 —— 所以整条 --color-accent 映射故意不写。
+    （init 生成的模板正是这样干的，已删。）
+  */
+  --background: var(--color-paper);
+  --foreground: var(--color-ink);
+  --card: var(--color-surface);
+  --card-foreground: var(--color-ink);
+  --popover: var(--color-surface);
+  --popover-foreground: var(--color-ink);
+  --primary: var(--color-accent);
+  --primary-foreground: var(--color-surface);
+  --secondary: var(--color-paper-deep);
+  --secondary-foreground: var(--color-ink);
+  --muted: var(--color-paper-deep);
+  --muted-foreground: var(--color-ink-mute);
+  --destructive: var(--color-wrong);
+  --border: var(--color-line);
+  --input: var(--color-line);
+  --ring: var(--color-accent);
+}
+
+/*
+  shadcn/ui 用的 Tailwind 颜色别名。
+  只映射它组件实际引用的那些；radius 也不覆盖 —— 官方模板会把 --radius-sm/md/lg
+  全改掉，而本站的圆角体系用的是 rounded-[10px]、rounded-full 这类显式值，
+  改默认刻度只会让老组件跟着漂移。
+*/
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-destructive: var(--destructive);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+}

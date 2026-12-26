@@ -2,6 +2,7 @@ import { prisma } from "@/lib/prisma";
 import { Errors, ok, withApi } from "@/lib/api-helpers";
 import { currentUserId } from "@/lib/auth";
 import { buildSystemPrompt } from "@/lib/ai";
+import { formatRagContext, ragStats, retrieveKnowledge, type RagRef, type RagStats } from "@/lib/rag";
 import { parseOptionAnalysis, parseParagraphs } from "@/lib/db-mappers";
 import { rateLimit } from "@/lib/rate-limit";
 
@@ -60,5 +61,31 @@ export const GET = withApi(async (_request: Request, ctx: Ctx) => {
     optionAnalysis: revealAnswer ? parseOptionAnalysis(question.optionAnalysis) : null,
   });
 
-  return ok({ systemPrompt });
+  // RAG：用本题题干/题型/篇名/解析开头检索同类真题解析卡片，作为可引用资料注入上下文
+  let refs: RagRef[] = [];
+  let rag: RagStats | null = null;
+  try {
+    // 用「题型 + 题干 + 篇名」检索，而非本题解析：要找的是同题型/同考点的参考卡片，
+    // 解析原文会把强相关的同文其他题顶上来（实测「推断题 What practical difficulty…」
+    // 比把整段解析拼进查询更能召回同类推断题）
+    const query = [question.type ?? "", question.stem, question.passage.title ?? ""]
+      .filter(Boolean)
+      .join(" ");
+    refs = await retrieveKnowledge(query, {
+      topK: 4,
+      excludeIds: [question.id],
+      minScore: 5,
+      refPrefix: "R",
+    });
+    rag = await ragStats();
+  } catch (err) {
+    console.error("[ai-context] rag error:", err);
+  }
+  const ragBlock = formatRagContext(refs);
+
+  return ok({
+    systemPrompt: ragBlock ? `${systemPrompt}\n\n${ragBlock}` : systemPrompt,
+    refs,
+    rag,
+  });
 });

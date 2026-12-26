@@ -24,7 +24,7 @@ import {
   ReviewTrend,
 } from "@/components/vocab/analytics-charts";
 import { SdHead, SdPanel, SdStat, type SdTone } from "@/components/charts/sd-ui";
-import { StudyAgentPanel } from "@/components/charts/study-agent-panel";
+import { StudyAgentPanel } from "@/components/charts/lazy-charts";
 
 export const dynamic = "force-dynamic";
 

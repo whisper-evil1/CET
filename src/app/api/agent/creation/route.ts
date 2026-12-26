@@ -12,6 +12,7 @@ import { redactForLog, redactText, outboundRescan } from "@/lib/agent-redact";
 import { DifyError, difyEnabled, runWorkflow } from "@/lib/dify-agent";
 import { builtinNovel, builtinVideo, type PlanStep } from "@/lib/agent-builtin";
 import { adaptNovelMarkdown, adaptVideoMarkdown } from "@/lib/agent-adapter";
+import { consumeQuota, quotaExceededMessage } from "@/lib/plan";
 
 /**
  * POST /api/agent/creation —— 创作出海 Agent 网关（小说英译 / 短视频出海）。
@@ -45,6 +46,12 @@ export const POST = withApi(async (request: Request) => {
   const limited = rateLimit(`agent-create:${userId}`, { windowMs: 10 * 60_000, max: 20 });
   if (!limited.allowed) {
     return Errors.tooMany(`生成太频繁了，${limited.retryAfterSec} 秒后再试`);
+  }
+
+  // 套餐每日配额（free 1 / member 10 / campus 50 次·日）——成本护栏 + 档位差异化
+  const quota = await consumeQuota(userId, "creation");
+  if (!quota.ok) {
+    return Errors.tooMany(quotaExceededMessage(quota.state));
   }
 
   const body = await parseBody(request, agentCreationSchema);

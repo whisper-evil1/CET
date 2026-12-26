@@ -4,6 +4,8 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { postJson } from "@/lib/api-client";
 import { ExamEvidence, prefetchExamEvidence } from "@/components/vocab/exam-evidence";
 import { speakText, VOCAB_RATE, prefetchSpeech } from "@/lib/pronounce";
+import { ReadAlong } from "@/components/practice/read-along";
+import { WordImage } from "@/components/vocab/word-image";
 import { praiseFor, PRAISE_LINES, type Praise } from "@/lib/praise";
 import { createVoiceQueue, sleep } from "@/lib/voice-queue";
 import type { VocabItem } from "@/lib/types";
@@ -341,6 +343,18 @@ export function FlashSession({ words, onExit }: Props) {
             ) : flash === "unknown" ? (
               <p className="text-[12px] text-ink-mute">没关系，这个词待会儿还会再出现</p>
             ) : null}
+          </div>
+
+          {/* 跟读评测 + AI 配图：卡面多模态（点读在大卡上，这里放打分与配图） */}
+          <div className="mt-3 rounded-[10px] border border-line-soft bg-paper-deep/40 px-3 py-2">
+            <ReadAlong text={current.word} compact />
+            <div className="mt-2 border-t border-line-soft pt-2">
+              <WordImage
+                word={current.word}
+                sense={current.definitions[0]?.zh}
+                compact
+              />
+            </div>
           </div>
 
           {/* 认识/不认识 —— 常驻可点 */}

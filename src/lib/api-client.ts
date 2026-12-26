@@ -133,8 +133,8 @@ export async function apiFetch<T>(
   return envelope.data as T;
 }
 
-export const postJson = <T,>(url: string, body: unknown) =>
-  apiFetch<T>(url, { method: "POST", body: JSON.stringify(body) });
+export const postJson = <T,>(url: string, body: unknown, init?: { timeoutMs?: number }) =>
+  apiFetch<T>(url, { method: "POST", body: JSON.stringify(body), ...init });
 
 export const patchJson = <T,>(url: string, body: unknown) =>
   apiFetch<T>(url, { method: "PATCH", body: JSON.stringify(body) });

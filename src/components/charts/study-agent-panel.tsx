@@ -13,6 +13,7 @@ import {
   Workflow,
 } from "lucide-react";
 import { isPlatformBlock, withSharecode } from "@/lib/share-code";
+import type { AgentAction } from "@/lib/agent-actions";
 
 /**
  * 学生端「学习 Agent」控制台（客户端组件 · 纸上工作流 + 深墨终端）。
@@ -92,6 +93,8 @@ export function StudyAgentPanel({
   const [live, setLive] = useState<Record<string, LiveStep>>({});
   const [running, setRunning] = useState(false);
   const [text, setText] = useState("");
+  const [actions, setActions] = useState<AgentAction[]>([]);
+  const [execMsg, setExecMsg] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [meta, setMeta] = useState<DoneMeta | null>(null);
   const [elapsed, setElapsed] = useState(0);
@@ -127,6 +130,8 @@ export function StudyAgentPanel({
     setText("");
     setMeta(null);
     setLive({});
+    setActions([]);
+    setExecMsg(null);
     setElapsed(0);
 
     try {
@@ -170,6 +175,7 @@ export function StudyAgentPanel({
             const payload = JSON.parse(line.slice(5).trim()) as
               | { type: "step"; step: LiveStep }
               | { type: "delta"; text: string }
+              | { type: "actions"; actions: AgentAction[] }
               | { type: "done"; data: DoneMeta }
               | { type: "error"; message?: string };
             if (payload.type === "step") {
@@ -178,6 +184,8 @@ export function StudyAgentPanel({
             } else if (payload.type === "delta") {
               acc += payload.text;
               setText(acc);
+            } else if (payload.type === "actions") {
+              setActions(payload.actions ?? []);
             } else if (payload.type === "done") {
               setMeta(payload.data);
             } else if (payload.type === "error") {
@@ -194,6 +202,31 @@ export function StudyAgentPanel({
       setRunning(false);
     }
   }, [days, running, scope]);
+
+  /** 一键执行（本地）：导出全文 / 复制全文 —— 不再打一次后端 */
+  const runExec = useCallback(
+    (kind: "export-report" | "copy-report") => {
+      if (!text.trim()) return;
+      const stamp = new Date().toISOString().slice(0, 19).replace(/[:T]/g, "-");
+      if (kind === "export-report") {
+        const blob = new Blob([text], { type: "text/plain;charset=utf-8" });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement("a");
+        a.href = url;
+        a.download = `agent-${scope}-${stamp}.txt`;
+        a.click();
+        URL.revokeObjectURL(url);
+        setExecMsg("已下载诊断全文");
+      } else {
+        navigator.clipboard
+          .writeText(text)
+          .then(() => setExecMsg("已复制到剪贴板"))
+          .catch(() => setExecMsg("复制失败，请手动全选正文复制"));
+      }
+      window.setTimeout(() => setExecMsg(null), 2400);
+    },
+    [scope, text],
+  );
 
   const doneCount = steps.filter((s) => isSettled(live[s.key])).length;
   const firstPending = steps.find((s) => !isSettled(live[s.key]));
@@ -369,6 +402,40 @@ export function StudyAgentPanel({
           )}
         </div>
       </div>
+
+      {/* ---------- 一键执行：确定性动作芯片（链接直达 / 本地导出复制） ---------- */}
+      {actions.length > 0 && !running && (
+        <div className="sd-actions" role="group" aria-label="Agent 建议一键执行">
+          <span className="sd-actions-label">一键执行</span>
+          {actions.map((a) =>
+            a.kind === "link" && a.href ? (
+              <a
+                key={a.id}
+                href={a.href}
+                className="sd-action-chip"
+                title={a.hint}
+              >
+                {a.label}
+              </a>
+            ) : a.kind === "exec" && a.exec ? (
+              <button
+                key={a.id}
+                type="button"
+                className="sd-action-chip sd-action-chip--exec"
+                title={a.hint}
+                onClick={() => runExec(a.exec!)}
+              >
+                {a.label}
+              </button>
+            ) : null,
+          )}
+          {execMsg && (
+            <span className="sd-actions-msg" role="status">
+              {execMsg}
+            </span>
+          )}
+        </div>
+      )}
     </section>
   );
 }

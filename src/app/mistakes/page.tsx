@@ -11,14 +11,14 @@ import {
   TrendingUp,
 } from "lucide-react";
 import { auth } from "@/lib/auth";
-import { getUserMistakes } from "@/lib/mistakes";
+import { getDailyDrill, getUserMistakes } from "@/lib/mistakes";
 import { loadTypeCells } from "@/lib/insights";
 import { mistakeRhythm, parseMistakeFilters } from "@/lib/mistake-filter";
 import { SiteHeader } from "@/components/site-header";
 import { ANALYTICS_FONTS } from "@/components/admin-analytics-dark";
 import { STUDENT_DATA_CSS } from "@/components/charts/student-data-css";
 import { SdHead, SdPanel, SdStat } from "@/components/charts/sd-ui";
-import { StudyAgentPanel } from "@/components/charts/study-agent-panel";
+import { StudyAgentPanel } from "@/components/charts/lazy-charts";
 import { MistakeCollection } from "@/components/mistake-collection";
 import {
   AccuracySplitRing,
@@ -26,7 +26,7 @@ import {
   PaperBoard,
   TypeAccuracyBoard,
   WrongChoiceRing,
-} from "@/components/charts/mistake-charts";
+} from "@/components/charts/lazy-charts";
 
 export const dynamic = "force-dynamic";
 
@@ -55,10 +55,11 @@ export default async function MistakesPage({
   const userId = session?.user?.id;
   if (!userId) redirect("/login?next=/mistakes");
 
-  const [{ summary, mistakes }, typeCells, sp] = await Promise.all([
+  const [{ summary, mistakes }, typeCells, sp, dailyDrill] = await Promise.all([
     getUserMistakes(userId),
     loadTypeCells(userId),
     searchParams,
+    getDailyDrill(userId, 5),
   ]);
 
   const filter = parseMistakeFilters(sp);
@@ -102,6 +103,48 @@ export default async function MistakesPage({
             学习看板 →
           </Link>
         </section>
+
+        {/* 今日必做：未消化曾错题的再练入口，直接拉错题消化率 */}
+        {dailyDrill.length > 0 && (
+          <section className="mt-6 rounded-[16px] border border-accent/35 bg-accent/[0.06] px-5 py-4">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <h2 className="text-[15px] font-semibold text-ink">
+                  今日必做错题 · {dailyDrill.length} 题
+                </h2>
+                <p className="mt-1 text-[12px] text-ink-mute">
+                  优先派「练得少 / 最近错」的题。答对后计入错题消化率，当天可反复练到对为止。
+                </p>
+              </div>
+              <span className="rounded-full bg-accent/15 px-2.5 py-1 text-[11px] font-medium text-accent">
+                消化率口径：首答错 → 后续改对
+              </span>
+            </div>
+            <ol className="mt-3 space-y-2">
+              {dailyDrill.map((d, i) => (
+                <li key={d.questionId}>
+                  <Link
+                    href={d.href}
+                    className="flex items-start gap-3 rounded-[12px] border border-line bg-card px-3.5 py-2.5 transition hover:border-accent/50"
+                  >
+                    <span className="mt-0.5 grid h-6 w-6 shrink-0 place-items-center rounded-full bg-accent/15 text-[11px] font-semibold text-accent">
+                      {i + 1}
+                    </span>
+                    <span className="min-w-0 flex-1">
+                      <span className="block truncate text-[13px] text-ink">
+                        第 {d.number} 题 · {d.type ?? "未分类"} · 已练 {d.attempts} 次
+                      </span>
+                      <span className="mt-0.5 block truncate text-[11.5px] text-ink-mute">
+                        {d.paperTitle}｜{d.stem}
+                      </span>
+                    </span>
+                    <span className="shrink-0 self-center text-[12px] text-accent">去练 →</span>
+                  </Link>
+                </li>
+              ))}
+            </ol>
+          </section>
+        )}
 
         {/* ============ 错题数据舱：互动仪表 + 错题诊断 Agent ============ */}
         <section className="pt-7">

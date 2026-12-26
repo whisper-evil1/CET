@@ -4,6 +4,8 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } fr
 import useSWR from "swr";
 import { delJson, postJson, swrFetcher } from "@/lib/api-client";
 import { speakText, stopSpeaking, VOCAB_RATE } from "@/lib/pronounce";
+import { ReadAlong } from "@/components/practice/read-along";
+import { WordImage } from "@/components/vocab/word-image";
 import { normalizeForVocab, sentenceAround } from "@/lib/text-segments";
 import type { BookSummary } from "@/lib/books";
 import type { WordEntry } from "@/lib/types";
@@ -356,6 +358,17 @@ export function WordCard({ payload, passageId, onClose }: Props) {
       </div>
 
       <div className="border-t border-line-soft px-4 py-2.5">
+        {/* 跟读评测 + AI 配图：多模态入口，均按需生成、不挡主流程 */}
+        <div className="mb-2">
+          <ReadAlong text={normalized} compact />
+        </div>
+        <div className="mb-2">
+          <WordImage
+            word={normalized}
+            sense={entry?.definitions[0]?.zh}
+            compact
+          />
+        </div>
         {error && (
           <p
             role="alert"

@@ -1,0 +1,320 @@
+/*
+  自 globals.css 拆出 · base.css
+  原文件第 127–434 行（@layer base + 纸张/正文/滚动条/入场/焦点/Markdown）。
+  色值与 @theme 完全一致的已改写为 var(--color-*)。
+*/
+
+/*
+  只给 shadcn 组件补默认边框色。
+  它们写的是裸 `border`（不带颜色），Tailwind v4 下默认取 currentColor；
+  而全站还有 232 处裸 border 是老设计的一部分，不能一并改。
+  data-slot 是 shadcn 给每个子件标的属性，范围刚好够。
+*/
+@layer base {
+  [data-slot] {
+    border-color: var(--border);
+  }
+}
+
+* {
+  -webkit-tap-highlight-color: transparent;
+}
+
+html,
+body {
+  height: 100%;
+}
+
+/* iOS 横屏/放大手势下会自动放大字号，锁住，避免版式跳动。
+   纸底挪到 html：全站动态背景层（.home-ambient，z-index:-1）要画在纸底之上、正文之下，
+   body 不能再盖一层不透明纸底。 */
+html {
+  background: var(--color-paper);
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+}
+
+/* 手机端输入框一律 16px：iOS Safari 在字号 < 16px 时会强制放大整页，
+   登录、答题、AI 提问、写笔记全都点一次跳一次，体验很差。
+   这里只能 !important —— Tailwind 的 text-[13.5px] 是类选择器，元素选择器压不住。 */
+@media (max-width: 640px) {
+  input,
+  textarea,
+  select {
+    font-size: 16px !important;
+  }
+}
+
+/* 刘海屏/Home 条：抽屉底部是输入框和发送按钮，不加安全区会被指示条盖住。
+   env() 不认的内核会直接丢弃这条声明，不需要写降级。
+   必须限定在抽屉上：写成 `aside` 是元素选择器、又不在 @layer 里，
+   会盖掉页面上每一块 aside 的 padding-bottom —— 桌面 env() 取 0，
+   首页进度卡的「数据面板」按钮就是这么被压到底边上的。 */
+aside.drawer-in {
+  padding-bottom: env(safe-area-inset-bottom);
+}
+
+/* 练习页整屏容器：手机浏览器地址栏伸缩时 100vh 会比可见区域高，
+   底部提交按钮会被挤到屏幕外（容器 overflow:hidden，滚不到）。
+   dvh 不认的内核直接忽略第二行，退回 100vh，与改动前一致。 */
+.app-shell {
+  height: 100vh;
+  height: 100dvh;
+}
+
+/* Tailwind v4 的半透明底色靠 color-mix() 生成，而 color-mix 要 Chrome 111 / Safari 16.2。
+   Chrome 99–110 这类「认得 @layer、也认得可选链，但不认得 color-mix」的内核，
+   会把整条 background 声明丢掉 —— 顶栏和底部工具条直接变透明，滚动时文字互相压。
+   这里只在真的不支持时补成不透明底色，现代浏览器完全不受影响。 */
+@supports not (background-color: color-mix(in oklab, var(--color-surface), #000000)) {
+  header.sticky {
+    background-color: var(--color-paper);
+  }
+  [class*="bg-surface/"] {
+    background-color: var(--color-surface);
+  }
+  [class*="bg-paper/"] {
+    background-color: var(--color-paper);
+  }
+}
+
+body {
+  /* 纸底在 html 上（见上），body 保持透明，让 z-index:-1 的全站环境画布透出来 */
+  background: transparent;
+  color: var(--color-ink);
+  font-family: var(--font-sans);
+  font-feature-settings: "tnum" 1;
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+
+/* ---------- 纸张质感：极淡的横向纹理，靠 CSS 渐变实现，零图片请求 ---------- */
+.paper-grain::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background-image: repeating-linear-gradient(
+    0deg,
+    rgba(120, 100, 70, 0.022) 0px,
+    rgba(120, 100, 70, 0.022) 1px,
+    transparent 1px,
+    transparent 3px
+  );
+  mix-blend-mode: multiply;
+  opacity: 0.7;
+}
+
+/* ---------- 文章正文 ---------- */
+.article-body {
+  font-family: var(--font-serif);
+  font-size: var(--article-size);
+  line-height: var(--article-leading);
+  letter-spacing: 0.008em;
+  color: #23242a;
+}
+
+.article-body p {
+  margin: 0;
+}
+
+/* 单词级点击 */
+.word {
+  cursor: pointer;
+  border-radius: 2px;
+  padding: 0 0.5px;
+  transition: background-color 120ms ease, color 120ms ease;
+}
+.word:hover {
+  background-color: rgba(166, 57, 43, 0.1);
+  box-shadow: inset 0 -1px 0 rgba(166, 57, 43, 0.45);
+}
+.word:focus-visible {
+  outline: 2px solid var(--color-accent);
+  outline-offset: 1px;
+}
+.word-in-vocab {
+  background-color: var(--color-mark);
+  box-shadow: inset 0 -1.5px 0 rgba(166, 57, 43, 0.35);
+}
+.word-in-vocab:hover {
+  background-color: var(--color-mark-hover);
+}
+
+/* 段落高亮（依据句定位） */
+.para-flash {
+  animation: paraFlash 1.5s var(--ease-out-soft);
+}
+@keyframes paraFlash {
+  0% {
+    background-color: var(--color-highlight);
+    box-shadow: 0 0 0 8px var(--color-highlight);
+  }
+  100% {
+    background-color: transparent;
+    box-shadow: 0 0 0 8px transparent;
+  }
+}
+
+/* ---------- 细滚动条：两栏各自滚动时不抢视觉 ---------- */
+.scroll-pane {
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-gutter: stable;
+}
+.scroll-pane::-webkit-scrollbar {
+  width: 10px;
+}
+.scroll-pane::-webkit-scrollbar-thumb {
+  background-color: rgba(120, 100, 70, 0.18);
+  border: 3px solid transparent;
+  background-clip: content-box;
+  border-radius: 99px;
+}
+.scroll-pane::-webkit-scrollbar-thumb:hover {
+  background-color: rgba(120, 100, 70, 0.34);
+}
+.scroll-pane::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+/* ---------- 入场编排：一次性错落淡入 ---------- */
+@keyframes riseIn {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+.rise-in {
+  animation: riseIn 420ms var(--ease-out-soft) both;
+}
+
+@keyframes drawerIn {
+  from {
+    opacity: 0;
+    transform: translateX(16px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+.drawer-in {
+  animation: drawerIn 220ms var(--ease-out-soft) both;
+}
+
+@keyframes cardIn {
+  from {
+    opacity: 0;
+    transform: translateY(4px) scale(0.99);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+.card-in {
+  animation: cardIn 180ms var(--ease-out-soft) both;
+}
+
+/* AI 流式输出的光标 */
+.caret::after {
+  content: "";
+  display: inline-block;
+  width: 2px;
+  height: 1em;
+  margin-left: 2px;
+  vertical-align: -0.12em;
+  background: var(--color-accent);
+  animation: blink 1s steps(2, start) infinite;
+}
+@keyframes blink {
+  50% {
+    opacity: 0;
+  }
+}
+
+/* 焦点可见性：键盘可达性硬要求 */
+:focus-visible {
+  outline: 2px solid var(--color-accent);
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.001ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.001ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+/* markdown 渲染（AI 回答 / 解析） */
+.prose-tight {
+  font-size: 14px;
+  line-height: 1.75;
+  color: var(--color-ink-soft);
+  /* 长串英文/URL 也必须在框内断开，避免把卡片顶宽 */
+  overflow-wrap: anywhere;
+  word-break: break-word;
+}
+.prose-tight > * + * {
+  margin-top: 0.65em;
+}
+.prose-tight strong {
+  color: var(--color-ink);
+  font-weight: 600;
+}
+.prose-tight ul,
+.prose-tight ol {
+  padding-left: 1.15em;
+  list-style: disc;
+}
+.prose-tight ol {
+  list-style: decimal;
+}
+/* 列表项之间留出呼吸，避免 1/2/3 挤成一坨 */
+.prose-tight li + li {
+  margin-top: 0.35em;
+}
+.prose-tight li > p {
+  margin: 0;
+}
+.prose-tight pre {
+  /* 模型偶尔仍会给整段代码块：允许折行，否则一长行就把内容顶出卡片 */
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  background: var(--color-paper-deep);
+  padding: 0.7em 0.9em;
+  border-radius: 6px;
+}
+.prose-tight pre code {
+  background: transparent;
+  padding: 0;
+}
+.prose-tight code {
+  font-family: var(--font-mono);
+  font-size: 0.92em;
+  background: var(--color-paper-deep);
+  padding: 0.1em 0.35em;
+  border-radius: 4px;
+}
+.prose-tight blockquote {
+  border-left: 2px solid var(--color-line);
+  padding-left: 0.8em;
+  color: var(--color-ink-mute);
+}
+.prose-tight h1,
+.prose-tight h2,
+.prose-tight h3 {
+  font-weight: 600;
+  color: var(--color-ink);
+  font-size: 1em;
+}
+

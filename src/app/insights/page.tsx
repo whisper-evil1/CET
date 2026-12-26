@@ -19,10 +19,15 @@ import { buildStudyPlan, DEFAULT_PLAN_DAYS } from "@/lib/study-plan";
 import { ANALYTICS_FONTS } from "@/components/admin-analytics-dark";
 import { STUDENT_DATA_CSS } from "@/components/charts/student-data-css";
 import { SiteHeader } from "@/components/site-header";
-import { AbilityRadar, BandMeter, TrendSwitch } from "@/components/charts/insight-charts";
+import {
+  AbilityRadar,
+  BandMeter,
+  StudyAgentPanel,
+  ToolAgentPanel,
+  TrendSwitch,
+} from "@/components/charts/lazy-charts";
 import { SdHead, SdPanel, SdStat } from "@/components/charts/sd-ui";
 import { CoreRing } from "@/components/charts/sd-gauge";
-import { StudyAgentPanel } from "@/components/charts/study-agent-panel";
 
 export const dynamic = "force-dynamic";
 
@@ -566,6 +571,11 @@ export default async function InsightsPage({
         {/* ---------- Agent 工作流：诊断 / 计划 / 建议 ---------- */}
         <section className="sd-mt">
           <StudyAgentPanel scope="insights" days={days} />
+        </section>
+
+        {/* ---------- 工具调用助手：Function Calling 自主调工具 + RAG 引用 ---------- */}
+        <section className="sd-mt" aria-label="工具调用与知识库检索">
+          <ToolAgentPanel scope="insights" />
         </section>
 
         <p className="sd-foot">

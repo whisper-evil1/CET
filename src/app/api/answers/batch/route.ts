@@ -67,21 +67,42 @@ export const POST = withApi(async (request: Request) => {
     };
   });
 
-  // 一次事务写完：要么整篇落库，要么一道都不落，不留半套成绩
+  // 一次事务写完：要么整篇落库，要么一道都不落，不留半套成绩。
+  // 覆盖式更新的同时保留 firstIsCorrect / redeemedAt（错题消化率口径）。
+  const existing = await prisma.answer.findMany({
+    where: { userId, questionId: { in: results.map((r) => r.questionId) } },
+    select: { questionId: true, isCorrect: true, attempts: true, redeemedAt: true, firstIsCorrect: true },
+  });
+  const prevMap = new Map(existing.map((e) => [e.questionId, e]));
   await prisma.$transaction(
-    results.map((result) =>
-      prisma.answer.upsert({
+    results.map((result) => {
+      const prev = prevMap.get(result.questionId);
+      if (!prev) {
+        return prisma.answer.create({
+          data: {
+            userId,
+            questionId: result.questionId,
+            choice: result.choice,
+            isCorrect: result.isCorrect,
+            viewedAnalysis: false,
+            attempts: 1,
+            firstIsCorrect: result.isCorrect,
+          },
+        });
+      }
+      // 消化口径：首答错误、本次改对才算（见 answers/route.ts 同名注释）
+      const redeemed =
+        prev.firstIsCorrect === false && !prev.isCorrect && result.isCorrect && !prev.redeemedAt;
+      return prisma.answer.update({
         where: { userId_questionId: { userId, questionId: result.questionId } },
-        create: {
-          userId,
-          questionId: result.questionId,
+        data: {
           choice: result.choice,
           isCorrect: result.isCorrect,
-          viewedAnalysis: false,
+          attempts: prev.attempts + 1,
+          ...(redeemed ? { redeemedAt: new Date() } : {}),
         },
-        update: { choice: result.choice, isCorrect: result.isCorrect },
-      }),
-    ),
+      });
+    }),
   );
 
   if (level) {

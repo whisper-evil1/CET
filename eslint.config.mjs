@@ -19,6 +19,11 @@ const eslintConfig = [
       ".build/**",
       "out/**",
       "build/**",
+      // 打包/构建输出：prod-artifacts 是 Next 产物目录（NEXT_DIST_DIR），
+      // 里面有压缩过的 JS chunk，扫进来只会把 lint 变成噪声源。
+      "prod-artifacts/**",
+      "public/**",
+      "data/**",
       "verify-out.txt",
       "next-env.d.ts",
     ],

@@ -1,0 +1,541 @@
+/*
+  自 globals.css 拆出 · nav-home.css
+  原文件第 1821–2354 行，顺序与层叠关系不变。
+  由 scripts 原样切分；色值与 @theme 完全一致的已改写为 var(--color-*)。
+  新增样式请放进对应功能文件，不要回写 globals.css。
+*/
+
+/* ================= v4 首页：导航液态玻璃框 + 自绘蓝色光标 ================= */
+
+/* ---------- 顶部导航：悬停时浮出一块液态透明玻璃框 ----------
+   做法与 .glass-card 同源（模糊 + 饱和 + 白色 sheen），但尺寸只有一行字高，
+   所以模糊半径降到 15px：再大就只剩一片白，看不出「透」。
+   玻璃画在 ::before 上、文字留在 .nav-label 里，两者分层，
+   否则半透明背景会把字压灰。 */
+.nav-glass {
+  position: relative;
+  isolation: isolate;
+  border-radius: 6px;
+  outline: none;
+}
+.nav-glass::before {
+  content: "";
+  position: absolute;
+  inset: 1px;
+  z-index: 0;
+  border-radius: inherit;
+  border: 1px solid rgba(255, 255, 255, 0);
+  background: linear-gradient(150deg, rgba(255, 255, 255, 0), rgba(255, 255, 255, 0));
+  opacity: 0;
+  transform: scale(0.68);
+  transform-origin: 50% 55%;
+  transition:
+    opacity 180ms ease,
+    transform 420ms var(--ease-out-soft),
+    background 260ms ease,
+    border-color 260ms ease,
+    box-shadow 260ms ease;
+  pointer-events: none;
+}
+.nav-glass > .nav-label {
+  position: relative;
+  z-index: 1;
+  transition: transform 340ms var(--ease-out-soft);
+}
+.nav-glass:hover::before,
+.nav-glass:focus-visible::before {
+  opacity: 1;
+  transform: scale(1);
+  border-color: rgba(166, 57, 43, 0.42);
+  background:
+    radial-gradient(130% 190% at 12% -80%, rgba(255, 255, 255, 0.94), rgba(255, 255, 255, 0) 58%),
+    radial-gradient(120% 160% at 98% 170%, rgba(166, 57, 43, 0.12), rgba(255, 255, 255, 0) 62%),
+    linear-gradient(160deg, rgba(166, 57, 43, 0.1), rgba(166, 57, 43, 0.04));
+  -webkit-backdrop-filter: blur(16px) saturate(175%);
+  backdrop-filter: blur(16px) saturate(175%);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.95),
+    inset 0 -1px 0 rgba(255, 255, 255, 0.35),
+    0 6px 14px -10px rgba(120, 40, 30, 0.3);
+}
+
+/* 一层横向掠过的高光：液态玻璃的「流」就靠它，没有它只是一块磨砂白。
+   只挂 ::after，不参与 backdrop-filter，成本极低。 */
+.nav-glass::after {
+  content: "";
+  position: absolute;
+  inset: 1px;
+  z-index: 0;
+  border-radius: inherit;
+  background: linear-gradient(
+    104deg,
+    rgba(255, 255, 255, 0) 38%,
+    rgba(255, 255, 255, 0.85) 50%,
+    rgba(255, 255, 255, 0) 62%
+  );
+  background-size: 260% 100%;
+  background-position: 132% 0;
+  opacity: 0;
+  pointer-events: none;
+}
+.nav-glass:hover::after,
+.nav-glass:focus-visible::after {
+  opacity: 1;
+  animation: navGlassSheen 2.6s ease-in-out 0.1s infinite;
+}
+@keyframes navGlassSheen {
+  0% {
+    background-position: 132% 0;
+  }
+  55%,
+  100% {
+    background-position: -32% 0;
+  }
+}
+.nav-glass:hover > .nav-label {
+  transform: translateY(-0.5px) scale(1.06);
+}
+.nav-glass:hover,
+.nav-glass:focus-visible {
+  color: var(--color-accent);
+}
+
+/* 当前页：常驻一块更淡的玻璃，比整块反白按钮轻，也不跟朱砂下划线打架 */
+.nav-glass--active::before {
+  opacity: 0.9;
+  transform: scale(1);
+  border-color: rgba(166, 57, 43, 0.2);
+  background: linear-gradient(160deg, rgba(166, 57, 43, 0.055), rgba(166, 57, 43, 0.02));
+  -webkit-backdrop-filter: blur(8px) saturate(150%);
+  backdrop-filter: blur(8px) saturate(150%);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.8);
+}
+.nav-glass--active:hover::before {
+  opacity: 1;
+}
+
+/* 老内核没有 backdrop-filter：退回高不透明白，保证字仍然清楚 */
+@supports not ((-webkit-backdrop-filter: blur(1px)) or (backdrop-filter: blur(1px))) {
+  .nav-glass:hover::before {
+    background: rgba(250, 243, 240, 0.97);
+  }
+  .nav-glass--active::before {
+    background: rgba(250, 243, 240, 0.92);
+  }
+}
+
+/* ---------- 全站自绘光标：朱砂红棕小圆点 ----------
+   用 var(--color-accent)（站点 accent）而不是通用蓝色：纸感 + 朱砂的版面上，蓝点像贴纸。
+   只有一个点、不画外圈；悬停可点目标时放大到 12px，按下缩到 6px 再弹回
+   （easing 带一点过冲，就是「弹一下」的手感）。
+   位置由 components/cursor-dot.tsx 的 pointermove 直接写入 transform，
+   这里只负责形态与三种状态。
+   组件挂在 app/layout.tsx，所以每个页面都跟着走。 */
+.cet-cursor-dot {
+  position: fixed;
+  left: 0;
+  top: 0;
+  z-index: 9999;
+  pointer-events: none;
+  opacity: 0;
+  width: 8px;
+  height: 8px;
+  margin: -4px 0 0 -4px;
+  border-radius: 50%;
+  background: var(--color-accent);
+  box-shadow:
+    0 0 0 1px rgba(255, 255, 255, 0.78),
+    0 3px 10px rgba(166, 57, 43, 0.35);
+  will-change: transform;
+  transition:
+    opacity 180ms ease,
+    width 220ms cubic-bezier(0.34, 1.56, 0.64, 1),
+    height 220ms cubic-bezier(0.34, 1.56, 0.64, 1),
+    margin 220ms cubic-bezier(0.34, 1.56, 0.64, 1),
+    background-color 200ms ease,
+    box-shadow 220ms ease;
+}
+.cet-cursor-dot[data-on="1"] {
+  opacity: 1;
+}
+/* 悬停可点目标：略微放大 + 光晕加深，形成「这块能按」的预判 */
+.cet-cursor-dot[data-hot="1"] {
+  width: 12px;
+  height: 12px;
+  margin: -6px 0 0 -6px;
+  background: #8f2f22;
+  box-shadow:
+    0 0 0 1px rgba(255, 255, 255, 0.85),
+    0 4px 14px rgba(166, 57, 43, 0.45);
+}
+/* 按下：缩到 6px，松开时靠同一条过冲缓动弹回 12px */
+.accent-cursor-down .cet-cursor-dot {
+  width: 6px;
+  height: 6px;
+  margin: -3px 0 0 -3px;
+  background: #7a281c;
+  transition-duration: 90ms;
+}
+
+/* 原生光标只在自绘光标真正启用时隐藏 —— 类名由组件的 effect 加上，
+   脚本没跑（禁用 JS、老内核）就完全不受影响。 */
+@media (hover: hover) and (pointer: fine) {
+  html.accent-cursor-on,
+  html.accent-cursor-on * {
+    cursor: none !important;
+  }
+
+  /* 文本输入区例外：插入点落在哪两个字符之间，只有 I-beam 说得清，
+     圆点替代不了。选择器特指度高于上面的 *，同带 !important 也能压住。
+     JS 侧同步隐藏圆点（components/cursor-dot.tsx 的 isTextEntry）。 */
+  html.accent-cursor-on textarea,
+  html.accent-cursor-on input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="color"]):not([type="file"]):not([type="submit"]):not([type="button"]):not([type="reset"]),
+  html.accent-cursor-on [contenteditable]:not([contenteditable="false"]) {
+    cursor: text !important;
+  }
+}
+/* 触屏/粗指针：装饰点永久隐身，原生触摸行为不变 */
+@media (hover: none), (pointer: coarse) {
+  .cet-cursor-dot {
+    display: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .nav-glass::before,
+  .nav-glass > .nav-label,
+  .cet-cursor-dot {
+    transition-duration: 1ms;
+  }
+  .nav-glass:hover > .nav-label {
+    transform: none;
+  }
+}
+
+/* ================= v5 首页「学习工具」玻璃卡 + 试卷库年份抽屉 ================= */
+
+/* 工具卡比通用 .glass-card 再白一点：
+   这些卡里是 12px 的小字，正落在环境光斑上，白度 0.26 时「收藏 N 条」会发灰。
+   0.34 起步仍然能透出色块，但正文对比回到 7:1 以上。
+   这里不写 backdrop-filter —— 小屏降级规则挂在 .glass-card 上，
+   若在这里另写一条 22px，手机端会被高优先级的本规则压住。 */
+.glass-card.tool-glass {
+  --glass-radius: 18px;
+  border-color: rgba(255, 255, 255, 0.86);
+  background:
+    radial-gradient(120% 80% at 106% -30%, rgba(255, 255, 255, 0.82), rgba(255, 255, 255, 0) 58%),
+    radial-gradient(88% 78% at 0% 108%, rgba(58, 95, 120, 0.05), rgba(255, 255, 255, 0) 76%),
+    radial-gradient(80% 70% at 100% 102%, rgba(166, 57, 43, 0.045), rgba(255, 255, 255, 0) 78%),
+    linear-gradient(155deg, rgba(255, 255, 255, 0.42), rgba(255, 255, 255, 0.16) 52%, rgba(255, 255, 255, 0.28));
+  transition:
+    transform 300ms var(--ease-out-soft),
+    border-color 260ms ease,
+    box-shadow 260ms ease;
+}
+.glass-card.tool-glass--sm {
+  --glass-radius: 16px;
+}
+/* 悬停：只把边缘提亮 + 抬 2px。玻璃上再叠一层彩色描边会脏，所以不用 accent 边 */
+.glass-card.tool-glass:hover,
+.glass-card.tool-glass:focus-visible {
+  transform: translateY(-2px);
+  border-color: rgba(255, 255, 255, 1);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 1),
+    inset 0 -1px 0 rgba(255, 255, 255, 0.42),
+    inset 0 0 0 1px rgba(255, 255, 255, 0.36),
+    0 4px 10px rgba(60, 48, 40, 0.06),
+    0 30px 54px -30px rgba(60, 48, 40, 0.5);
+}
+/* 图标块：页签色保留，盖一层白 sheen —— 实色方块摆在玻璃里像贴纸 */
+.glass-card .tile-jade,
+.glass-card .tile-amber,
+.glass-card .tile-indigo,
+.glass-card .tile-rose,
+.glass-card .tile-sky {
+  background-image: linear-gradient(156deg, rgba(255, 255, 255, 0.72), rgba(255, 255, 255, 0.16));
+  border-color: rgba(255, 255, 255, 0.66);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.85);
+}
+/* 玻璃里的进度轨：暖灰轨道在玻璃上会浮，压成刻线 */
+.glass-card .bg-line-soft {
+  background: rgba(60, 48, 40, 0.09);
+}
+
+/* ---------- 试卷库：年份抽屉 ----------
+   <details> 只能做「开」的动画（关的时候内容直接从渲染树里消失），
+   所以改成受控展开：grid-template-rows 0fr → 1fr，高度自然过渡，
+   开合都顺；内容再叠一点上移，读起来像从柜子里抽出来。 */
+.year-drawer {
+  --glass-radius: 18px;
+  padding: 2px;
+  transition:
+    border-color 260ms ease,
+    box-shadow 260ms ease;
+}
+.year-drawer[data-open="1"] {
+  border-color: rgba(255, 255, 255, 0.95);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 1),
+    inset 0 -1px 0 rgba(255, 255, 255, 0.4),
+    0 3px 8px rgba(60, 48, 40, 0.05),
+    0 28px 52px -30px rgba(60, 48, 40, 0.48);
+}
+.year-drawer__body {
+  display: grid;
+  grid-template-rows: 0fr;
+  opacity: 0;
+  transition:
+    grid-template-rows 440ms cubic-bezier(0.22, 1, 0.36, 1),
+    opacity 240ms ease;
+}
+.year-drawer[data-open="1"] .year-drawer__body {
+  grid-template-rows: 1fr;
+  opacity: 1;
+}
+.year-drawer__clip {
+  overflow: hidden;
+}
+.year-drawer__slide {
+  transform: translateY(-8px);
+  transition: transform 440ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+.year-drawer[data-open="1"] .year-drawer__slide {
+  transform: translateY(0);
+}
+/* 抽屉里每一套卷：凹槽而不是玻璃卡 —— 卡里嵌卡再开一层 backdrop-filter，
+   手机上一个年份展开十几套就会掉帧 */
+.paper-chip {
+  border-radius: 13px;
+  background: rgba(255, 255, 255, 0.4);
+  box-shadow:
+    inset 0 1px 3px rgba(60, 48, 40, 0.06),
+    inset 0 0 0 1px rgba(255, 255, 255, 0.55);
+  transition:
+    background-color 200ms ease,
+    box-shadow 200ms ease,
+    transform 200ms ease;
+}
+.paper-chip:hover {
+  background: rgba(255, 255, 255, 0.66);
+  box-shadow:
+    inset 0 1px 2px rgba(60, 48, 40, 0.05),
+    inset 0 0 0 1px rgba(255, 255, 255, 0.85),
+    0 8px 18px -14px rgba(60, 48, 40, 0.4);
+  transform: translateY(-1px);
+}
+.year-drawer__toggle:focus-visible {
+  outline: 2px solid rgba(166, 57, 43, 0.4);
+  outline-offset: -1px;
+  border-radius: 14px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .glass-card.tool-glass:hover,
+  .glass-card.tool-glass:focus-visible,
+  .paper-chip:hover {
+    transform: none;
+  }
+  .year-drawer__body,
+  .year-drawer__slide {
+    transition-duration: 1ms;
+  }
+}
+
+/* ==================================================================
+   v6 页面切换过渡
+   ------------------------------------------------------------------
+   目标：点导航后「翻页」而不是「白闪重载」。
+   两层动作，都很轻：
+     1) 顶部一道 2px 朱砂线，沿 x 轴从 0 拉到 100% 再淡出（300ms）；
+     2) 正文整体 opacity 0.55 → 1 浮上来（260ms），关键帧在
+        html.page-turning body 上，不额外包一层 div。
+
+   为什么正文只动 opacity：
+     .glass-scope::before 是 position:fixed。祖先一旦有 transform/filter/
+     will-change，fixed 的包含块就从视口降级成那个祖先，光斑会整块跳位。
+     opacity 只建层叠上下文，不改包含块，是这里唯一安全的选择。
+
+   为什么用 animation：transition 要「先写初始态、下一帧撤掉」，
+   中途会闪一帧更暗的状态；animation 每次靠 remove→reflow→add 稳定重播。
+
+   注意不要放进 @layer：老内核会整块丢弃（见 layout.tsx 的 LEGACY_CSS_PROBE）。
+   ================================================================== */
+
+.page-transition {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 2px;
+  z-index: 9500;
+  pointer-events: none;
+  overflow: hidden;
+}
+
+.page-transition__bar {
+  display: block;
+  height: 100%;
+  width: 100%;
+  transform-origin: 0 50%;
+  background: linear-gradient(
+    90deg,
+    rgba(166, 57, 43, 0) 0%,
+    rgba(166, 57, 43, 0.85) 42%,
+    rgba(192, 123, 114, 0.95) 72%,
+    rgba(166, 57, 43, 0.2) 100%
+  );
+  box-shadow: 0 0 10px rgba(166, 57, 43, 0.4);
+}
+
+.page-transition[data-phase="enter"] .page-transition__bar {
+  animation: pageBarSweep 300ms var(--ease-out-soft) both;
+}
+
+@keyframes pageBarSweep {
+  0% {
+    transform: scaleX(0);
+    opacity: 1;
+  }
+  55% {
+    transform: scaleX(1);
+    opacity: 1;
+  }
+  100% {
+    transform: scaleX(1);
+    opacity: 0;
+  }
+}
+
+/* 正文浮现。选择器直指 body：不新增包裹 div，也就不动任何页面的布局结构。 */
+html.page-turning body {
+  animation: pageBodyRise 260ms var(--ease-out-soft) both;
+}
+
+@keyframes pageBodyRise {
+  0% {
+    opacity: 0.55;
+  }
+  100% {
+    opacity: 1;
+  }
+}
+
+/* 减少动态偏好：过渡层整段不播（组件侧也已在 matchMedia 里跳过，
+   这里兜住「改了系统设置但组件已挂载」的情况） */
+@media (prefers-reduced-motion: reduce) {
+  .page-transition,
+  html.page-turning body {
+    animation: none !important;
+    display: none !important;
+  }
+}
+
+/* ---------- 导航看门狗（components/nav-watchdog.tsx） ----------
+   站内点击后立刻亮起的细进度条与状态胶囊：服务休眠时让用户知道点击生效，
+   同时盖住 RSC 请求挂起那几秒没有任何反馈的空窗。 */
+.nav-watch__bar {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 2px;
+  z-index: 9600;
+  pointer-events: none;
+  overflow: hidden;
+}
+.nav-watch__bar::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: -42%;
+  width: 42%;
+  background: linear-gradient(
+    90deg,
+    rgba(166, 57, 43, 0),
+    rgba(166, 57, 43, 0.85) 45%,
+    rgba(192, 123, 114, 0.95) 70%,
+    rgba(166, 57, 43, 0)
+  );
+  box-shadow: 0 0 10px rgba(166, 57, 43, 0.35);
+  animation: navWatchSlide 1.1s linear infinite;
+}
+@keyframes navWatchSlide {
+  0% {
+    left: -42%;
+  }
+  100% {
+    left: 102%;
+  }
+}
+.nav-watch__pill {
+  position: fixed;
+  top: 14px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 9600;
+  pointer-events: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  max-width: calc(100vw - 32px);
+  padding: 6px 14px;
+  border: 1px solid rgba(166, 57, 43, 0.26);
+  border-radius: 999px;
+  background: rgba(250, 248, 243, 0.95);
+  color: #7c2c18;
+  font-size: 12.5px;
+  line-height: 1.3;
+  white-space: nowrap;
+  overflow: hidden;
+  box-shadow: 0 8px 22px -14px rgba(23, 24, 26, 0.55);
+  /* 延迟 160ms 淡入：正常 SPA 导航在 300ms 内完成时不会闪出胶囊，
+     真正卡住时（服务休眠）仍能很快给到「正在打开…」的反馈。 */
+  opacity: 0;
+  animation: navWatchIn 0.18s ease-out 160ms both;
+}
+.nav-watch__pill i {
+  flex: none;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--color-accent);
+  animation: navWatchPulse 1s ease-in-out infinite;
+}
+@keyframes navWatchIn {
+  from {
+    opacity: 0;
+    transform: translate(-50%, -6px);
+  }
+  to {
+    opacity: 1;
+    transform: translate(-50%, 0);
+  }
+}
+@keyframes navWatchPulse {
+  0%,
+  100% {
+    opacity: 0.35;
+    transform: scale(0.8);
+  }
+  50% {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .nav-watch__bar::after,
+  .nav-watch__pill,
+  .nav-watch__pill i {
+    animation: none;
+  }
+  .nav-watch__pill {
+    opacity: 1;
+  }
+  .nav-watch__bar::after {
+    left: 0;
+    width: 100%;
+  }
+}
+

@@ -18,6 +18,16 @@ type Props = {
 
 type ChatMessage = { role: "user" | "assistant"; content: string };
 
+/** 服务端 RAG 检索返回的引用卡片（真题解析） */
+type RagRefLite = {
+  ref: string;
+  id: string;
+  title: string;
+  snippet: string;
+  score: number;
+  href: string;
+};
+
 /**
  * 给异步迭代器加「不依赖底层实现」的超时。
  *
@@ -126,6 +136,8 @@ function describeCloudError(error: unknown): string {
 
 export function AiDrawer({ questionId, quickPrompts, onClose }: Props) {
   const [messages, setMessages] = useState<ChatMessage[]>([]);
+  // 知识库引用（RAG）：随 ai-context 一起返回，展示在抽屉底部
+  const [refs, setRefs] = useState<RagRefLite[]>([]);
   const [input, setInput] = useState("");
   const [streaming, setStreaming] = useState(false);
   const [mode, setMode] = useState<"live" | "mock" | null>(null);
@@ -156,9 +168,14 @@ export function AiDrawer({ questionId, quickPrompts, onClose }: Props) {
       try {
         const res = await fetch(withSharecode(`/api/questions/${questionId}/ai-context`), { cache: "no-store" });
         if (res.ok) {
-          const json = (await res.json()) as { data?: { systemPrompt?: string } };
+          const json = (await res.json()) as {
+            data?: { systemPrompt?: string; refs?: RagRefLite[] };
+          };
           if (!cancelled && json.data?.systemPrompt) {
             systemPromptRef.current = json.data.systemPrompt;
+          }
+          if (!cancelled && Array.isArray(json.data?.refs)) {
+            setRefs(json.data.refs);
           }
         }
       } catch {
@@ -400,6 +417,34 @@ export function AiDrawer({ questionId, quickPrompts, onClose }: Props) {
             </li>
           ))}
         </ul>
+
+        {refs.length > 0 && (
+          <details className="mt-4 rounded-[10px] border border-line bg-paper px-3 py-2">
+            <summary className="cursor-pointer select-none text-[11.5px] text-ink-mute">
+              知识库引用 · {refs.length} 条真题解析（RAG 检索）
+            </summary>
+            <ul className="mt-2 space-y-2">
+              {refs.map((r) => (
+                <li key={r.id} className="text-[11.5px] leading-[1.7] text-ink-soft">
+                  <a
+                    href={withSharecode(r.href)}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="mr-1 inline-block rounded-[4px] border border-accent/30 bg-accent-soft px-1 font-mono text-[10px] text-accent transition-colors hover:border-accent/60"
+                    title="打开这道真题"
+                  >
+                    {r.ref}
+                  </a>
+                  <span className="text-ink">{r.title}</span>
+                  <span className="mt-0.5 block text-[11px] leading-[1.65] text-ink-mute">{r.snippet}</span>
+                </li>
+              ))}
+            </ul>
+            <p className="mt-2 text-[10.5px] leading-[1.6] text-ink-mute">
+              以上为站内同题型 / 相近考点的真题解析，已随上下文一起提供给 AI，回答中会用 [R1] 这样的编号引用。
+            </p>
+          </details>
+        )}
 
         {error && (
           <p className="mt-3 rounded-[8px] border border-line bg-paper px-3 py-2 text-[12px] text-wrong">

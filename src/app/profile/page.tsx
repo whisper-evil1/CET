@@ -4,6 +4,7 @@ import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { getAdminEmails } from "@/lib/admin";
 import { loadProfileInsights } from "@/lib/insights";
+import { peekQuota, planOf, surfaceLabel, PLANS, type QuotaSurface } from "@/lib/plan";
 import { SiteHeader } from "@/components/site-header";
 import { LogoutButton } from "@/components/logout-button";
 import { AccountSecurity } from "@/components/account-security";
@@ -27,7 +28,7 @@ export default async function ProfilePage() {
   const [user, insight] = await Promise.all([
     prisma.user.findUnique({
       where: { id: userId },
-      select: { email: true, phone: true, passwordSet: true, name: true, createdAt: true },
+      select: { email: true, phone: true, passwordSet: true, name: true, createdAt: true, plan: true, planExpiresAt: true },
     }),
     loadProfileInsights(userId),
   ]);
@@ -44,6 +45,11 @@ export default async function ProfilePage() {
    * 判断放在取数之后：还没确定是不是管理员就跳，会把学生也提前踢走。
    */
   if (isAdmin) redirect("/admin/account");
+
+  const plan = planOf(user?.plan, user?.planExpiresAt);
+  // 与 PLANS 同源枚举：新增配额入口（如 word_image）自动进额度卡
+  const SURFACES = Object.keys(PLANS.free.limits) as QuotaSurface[];
+  const quotas = await Promise.all(SURFACES.map((s) => peekQuota(userId, s)));
 
   const wrong = insight.answered - insight.correct;
   const typeRows = insight.byType.slice(0, 8).map((t) => ({
@@ -85,6 +91,58 @@ export default async function ProfilePage() {
               </Link>
             )}
             <LogoutButton />
+          </div>
+        </section>
+
+        {/* 套餐与今日 AI 用量：商业闭环的用户可见面 */}
+        <section className="mt-6 rounded-[16px] border border-line bg-card px-5 py-5">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h2 className="text-[15px] font-semibold text-ink">
+                当前套餐 · {plan.name}
+                {plan.id !== "free" && user?.planExpiresAt ? (
+                  <span className="ml-2 text-[12px] font-normal text-ink-mute">
+                    有效期至 {user.planExpiresAt.toISOString().slice(0, 10)}
+                  </span>
+                ) : null}
+              </h2>
+              <p className="mt-1 text-[12px] text-ink-mute">
+                真题 / 错题本 / 词库始终不限量；下列为 AI 生成类入口的今日剩余次数（UTC+8 自然日重置）。
+              </p>
+            </div>
+            <Link
+              href="/plans"
+              className="rounded-full border border-line px-3.5 py-1.5 text-[12px] text-ink-soft transition hover:border-accent hover:text-accent"
+            >
+              查看版本与定价 →
+            </Link>
+          </div>
+          <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-4">
+            {quotas.map((q) => {
+              const unlimited = q.unlimited;
+              const remaining = unlimited ? null : Math.max(0, q.limit - q.used);
+              const ratio = unlimited || q.limit <= 0 ? null : Math.min(100, Math.round((q.used / q.limit) * 100));
+              return (
+                <div key={q.surface} className="rounded-[12px] border border-line px-3.5 py-3">
+                  <p className="text-[11.5px] text-ink-mute">{surfaceLabel(q.surface)}</p>
+                  <p className="mt-1 text-[18px] font-semibold text-ink">
+                    {unlimited ? "不限" : `${remaining}`}
+                    {!unlimited && (
+                      <span className="ml-1 text-[12px] font-normal text-ink-mute">/ {q.limit} 次</span>
+                    )}
+                  </p>
+                  <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-line">
+                    <div
+                      className="h-full rounded-full bg-accent"
+                      style={{ width: unlimited ? "100%" : `${ratio ?? 0}%` }}
+                    />
+                  </div>
+                  {!unlimited && (
+                    <p className="mt-1.5 text-[11px] text-ink-mute">今日已用 {q.used}</p>
+                  )}
+                </div>
+              );
+            })}
           </div>
         </section>
 

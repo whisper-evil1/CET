@@ -1,0 +1,34 @@
+# 阅见 CET Reader 0.1.0 交付验收（上线版）
+
+## 一、交付项逐项门禁
+
+| 项 | 结果 | 说明 |
+|---|---|---|
+| 可执行·应用打包 | PASS | 可执行文件 4.53MB | MD5 9acdbb25... | MD5 一致 |
+| 服务·生产启动器 | PASS | 运行服务 81.35KB | MD5 3cd1049e... | MD5 一致 |
+| 服务·包描述 | PASS | 运行服务 3.33KB | MD5 d6585497... | MD5 一致 |
+| 文档·效果实测报告 | PASS | 文档 5.56KB | MD5 f48a3c3e... | MD5 一致 |
+| 文档·商业闭环测算 | PASS | 文档 5.21KB | MD5 b27c5303... | MD5 一致 |
+| 数据·数据库结构 | PASS | 数据与配置 21.76KB | MD5 8c685377... | MD5 一致 |
+| 数据·环境变量样例 | PASS | 数据与配置 7.71KB | MD5 8b3cc999... | MD5 一致 |
+| 数据·构建指纹 | PASS | 数据与配置 16B | MD5 03906731... | MD5 一致 |
+
+## 二、版本矩阵对账
+
+| 维度 | 结果 | 说明 |
+|---|---|---|
+| 版本·app | PASS | expected=actual=0.1.0 |
+| 版本·web | PASS | expected=actual=2fbbea45fe4813c2 |
+| 版本·backend | PASS | expected=actual=0.1.0 |
+| 版本·api | PASS | expected=actual=v1 |
+
+## 三、四维覆盖
+
+- 可执行文件(executable): 已覆盖
+- 运行服务(service): 已覆盖
+- 文档(doc): 已覆盖
+- 数据与配置(data): 已覆盖
+
+## 四、结论
+
+`[SUMMARY] PASS 12 / FAIL 0 / WAIVED 0`

@@ -1,0 +1,1115 @@
+/*
+  自 globals.css 拆出 · login.css
+  原文件第 3812–4919 行，顺序与层叠关系不变。
+  由 scripts 原样切分；色值与 @theme 完全一致的已改写为 var(--color-*)。
+  新增样式请放进对应功能文件，不要回写 globals.css。
+*/
+
+/* ============================================================
+   登录页 · 液态玻璃 + 红褐星屑（2026-12-17）
+   ------------------------------------------------------------
+   只服务登录/注册/验证码这一页，全部挂 `.auth-*` 命名：
+   - 左栏：纸底叠一点暖色光晕 + 闪烁的红褐小星 + 指针划过的流星拖尾
+   - 右栏：暖色光晕上浮一张透明视窗玻璃卡（blur + saturate + 高光边）
+   - 容器内的输入框统一压成玻璃输入（unlayered 规则优先级高于
+     Tailwind 的 @layer utilities，所以这里能直接收口，不必逐个文件加类）
+   ============================================================ */
+
+/* ---------- 左栏舞台 ---------- */
+.auth-stage {
+  position: relative;
+  overflow: hidden;
+  background:
+    radial-gradient(52% 44% at 72% 28%, rgba(190, 98, 70, 0.1), transparent 72%),
+    radial-gradient(46% 42% at 18% 80%, rgba(224, 176, 110, 0.13), transparent 72%),
+    var(--color-paper);
+}
+
+.auth-stage > .auth-content {
+  position: relative;
+  z-index: 3;
+  /* 让透明区域把指针让给下方的单词银河：只有真正可点的标语按钮接管事件 */
+  pointer-events: none;
+}
+
+.auth-stage > .auth-content button {
+  pointer-events: auto;
+}
+
+/* 全屏星层：固定在视口，压在左右两栏底色之上、内容与玻璃卡之下；
+   右栏的星星会被液态玻璃卡 blur 成柔化的星斑（被蒙住一点的效果） */
+.auth-stars {
+  position: fixed;
+  inset: 0;
+  z-index: 1;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+/* 右栏玻璃上的一层星星：盖在玻璃卡上面（z 6），整体半透明 + 轻微柔化，
+   看起来像星星嵌在磨砂玻璃里被蒙住一点 */
+.auth-stars-glass {
+  z-index: 6;
+  opacity: 0.52;
+  filter: blur(0.3px);
+  clip-path: inset(0 0 0 50%);
+  -webkit-mask-image: linear-gradient(90deg, transparent 0%, #000 14%, #000 100%);
+  mask-image: linear-gradient(90deg, transparent 0%, #000 14%, #000 100%);
+}
+
+@media (max-width: 767px) {
+  .auth-stars-glass {
+    display: none;
+  }
+}
+
+/* 划过的流星单独一层，压在玻璃卡上面，双击从整屏划过时看得清 */
+.auth-shoots {
+  position: fixed;
+  inset: 0;
+  z-index: 4;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.auth-star {
+  position: absolute;
+  width: var(--sz, 2px);
+  height: var(--sz, 2px);
+  color: var(--c, var(--color-accent));
+  opacity: 0;
+  /* 外层只负责原地闪烁；刷新换位时的淡入交给内层，两套动画不抢同一个属性 */
+  animation: authTwinkle var(--dur, 4s) ease-in-out var(--delay, 0s) infinite;
+  will-change: opacity, transform;
+}
+
+.auth-star-core {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border-radius: 50%;
+  background: currentColor;
+  animation: authStarIn 0.8s ease-out both;
+}
+
+@keyframes authStarIn {
+  from {
+    opacity: 0;
+    transform: scale(0.35);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+.auth-star[data-k="dot"] .auth-star-core {
+  box-shadow: 0 0 6px 0 rgba(180, 78, 58, 0.38);
+}
+
+/* 四角星：用 clip-path 裁一个十字星，免图片 */
+.auth-star[data-k="cross"] .auth-star-core {
+  border-radius: 0;
+  clip-path: polygon(50% 0%, 61% 39%, 100% 50%, 61% 61%, 50% 100%, 39% 61%, 0% 50%, 39% 39%);
+}
+
+@keyframes authTwinkle {
+  0%,
+  100% {
+    opacity: 0.14;
+    transform: scale(0.76);
+  }
+  38% {
+    opacity: 0.95;
+    transform: scale(1.16);
+  }
+  58% {
+    opacity: 0.42;
+    transform: scale(0.92);
+  }
+  74% {
+    opacity: 0.8;
+    transform: scale(1.06);
+  }
+}
+
+/* 自动划过的浅色流星：一道细长的暖白渐隐光线，朝右下斜落 */
+.auth-shoot {
+  position: absolute;
+  height: 1.5px;
+  border-radius: 999px;
+  background: linear-gradient(
+    90deg,
+    rgba(255, 250, 244, 0) 0%,
+    rgba(250, 232, 214, 0.28) 45%,
+    rgba(255, 246, 236, 0.72) 88%,
+    rgba(255, 252, 246, 0.9) 100%
+  );
+  filter: drop-shadow(0 0 5px rgba(236, 178, 146, 0.4));
+  opacity: 0;
+  transform-origin: 50% 50%;
+  transform: rotate(30deg);
+  animation: authShoot var(--sd, 1500ms) cubic-bezier(0.18, 0.6, 0.35, 1) both;
+  will-change: transform, opacity;
+  pointer-events: none;
+}
+
+@keyframes authShoot {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, 0, 0) rotate(30deg) scaleX(0.4);
+  }
+  12% {
+    opacity: 0.9;
+  }
+  70% {
+    opacity: 0.75;
+  }
+  100% {
+    opacity: 0;
+    transform: translate3d(var(--tx, 220px), var(--ty, 110px), 0) rotate(30deg) scaleX(1);
+  }
+}
+
+.auth-meteor {
+  position: fixed;
+  inset: 0;
+  z-index: 2;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+
+/* 左栏底部的特性标签：玻璃小胶囊 */
+.auth-tag {
+  display: inline-flex;
+  align-items: center;
+  padding: 5px 11px;
+  border-radius: 999px;
+  font-size: 11.5px;
+  line-height: 1.2;
+  color: var(--color-ink-soft);
+  background: linear-gradient(160deg, rgba(255, 255, 255, 0.62), rgba(255, 250, 244, 0.34));
+  border: 1px solid rgba(255, 255, 255, 0.72);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.85),
+    0 6px 16px -12px rgba(88, 42, 28, 0.35),
+    0 0 0 1px rgba(166, 57, 43, 0.07);
+  -webkit-backdrop-filter: blur(13px) saturate(155%);
+  backdrop-filter: blur(13px) saturate(155%);
+}
+
+/* ---------- 右栏：暖色光晕 + 玻璃卡 ---------- */
+.auth-right {
+  position: relative;
+  overflow: hidden;
+  background:
+    radial-gradient(56% 46% at 80% 10%, rgba(190, 96, 68, 0.16), transparent 72%),
+    radial-gradient(52% 44% at 14% 90%, rgba(216, 162, 100, 0.16), transparent 72%),
+    linear-gradient(180deg, #fbf9f5 0%, #f7f2ea 100%);
+}
+
+/* 右栏容器：玻璃卡 + 卡片下方的演示链接，整体垂直居中 */
+.auth-login-stack {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  width: 100%;
+  max-width: 400px;
+}
+
+.auth-card {
+  position: relative;
+  z-index: 5;
+  width: 100%;
+  max-width: 400px;
+  padding: 22px 24px;
+  border-radius: 28px;
+  background: linear-gradient(
+    155deg,
+    rgba(255, 255, 255, 0.72) 0%,
+    rgba(255, 250, 244, 0.46) 48%,
+    rgba(255, 243, 234, 0.42) 100%
+  );
+  border: 1px solid rgba(166, 57, 43, 0.14);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.92),
+    inset 0 -1px 0 rgba(255, 255, 255, 0.35),
+    0 1px 2px rgba(60, 36, 24, 0.05),
+    0 26px 64px -30px rgba(88, 42, 28, 0.36),
+    0 8px 24px -14px rgba(166, 57, 43, 0.14);
+  -webkit-backdrop-filter: blur(26px) saturate(175%);
+  backdrop-filter: blur(26px) saturate(175%);
+}
+
+/* 顶部斜向镜面高光，压在内容下面不洗白文字 */
+.auth-card::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  background: linear-gradient(
+    118deg,
+    rgba(255, 255, 255, 0.6) 0%,
+    rgba(255, 255, 255, 0) 30%,
+    rgba(255, 255, 255, 0) 68%,
+    rgba(255, 255, 255, 0.26) 100%
+  );
+}
+
+.auth-card > * {
+  position: relative;
+  z-index: 1;
+}
+
+/* ---------- 登录/注册/验证码 分段切换（苹果式弹簧滑块） ---------- */
+/* 登录 / 验证码两段（注册入口移到卡片下方文字链接，页签栏只留进门方式） */
+.auth-seg {
+  position: relative;
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  padding: 4px;
+  border-radius: 999px;
+  background: linear-gradient(170deg, rgba(255, 255, 255, 0.58), rgba(255, 248, 240, 0.32));
+  border: 1px solid rgba(255, 255, 255, 0.78);
+  box-shadow:
+    inset 0 1px 3px rgba(88, 42, 28, 0.08),
+    inset 0 0 0 1px rgba(166, 57, 43, 0.07),
+    0 6px 18px -14px rgba(88, 42, 28, 0.32);
+  -webkit-backdrop-filter: blur(16px) saturate(165%);
+  backdrop-filter: blur(16px) saturate(165%);
+}
+
+.auth-seg-thumb {
+  position: absolute;
+  top: 4px;
+  bottom: 4px;
+  left: 4px;
+  width: calc((100% - 8px) / 2);
+  border-radius: 999px;
+  background: linear-gradient(168deg, rgba(255, 255, 255, 0.92) 0%, rgba(255, 247, 240, 0.7) 55%, rgba(250, 232, 220, 0.66) 100%);
+  border: 1px solid rgba(166, 57, 43, 0.22);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.95),
+    inset 0 -6px 12px -8px rgba(166, 57, 43, 0.25),
+    0 6px 14px -8px rgba(110, 52, 32, 0.35);
+  transition: transform 0.5s cubic-bezier(0.3, 1.28, 0.42, 1);
+  will-change: transform;
+}
+
+.auth-seg[data-index="1"] .auth-seg-thumb {
+  transform: translateX(100%);
+}
+
+.auth-seg[data-index="2"] .auth-seg-thumb {
+  transform: translateX(200%);
+}
+
+.auth-seg-btn {
+  position: relative;
+  z-index: 1;
+  padding: 7px 0;
+  border-radius: 999px;
+  font-size: 12.5px;
+  color: var(--color-ink-soft);
+  background: transparent;
+  cursor: pointer;
+  transition: color 0.28s ease;
+}
+
+.auth-seg-btn:hover {
+  color: var(--color-ink);
+}
+
+.auth-seg-btn.is-on {
+  color: var(--color-accent);
+  font-weight: 500;
+}
+
+.auth-seg-btn:focus-visible {
+  outline: 2px solid var(--color-accent);
+  outline-offset: 2px;
+}
+
+/* 表单区域切换：淡入 + 轻微上浮，不抢夺注意力；固定最小高度，
+   登录 / 注册 / 验证码三个页签切换时玻璃卡尺寸不跳 */
+.auth-pane {
+  min-height: 362px;
+  animation: authPaneIn 0.34s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+@keyframes authPaneIn {
+  from {
+    opacity: 0;
+    transform: translateY(7px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+/* ---------- 演示账号：收在登录卡底部，用一条细分隔线与表单隔开 ---------- */
+.auth-demo-under {
+  width: 100%;
+  margin-top: 16px;
+  padding: 14px 2px 0;
+  border-top: 1px solid rgba(166, 57, 43, 0.12);
+}
+
+/* 注册 / 验证码页签：只隐藏内容，保留占位，让整叠高度不变、卡片不上下跳 */
+.auth-demo-under.is-hidden {
+  visibility: hidden;
+  pointer-events: none;
+}
+
+.auth-demo-link {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 5px;
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: pointer;
+  font-size: 11.5px;
+  line-height: 1.5;
+  color: var(--color-ink-soft);
+  transition:
+    color 0.2s ease,
+    opacity 0.2s ease;
+}
+
+.auth-demo-link > span:first-child {
+  color: var(--color-accent);
+  text-decoration: underline;
+  text-decoration-color: rgba(166, 57, 43, 0.32);
+  text-decoration-thickness: 1px;
+  text-underline-offset: 4px;
+  transition: text-decoration-color 0.22s ease;
+}
+
+.auth-demo-link:hover:not(:disabled) > span:first-child,
+.auth-demo-link:focus-visible > span:first-child {
+  text-decoration-color: var(--color-accent);
+}
+
+.auth-demo-link-mail {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 9.5px;
+  color: var(--color-ink-mute);
+}
+
+.auth-demo-link-arrow {
+  display: inline-block;
+  color: var(--color-accent);
+  transition: transform 0.22s cubic-bezier(0.22, 0.8, 0.3, 1);
+}
+
+.auth-demo-link:hover:not(:disabled) .auth-demo-link-arrow {
+  transform: translateX(3px);
+}
+
+.auth-demo-link:disabled {
+  cursor: default;
+  opacity: 0.55;
+}
+
+.auth-demo-link:focus-visible {
+  outline: 2px solid var(--color-accent);
+  outline-offset: 3px;
+  border-radius: 3px;
+}
+
+/* ---------- 深色玻璃按钮（主提交 / 演示进入） ---------- */
+.auth-btn-dark {
+  background: linear-gradient(180deg, rgba(36, 36, 40, 0.92), rgba(17, 17, 19, 0.95));
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.24),
+    inset 0 -8px 14px -10px rgba(0, 0, 0, 0.55),
+    0 8px 20px -12px rgba(24, 16, 12, 0.55);
+  -webkit-backdrop-filter: blur(10px) saturate(150%);
+  backdrop-filter: blur(10px) saturate(150%);
+  transition:
+    transform 0.18s ease,
+    opacity 0.2s ease,
+    box-shadow 0.22s ease;
+}
+
+.auth-btn-dark:hover:not(:disabled) {
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.3),
+    inset 0 -8px 14px -10px rgba(0, 0, 0, 0.5),
+    0 12px 26px -12px rgba(166, 57, 43, 0.42);
+}
+
+.auth-btn-dark:active:not(:disabled) {
+  transform: scale(0.985);
+}
+
+/* 小号玻璃按钮（获取验证码等） */
+.auth-chip-btn {
+  border-radius: 12px;
+  background: linear-gradient(165deg, rgba(255, 255, 255, 0.66), rgba(255, 248, 240, 0.38));
+  border: 1px solid rgba(255, 255, 255, 0.8);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.9),
+    0 0 0 1px rgba(166, 57, 43, 0.1),
+    0 6px 14px -12px rgba(88, 42, 28, 0.4);
+  -webkit-backdrop-filter: blur(14px) saturate(150%);
+  backdrop-filter: blur(14px) saturate(150%);
+}
+
+/* ---------- 玻璃输入框（统一收口登录页内所有文本输入） ---------- */
+.auth-card input:not([type="checkbox"]):not([type="radio"]) {
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.55);
+  border: 1px solid rgba(120, 90, 70, 0.18);
+  box-shadow:
+    inset 0 1px 2px rgba(60, 36, 24, 0.06),
+    0 1px 0 rgba(255, 255, 255, 0.65);
+  -webkit-backdrop-filter: blur(12px) saturate(150%);
+  backdrop-filter: blur(12px) saturate(150%);
+  transition:
+    border-color 0.2s ease,
+    box-shadow 0.2s ease,
+    background-color 0.2s ease;
+}
+
+.auth-card input:not([type="checkbox"]):not([type="radio"])::placeholder {
+  color: rgba(106, 108, 113, 0.62);
+}
+
+.auth-card input:not([type="checkbox"]):not([type="radio"]):focus {
+  outline: none;
+  background: rgba(255, 255, 255, 0.8);
+  border-color: rgba(166, 57, 43, 0.5);
+  box-shadow:
+    0 0 0 4px rgba(166, 57, 43, 0.12),
+    inset 0 1px 2px rgba(60, 36, 24, 0.04);
+}
+
+/* 错误提示也走一点玻璃感 */
+.auth-card .bg-wrong-soft {
+  border-radius: 10px;
+  border: 1px solid rgba(166, 57, 43, 0.2);
+  background: rgba(248, 233, 230, 0.72);
+  -webkit-backdrop-filter: blur(8px);
+  backdrop-filter: blur(8px);
+}
+
+@media (max-width: 640px) {
+  .auth-card {
+    max-width: 100%;
+    padding: 20px 18px 20px;
+    border-radius: 24px;
+  }
+  /* 窄屏单列时登录页签换行最多，以它的高度为基准锁死三页签 */
+  .auth-pane {
+    min-height: 392px;
+  }
+}
+
+/* 左栏主标语开关（HeroTagline）：默认英文，点一下切中文。
+   整块可点：悬停时每行文字下沿扫出一道暖色细线提示可交互，
+   切换语言时两行错峰淡入上浮，避免生硬替换 */
+.auth-tagline {
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+.auth-tagline:focus-visible {
+  outline: 2px solid rgba(166, 57, 43, 0.55);
+  outline-offset: 6px;
+  border-radius: 4px;
+}
+.auth-tagline-line {
+  padding-bottom: 2px;
+  background-image: linear-gradient(90deg, rgba(166, 57, 43, 0.45), rgba(166, 57, 43, 0.45));
+  background-repeat: no-repeat;
+  background-position: 0 100%;
+  background-size: 0% 1px;
+  transition: background-size 0.42s cubic-bezier(0.22, 0.8, 0.3, 1);
+  animation: authTagIn 0.42s cubic-bezier(0.22, 0.8, 0.3, 1) both;
+}
+.auth-tagline:hover .auth-tagline-line,
+.auth-tagline:focus-visible .auth-tagline-line {
+  background-size: 100% 1px;
+}
+.auth-tagline-hint {
+  user-select: none;
+  animation: authTagIn 0.36s ease both;
+  animation-delay: 0.12s;
+}
+@keyframes authTagIn {
+  from {
+    opacity: 0;
+    transform: translateY(7px);
+    filter: blur(3px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+    filter: none;
+  }
+}
+
+/* ---------- 单词银河（WordGalaxy） ----------
+   固定在视口中央的一层（z2）：高于纸面与星层，低于左栏文案(z3)、流星(z4)、
+   玻璃卡(z5)。所以它只是从标语与表单之间的留白穿过，永远不会盖住它们。
+   两圈词由 JS 每帧写入 transform；这里只管字、轨道线、核心柔光与凸显态。 */
+.wg-root {
+  position: fixed;
+  inset: 0;
+  z-index: 2;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.wg-stage {
+  position: absolute;
+  left: 53%;
+  top: 50%;
+  width: 0;
+  height: 0;
+  --wg-r: 835px;
+}
+
+/* 只有单词：词带之间靠透视叠压、穿插，不画轨道线也不加核心光斑 */
+.wg-word {
+  position: absolute;
+  left: 0;
+  top: 0;
+  padding: 2px 5px;
+  white-space: nowrap;
+  font-size: 12px;
+  line-height: 1;
+  pointer-events: auto;
+  cursor: default;
+  user-select: none;
+  will-change: transform, opacity;
+}
+
+.wg-word-text {
+  display: inline-block;
+  font-family:
+    "Iowan Old Style", "Palatino Linotype", Palatino, "Book Antiqua", Georgia,
+    "Times New Roman", "Songti SC", serif;
+  font-weight: 400;
+  letter-spacing: 0.055em;
+  color: rgba(166, 57, 43, 0.64);
+  transform-origin: 50% 50%;
+  transition:
+    color 0.32s ease,
+    transform 0.34s cubic-bezier(0.22, 1.18, 0.36, 1),
+    text-shadow 0.32s ease,
+    letter-spacing 0.32s ease;
+}
+
+/* 停在词上满 1.5s：红褐色 + 加粗 + 轻微放大 + 暖光 */
+.wg-word.is-on .wg-word-text {
+  color: #8f2d1e;
+  font-weight: 700;
+  transform: scale(1.24);
+  letter-spacing: 0.075em;
+  text-shadow: 0 0 16px rgba(166, 57, 43, 0.22);
+}
+
+@media (max-width: 899px) {
+  .wg-root {
+    display: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .auth-star {
+    animation: none;
+    opacity: 0.32;
+  }
+  .auth-star-core {
+    animation: none;
+  }
+  .auth-shoot {
+    display: none;
+  }
+  .auth-seg-thumb,
+  .auth-btn-dark,
+  .auth-demo-link,
+  .auth-demo-link-arrow,
+  .wg-word-text {
+    transition: none;
+  }
+  .auth-pane {
+    animation: none;
+  }
+  .auth-tagline-line,
+  .auth-tagline-hint {
+    animation: none;
+  }
+  .auth-tagline-line {
+    transition: none;
+  }
+}
+
+/* ============================================================
+   登录页 · 新控件（沿用液态玻璃，不引入纯白卡片 / 纯黑按钮）
+   ------------------------------------------------------------
+   语言切换、注册验证码、密码眼睛、底部注册链接等，都是这一轮新增的：
+   底色继续用半透明玻璃 + blur，选中态用朱砂红褐，与旧控件保持同一套语言。
+   ============================================================ */
+
+/* 右上角语言切换（简体中文 / English (UK)） */
+.auth-lang {
+  position: absolute;
+  top: 18px;
+  right: 20px;
+  z-index: 20;
+  display: inline-flex;
+  align-items: center;
+}
+.auth-lang-select {
+  -webkit-appearance: none;
+  appearance: none;
+  max-width: 168px;
+  padding: 6px 26px 6px 12px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.6);
+  background: linear-gradient(160deg, rgba(255, 255, 255, 0.5), rgba(255, 250, 244, 0.26));
+  -webkit-backdrop-filter: blur(12px) saturate(150%);
+  backdrop-filter: blur(12px) saturate(150%);
+  font-family: inherit;
+  font-size: 12.5px;
+  line-height: 1.4;
+  color: var(--color-ink-soft);
+  cursor: pointer;
+  outline: none;
+  transition:
+    color 0.2s ease,
+    border-color 0.2s ease,
+    background-color 0.2s ease;
+}
+.auth-lang-select:hover {
+  color: var(--color-ink);
+  border-color: rgba(166, 57, 43, 0.28);
+}
+.auth-lang-select:focus-visible {
+  outline: 2px solid var(--color-accent);
+  outline-offset: 2px;
+}
+.auth-lang-caret {
+  position: absolute;
+  top: 50%;
+  right: 10px;
+  width: 12px;
+  height: 12px;
+  margin-top: -6px;
+  color: var(--color-ink-mute);
+  pointer-events: none;
+}
+
+/* 标题 / 副标题 / 字段标签 / 提示文字：与旧版字号、字色一致 */
+.auth-title {
+  margin: 0;
+  font-family: var(--font-serif);
+  font-size: 24px;
+  font-weight: 400;
+  line-height: 1.25;
+  color: var(--color-ink);
+}
+.auth-subtitle {
+  margin-top: 6px;
+  font-size: 12.5px;
+  line-height: 1.6;
+  color: var(--color-ink-mute);
+}
+.auth-label {
+  display: block;
+  margin-bottom: 6px;
+  font-size: 11.5px;
+  letter-spacing: 0.1em;
+  line-height: 1.4;
+  color: var(--color-ink-mute);
+}
+.auth-field-issue {
+  display: block;
+  margin-top: 5px;
+  font-size: 11.5px;
+  line-height: 1.5;
+  color: var(--color-wrong);
+}
+.auth-note {
+  font-size: 11.5px;
+  line-height: 1.6;
+  color: var(--color-ink-mute);
+}
+.auth-footnote {
+  margin-top: 14px;
+  font-size: 11px;
+  line-height: 1.7;
+  color: var(--color-ink-mute);
+}
+.auth-back-btn {
+  display: inline-flex;
+  align-items: center;
+  margin-bottom: 12px;
+  padding: 3px 2px;
+  border: 0;
+  background: none;
+  font-size: 12.5px;
+  line-height: 1.4;
+  color: var(--color-ink-mute);
+  cursor: pointer;
+  transition: color 0.2s ease;
+}
+.auth-back-btn:hover {
+  color: var(--color-ink);
+}
+.auth-back-btn:focus-visible {
+  outline: 2px solid var(--color-accent);
+  outline-offset: 3px;
+  border-radius: 4px;
+}
+
+/* 输入框内边距 / 字号：旧版写在 Tailwind 类上，现在统一收口到这里 */
+.auth-card input:not([type="checkbox"]):not([type="radio"]) {
+  padding: 11px 13px;
+  font-size: 13.5px;
+  line-height: 1.4;
+  color: var(--color-ink);
+}
+
+/* 验证码 / 找回渠道切换（手机号 · 邮箱）：玻璃轨道 + 白色玻璃选中块 */
+.auth-channel {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 4px;
+  padding: 4px;
+  border-radius: 14px;
+  background: linear-gradient(170deg, rgba(255, 255, 255, 0.5), rgba(255, 248, 240, 0.26));
+  border: 1px solid rgba(255, 255, 255, 0.72);
+  box-shadow:
+    inset 0 1px 3px rgba(88, 42, 28, 0.06),
+    inset 0 0 0 1px rgba(166, 57, 43, 0.06);
+  -webkit-backdrop-filter: blur(14px) saturate(160%);
+  backdrop-filter: blur(14px) saturate(160%);
+}
+.auth-channel-btn {
+  padding: 8px 0;
+  border-radius: 10px;
+  border: 1px solid transparent;
+  background: transparent;
+  font-size: 12.5px;
+  line-height: 1.4;
+  color: var(--color-ink-soft);
+  cursor: pointer;
+  transition:
+    background-color 0.2s ease,
+    color 0.2s ease,
+    border-color 0.2s ease,
+    box-shadow 0.2s ease;
+}
+.auth-channel-btn:hover {
+  color: var(--color-ink);
+}
+.auth-channel-btn.is-on {
+  color: var(--color-accent);
+  font-weight: 500;
+  background: linear-gradient(
+    168deg,
+    rgba(255, 255, 255, 0.92) 0%,
+    rgba(255, 247, 240, 0.7) 55%,
+    rgba(250, 232, 220, 0.66) 100%
+  );
+  border-color: rgba(166, 57, 43, 0.22);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.95),
+    0 4px 10px -8px rgba(110, 52, 32, 0.4);
+}
+.auth-channel-btn:focus-visible {
+  outline: 2px solid var(--color-accent);
+  outline-offset: 2px;
+}
+
+/* 密码框下一行：左「记住我」，右「忘记密码？」 */
+.auth-meta-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.auth-remember {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 12px;
+  line-height: 1.4;
+  color: var(--color-ink-soft);
+  cursor: pointer;
+  user-select: none;
+}
+.auth-remember input[type="checkbox"] {
+  width: 14px;
+  height: 14px;
+  margin: 0;
+  accent-color: var(--color-accent);
+  cursor: pointer;
+}
+.auth-link-btn {
+  padding: 2px 0;
+  border: 0;
+  background: none;
+  font-size: 12px;
+  line-height: 1.4;
+  color: var(--color-ink-mute);
+  cursor: pointer;
+  transition: color 0.2s ease;
+}
+.auth-link-btn:hover {
+  color: var(--color-ink);
+}
+.auth-link-btn:focus-visible {
+  outline: 2px solid var(--color-accent);
+  outline-offset: 3px;
+  border-radius: 4px;
+}
+
+/* 没接邮件服务时回显的 devCode：暖色虚线玻璃框，点一下直接填入 */
+.auth-devcode {
+  display: block;
+  width: 100%;
+  padding: 10px 12px;
+  text-align: left;
+  border-radius: 12px;
+  border: 1px dashed rgba(166, 57, 43, 0.32);
+  background: linear-gradient(160deg, rgba(255, 252, 247, 0.62), rgba(255, 246, 236, 0.34));
+  -webkit-backdrop-filter: blur(10px) saturate(140%);
+  backdrop-filter: blur(10px) saturate(140%);
+  cursor: pointer;
+  transition:
+    border-color 0.2s ease,
+    background-color 0.2s ease;
+}
+.auth-devcode:hover {
+  border-color: rgba(166, 57, 43, 0.55);
+}
+.auth-devcode:focus-visible {
+  outline: 2px solid var(--color-accent);
+  outline-offset: 2px;
+}
+.auth-devcode-title {
+  display: block;
+  font-size: 11px;
+  line-height: 1.5;
+  color: #7c6a5c;
+}
+.auth-devcode-row {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  margin-top: 2px;
+}
+.auth-devcode-row b {
+  font-family: var(--font-mono);
+  font-size: 15px;
+  font-weight: 600;
+  letter-spacing: 0.14em;
+  color: var(--color-ink);
+}
+.auth-devcode-row i {
+  font-style: normal;
+  font-size: 11px;
+  color: var(--color-ink-mute);
+}
+
+/* 密码显示 / 隐藏眼睛：贴在玻璃输入框右侧内缘 */
+.auth-pwd-wrap {
+  position: relative;
+  width: 100%;
+}
+.auth-card .auth-pwd-wrap input.auth-pwd-input {
+  width: 100%;
+  padding-right: 42px;
+}
+.auth-eye {
+  position: absolute;
+  top: 50%;
+  right: 6px;
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  margin-top: -16px;
+  padding: 0;
+  border: 0;
+  border-radius: 10px;
+  background: transparent;
+  color: var(--color-ink-mute);
+  cursor: pointer;
+  transition:
+    color 0.2s ease,
+    background-color 0.2s ease;
+}
+.auth-eye:hover {
+  color: var(--color-ink);
+  background: rgba(255, 255, 255, 0.5);
+}
+.auth-eye:focus-visible {
+  outline: 2px solid var(--color-accent);
+  outline-offset: 1px;
+}
+
+/* 卡片底部「还没有账号？立即注册 / 已有账号？去登录」切换链接 */
+.auth-switch {
+  margin-top: 14px;
+  text-align: center;
+  font-size: 12px;
+  line-height: 1.6;
+  color: var(--color-ink-mute);
+}
+.auth-switch-link {
+  margin-left: 3px;
+  padding: 0;
+  border: 0;
+  background: none;
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 1.6;
+  color: var(--color-accent);
+  cursor: pointer;
+  text-decoration: underline;
+  text-decoration-color: rgba(166, 57, 43, 0.32);
+  text-decoration-thickness: 1px;
+  text-underline-offset: 4px;
+  transition:
+    color 0.2s ease,
+    text-decoration-color 0.2s ease;
+}
+.auth-switch-link:hover {
+  text-decoration-color: var(--color-accent);
+}
+.auth-switch-link:focus-visible {
+  outline: 2px solid var(--color-accent);
+  outline-offset: 3px;
+  border-radius: 3px;
+}
+
+/* 页签内容固定高度：取三个页签默认态里最高的「验证码」页签（桌面 400 / 窄屏 407），
+   登录、注册、验证码来回切时卡片尺寸不跳；devCode 回显与错误提示属于临时态，出现时自然撑开 */
+.auth-pane {
+  min-height: 400px;
+}
+@media (max-width: 640px) {
+  .auth-pane {
+    min-height: 410px;
+  }
+  .auth-lang {
+    top: 12px;
+    right: 12px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .auth-switch-link,
+  .auth-channel-btn,
+  .auth-eye {
+    transition: none;
+  }
+}
+
+/* ============================================================
+   顶部导航右侧 · 语言切换（首页）
+   ------------------------------------------------------------
+   与导航里「我的」胶囊同一套形态：细线、圆角、半透明纸面底；
+   选项沿用登录页的「简体中文 / English (UK)」。
+   ============================================================ */
+.site-lang {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  flex-shrink: 0;
+}
+.site-lang-select {
+  -webkit-appearance: none;
+  appearance: none;
+  padding: 4px 24px 4px 11px;
+  border-radius: 999px;
+  border: 1px solid var(--color-line);
+  background: rgba(255, 255, 255, 0.42);
+  -webkit-backdrop-filter: blur(10px) saturate(150%);
+  backdrop-filter: blur(10px) saturate(150%);
+  font-family: inherit;
+  font-size: 12px;
+  line-height: 1.45;
+  color: var(--color-ink-soft);
+  cursor: pointer;
+  outline: none;
+  transition:
+    color 0.2s ease,
+    border-color 0.2s ease,
+    background-color 0.2s ease;
+}
+.site-lang-select:hover {
+  color: var(--color-ink);
+  border-color: var(--color-ink-mute);
+  background: rgba(255, 255, 255, 0.62);
+}
+.site-lang-select:focus-visible {
+  outline: 2px solid var(--color-accent);
+  outline-offset: 2px;
+}
+.site-lang-caret {
+  position: absolute;
+  top: 50%;
+  right: 9px;
+  width: 11px;
+  height: 11px;
+  margin-top: -5.5px;
+  color: var(--color-ink-mute);
+  pointer-events: none;
+}
+@media (max-width: 639px) {
+  .site-lang-select {
+    font-size: 11.5px;
+    padding: 3px 21px 3px 9px;
+  }
+  .site-lang-caret {
+    right: 7px;
+    width: 10px;
+    height: 10px;
+    margin-top: -5px;
+  }
+}
+
+/* 英文模式导航标签比中文长，窄一点的桌面（<1536）先收起装饰性图标与品牌副标，
+   给导航文字让位；更窄时下拉本身也会收成「中文 / EN」（SiteLangSwitch） */
+@media (max-width: 1535px) {
+  html[lang="en"] .site-brand-sub,
+  html[lang="en"] .nav-icon {
+    display: none;
+  }
+}
+
+/* ---------- 首页背景星层（与登录页同款闪烁星点） ----------
+   背景层 fixed z0：星点落在玻璃卡后面，透过 backdrop-filter 变成软星斑；
+   顶层次 fixed z20（低于 sticky 页头 z30）：低透明度星点浮在卡片上，保持可见的闪烁。
+   两层都 pointer-events:none，不抢任何点击。 */
+.home-stars {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.home-stars-top {
+  z-index: 20;
+  opacity: 0.42;
+}
+
+@media (max-width: 767px) {
+  .home-stars-top {
+    opacity: 0.34;
+  }
+}
+

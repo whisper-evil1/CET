@@ -189,6 +189,20 @@ export const aiGradeSchema = z.object({
     .max(8000, "作答过长，请精简后再提交"),
 });
 
+/** 工具调用助手（/api/ai/assistant）：单轮到少量历史的提问，最多 12 条 */
+export const aiAssistantSchema = z.object({
+  scope: z.enum(["study", "mistakes", "vocab", "general"]).default("study"),
+  messages: z
+    .array(
+      z.object({
+        role: z.enum(["user", "assistant"]),
+        content: z.string().trim().min(1).max(2000),
+      }),
+    )
+    .min(1, "至少提一个问题")
+    .max(12, "对话轮次过多，请重新开始"),
+});
+
 /* ---------------- v2.3 创作平台 ---------------- */
 
 export const novelOptionsSchema = z.object({

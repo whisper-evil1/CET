@@ -1,5 +1,5 @@
 import { Link } from "next-view-transitions";
-import { BarChart3, GraduationCap, LayoutDashboard, SlidersHorizontal, Users } from "lucide-react";
+import { BarChart3, GraduationCap, LayoutDashboard, ShieldCheck, SlidersHorizontal, Users } from "lucide-react";
 import { AnalyticsLogoutButton } from "./admin-analytics-ai-panel";
 
 /**
@@ -15,7 +15,7 @@ import { AnalyticsLogoutButton } from "./admin-analytics-ai-panel";
  * 页面根元素必须是 .hud-root（或 .analytics-root）才能拿到暗色令牌。
  */
 
-export type AdminSection = "users" | "analytics" | "classes" | "account";
+export type AdminSection = "users" | "analytics" | "classes" | "ailogs" | "account";
 
 const ICON_STROKE = 1.7;
 
@@ -28,6 +28,7 @@ const NAV: {
   { key: "users", href: "/admin", label: "用户数据", icon: Users },
   { key: "analytics", href: "/admin/analytics", label: "数据分析", icon: BarChart3 },
   { key: "classes", href: "/admin/classes", label: "班级学情", icon: GraduationCap },
+  { key: "ailogs", href: "/admin/ai-logs", label: "AI 审计", icon: ShieldCheck },
   { key: "account", href: "/admin/account", label: "我的", icon: SlidersHorizontal },
 ];
 

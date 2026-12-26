@@ -14,7 +14,7 @@ import { BootSplash } from "@/components/boot-splash";
 import { AccentCursor } from "@/components/cursor-dot";
 import { PageTransition } from "@/components/page-transition";
 import { NavWatchdog } from "@/components/nav-watchdog";
-import { PetAssistant } from "@/components/pet/pet-assistant";
+import { LazyPetAssistant } from "@/components/pet/lazy-pet";
 import { HomeAmbient } from "@/components/home/home-ambient";
 import { POLYFILLS, FLOOR_CHECK } from "@/lib/compat-scripts";
 import { ViewTransitions } from "next-view-transitions";
@@ -78,8 +78,9 @@ export default function RootLayout({
         <NavWatchdog />
         {/* 糯米：全站常驻的学习伙伴。挂在 layout 而非首页，
             这样跨页导航时对话与位置都不会丢（layout 在客户端导航中不重新挂载）。
-            层级 88 压在签到弹窗之下，模态打开时自动被盖住，无需额外联动。 */}
-        <PetAssistant />
+            层级 88 压在签到弹窗之下，模态打开时自动被盖住，无需额外联动。
+            走 lazy-pet 动态加载：首屏不背 1100+ 行组件，交互就绪后再挂。 */}
+        <LazyPetAssistant />
         <noscript>
           <div
             style={{

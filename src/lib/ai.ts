@@ -130,15 +130,25 @@ const ZHIPU_COOLDOWN_MS = 60_000;
 
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
+/** 上游流式返回的 token 用量（智谱/OpenAI 兼容：最后一个 SSE chunk 带 usage） */
+export type ProviderUsage = {
+  promptTokens: number;
+  completionTokens: number;
+  totalTokens: number;
+};
+
 export async function streamFromProvider(
   messages: ChatMessage[],
   config: AiConfig,
+  opts: { onUsage?: (u: ProviderUsage) => void } = {},
 ): Promise<ReadableStream<Uint8Array>> {
   const basePayload: Record<string, unknown> = {
     messages,
     stream: true,
     temperature: 0.3,
     max_tokens: 900,
+    // OpenAI 兼容网关（含智谱）在 stream 末尾补 usage；不支持的会忽略该字段
+    stream_options: { include_usage: true },
   };
   // 智谱 GLM-4.7 系列默认开启 Thinking，思维链会把 max_tokens 吃光导致正文为空；
   // 官方支持 thinking.type=disabled，答疑场景直接关掉。GLM-5.3 之后才禁止关闭。
@@ -255,9 +265,23 @@ export async function streamFromProvider(
             try {
               const json = JSON.parse(payload) as {
                 choices?: { delta?: { content?: string } }[];
+                usage?: {
+                  prompt_tokens?: number;
+                  completion_tokens?: number;
+                  total_tokens?: number;
+                };
               };
               const delta = json.choices?.[0]?.delta?.content;
               if (delta) controller.enqueue(encoder.encode(delta));
+              const u = json.usage;
+              if (u && (u.prompt_tokens || u.completion_tokens || u.total_tokens)) {
+                opts.onUsage?.({
+                  promptTokens: u.prompt_tokens ?? 0,
+                  completionTokens: u.completion_tokens ?? 0,
+                  totalTokens:
+                    u.total_tokens ?? (u.prompt_tokens ?? 0) + (u.completion_tokens ?? 0),
+                });
+              }
             } catch {
               // 上游偶发心跳/注释行，忽略即可
             }
@@ -381,4 +405,75 @@ export function streamStaticText(
       await new Promise((resolve) => setTimeout(resolve, 15 + Math.random() * 20));
     },
   });
+}
+
+/* ---------------- 文生图：词卡配图 ---------------- */
+
+export type ImageGenResult =
+  | { ok: true; b64: string; model: string }
+  | { ok: false; message: string };
+
+/**
+ * 词卡 AI 配图（CogView）。
+ *
+ * 走 OpenAI 兼容的 /images/generations；智谱 cogview-3-flash 免费且国内直连，
+ * 换厂商只需改 AI_IMAGE_MODEL（仍要同一 baseUrl 体系支持 images 端点）。
+ * b64_json 与 url 两种返回都收：中转站可能忽略 response_format 仍回 url。
+ */
+export async function generateImage(
+  prompt: string,
+  opts: { size?: string; model?: string } = {},
+): Promise<ImageGenResult> {
+  const config = aiConfig();
+  if (!config.enabled) {
+    return { ok: false, message: "未配置 AI_API_KEY，无法生成词卡配图" };
+  }
+  const model = opts.model || process.env.AI_IMAGE_MODEL?.trim() || "cogview-3-flash";
+  const size = opts.size || "1024x1024";
+  const url = `${config.baseUrl.replace(/\/$/, "")}/images/generations`;
+
+  try {
+    const res = await fetchWithTimeout(
+      url,
+      {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${config.apiKey}`,
+        },
+        body: JSON.stringify({
+          model,
+          prompt,
+          n: 1,
+          size,
+          response_format: "b64_json",
+        }),
+      },
+      90_000,
+    );
+    if (!res.ok) {
+      const detail = await res.text().catch(() => "");
+      return {
+        ok: false,
+        message: `配图生成失败（HTTP ${res.status}）${detail ? `：${detail.slice(0, 120)}` : ""}`,
+      };
+    }
+    const json = (await res.json()) as {
+      data?: Array<{ b64_json?: string; url?: string }>;
+    };
+    const item = json.data?.[0];
+    if (!item) return { ok: false, message: "配图生成失败：返回内容为空" };
+    if (item.b64_json) return { ok: true, b64: item.b64_json, model };
+    if (item.url) {
+      // url 形式：拉回字节再转 b64（避免前端跨域与链接过期）
+      const img = await fetchWithTimeout(item.url, {}, 30_000);
+      if (!img.ok) return { ok: false, message: "配图下载失败，请重试" };
+      const buf = Buffer.from(await img.arrayBuffer());
+      return { ok: true, b64: buf.toString("base64"), model };
+    }
+    return { ok: false, message: "配图生成失败：既无 b64 也无 url" };
+  } catch (e) {
+    const msg = e instanceof Error ? e.message : String(e);
+    return { ok: false, message: `配图生成失败：${msg.slice(0, 120)}` };
+  }
 }

@@ -1,0 +1,63 @@
+name: CI
+
+on:
+  push:
+    branches: [main, master]
+  pull_request:
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    name: typecheck · lint · unit
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Prisma generate
+        run: npx prisma generate
+
+      - name: Typecheck（构建期也会再跑一遍，这里先拦）
+        run: npm run typecheck
+
+      - name: Lint
+        run: npm run lint
+
+      - name: Unit · plan + effect metrics
+        run: npm run test:plan-effect
+
+      - name: Unit · pronounce-score
+        run: npm run test:pronounce-score
+
+      - name: Unit · agent-actions
+        run: npm run test:agent-actions
+
+      - name: Unit · word-image
+        run: npm run test:word-image
+
+      - name: Unit · ai-safety
+        run: npm run test:ai-safety
+
+      - name: Build（含类型检查闸门，不打包分发物）
+        run: npx next build
+        env:
+          # CI 不连业务库；构建只需要 schema 生成的 client
+          DATABASE_URL: file:./ci-dummy.db
+          NEXT_TELEMETRY_DISABLED: "1"
+
+      - name: Frontend guards（样式入口 / 字体预算 / 懒加载隔离 / token）
+        run: npm run check:frontend

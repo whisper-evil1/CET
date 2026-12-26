@@ -1,0 +1,70 @@
+{
+  "delivery": "cet-reader-0.1.0",
+  "items": [
+    {
+      "name": "可执行·应用打包",
+      "path": "delivery/cet-reader-0.1.0/executable/app-bundle.tar.gz",
+      "kind": "executable",
+      "min_bytes": 4200000,
+      "max_bytes": 5500000,
+      "expect_md5": "9acdbb25c8ef77c5a5da5215748cee6b",
+      "version_regex": "app-bundle\\.tar\\.gz$"
+    },
+    {
+      "name": "服务·生产启动器",
+      "path": "delivery/cet-reader-0.1.0/service/server.cjs",
+      "kind": "service",
+      "min_bytes": 50000,
+      "max_bytes": 120000,
+      "expect_md5": "3cd1049eea645aadbd773fcddd0e44eb"
+    },
+    {
+      "name": "服务·包描述",
+      "path": "delivery/cet-reader-0.1.0/service/package.json",
+      "kind": "service",
+      "min_bytes": 1000,
+      "max_bytes": 8000,
+      "expect_md5": "d65854975e6b356bba4b7407b9c42a41"
+    },
+    {
+      "name": "文档·效果实测报告",
+      "path": "delivery/cet-reader-0.1.0/docs/实测报告_效果证据_2026-12-26.md",
+      "kind": "doc",
+      "min_bytes": 3000,
+      "max_bytes": 15000,
+      "expect_md5": "f48a3c3e1f033de4c793b463b0a64b5d"
+    },
+    {
+      "name": "文档·商业闭环测算",
+      "path": "delivery/cet-reader-0.1.0/docs/商业闭环_配额与成本测算_2026-12-26.md",
+      "kind": "doc",
+      "min_bytes": 3000,
+      "max_bytes": 15000,
+      "expect_md5": "b27c53030f9ecce5feb2d1f5cb2f5ab1"
+    },
+    {
+      "name": "数据·数据库结构",
+      "path": "delivery/cet-reader-0.1.0/data/schema.prisma",
+      "kind": "data",
+      "min_bytes": 10000,
+      "max_bytes": 40000,
+      "expect_md5": "8c685377db1e65dc64b4693e664a4c3a"
+    },
+    {
+      "name": "数据·环境变量样例",
+      "path": "delivery/cet-reader-0.1.0/data/.env.example",
+      "kind": "data",
+      "min_bytes": 2000,
+      "max_bytes": 15000,
+      "expect_md5": "8b3cc999f6b44d2322fab6f42375a1e8"
+    },
+    {
+      "name": "数据·构建指纹",
+      "path": "delivery/cet-reader-0.1.0/data/BUILD_STAMP",
+      "kind": "data",
+      "min_bytes": 8,
+      "max_bytes": 64,
+      "expect_md5": "039067313b4aa39bbc5be2f75fb44998"
+    }
+  ]
+}

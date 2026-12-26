@@ -20,8 +20,8 @@ export const ANALYTICS_CSS = `
   --an-cyan:#3fe0d0; --an-cyan-soft:#9af2e8; --an-blue:#4ea8ff;
   --an-amber:#ffa24b; --an-red:#ff5d6c; --an-green:#3de3a1;
   --an-ink:#e6f1ff; --an-soft:#a9c0d8; --an-mute:#6e88a3; --an-dim:#4a6076;
-  --an-num:"Rajdhani","Bahnschrift","DIN Alternate","Segoe UI",sans-serif;
-  --an-zh:"Noto Sans SC","Microsoft YaHei","PingFang SC","Source Han Sans SC","Segoe UI",sans-serif;
+  --an-num:var(--font-num);
+  --an-zh:var(--font-sans);
   --an-r:10px;
   background:var(--an-bg0); color:var(--an-ink); font-family:var(--an-zh);
   min-height:100vh; position:relative; overflow-x:hidden;
@@ -520,9 +520,8 @@ export const ANALYTICS_CSS = `
 }
 `;
 
-/** 数字字体（Rajdhani 三段）。路径放 public/fonts/，构建后由 ./ 直接提供 */
-export const ANALYTICS_FONTS = `
-@font-face{font-family:"Rajdhani";src:url("/fonts/Rajdhani-Medium.ttf") format("truetype");font-weight:500;font-display:swap}
-@font-face{font-family:"Rajdhani";src:url("/fonts/Rajdhani-SemiBold.ttf") format("truetype");font-weight:600;font-display:swap}
-@font-face{font-family:"Rajdhani";src:url("/fonts/Rajdhani-Bold.ttf") format("truetype");font-weight:700;font-display:swap}
-`;
+/**
+ * 数字字体 @font-face 已统一挪到 src/app/styles/fonts.css（woff2 优先、ttf 兜底）。
+ * 保留导出名以免各管理端/数据页 import 断掉；内容为空，重复注入无害。
+ */
+export const ANALYTICS_FONTS = "";

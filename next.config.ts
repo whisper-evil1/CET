@@ -22,18 +22,15 @@ const nextConfig: NextConfig = {
   serverExternalPackages: ["msedge-tts"],
 
   /**
-   * 构建期不再跑 ESLint 与类型检查。
+   * 构建期跑类型检查，不再忽略类型错误。
    *
-   * 实测这条流程占掉构建时间的大头：编译 15 秒，随后的
-   * "Linting and checking validity of types" 要 44 秒，合计 60 秒，
-   * 而冷启动的等待窗口就只有这 60 秒。
-   *
-   * 去掉不会让错误漏到线上：这两项改由 `npm run typecheck` / `npm run lint`
-   * 在提交前单独跑（同一份代码、同一套 tsconfig），构建路径上再跑一遍
-   * 只是把同一结论重复第四次，纯耗时。真要拦，拦在提交前比拦在容器启动时有用。
+   * 曾经为了冷启动省 40 秒打开过 ignoreBuildErrors；代价是类型错误会直接
+   * 漏到产物里。现在 `npm run typecheck` 常绿，构建期把这道闸重新拧上：
+   * Next 编译后会再跑一遍 tsc，有任何类型错误直接 fail，不产出半残 bundle。
+   * ESLint 仍不进构建：它只报风格与未用变量（0 error / 若干 warning），
+   * 留给 `npm run lint` 与 CI，不拖慢每次构建。
    */
   eslint: { ignoreDuringBuilds: true },
-  typescript: { ignoreBuildErrors: true },
 };
 
 export default nextConfig;

@@ -16,17 +16,18 @@
 export const STUDENT_DATA_CSS = `
 /* ================= 画布：暖纸底 + 极淡仪表网格 + 三处信号光晕 ================= */
 .sd-root{
-  --sd-bg:#faf8f3;
-  --sd-ink:#17181a; --sd-soft:#4a4d53; --sd-mute:#7b7f86; --sd-dim:#a7abb2;
+  /* 纸/墨/字体对齐全站 token（styles/tokens.css）；信号色保留仪表专用，不硬并进朱砂纸感色板 */
+  --sd-bg:var(--color-paper);
+  --sd-ink:var(--color-ink); --sd-soft:#4a4d53; --sd-mute:#7b7f86; --sd-dim:#a7abb2;
   --sd-teal:#0e8a80; --sd-teal-b:#14b8a6; --sd-blue:#2563eb; --sd-blue-b:#60a5fa;
   --sd-amber:#c2740c; --sd-amber-b:#f59e0b; --sd-orange:#dc5a2a; --sd-green:#0f8f63; --sd-green-b:#10b981;
   --sd-red:#c2402f; --sd-violet:#6d5ef2;
   --sd-line:rgba(23,24,26,.12); --sd-line2:rgba(14,138,128,.45);
   --sd-track:rgba(23,24,26,.08);
-  --sd-num:"Rajdhani","Bahnschrift","DIN Alternate","Segoe UI",sans-serif;
-  --sd-zh:"HarmonyOS Sans SC","PingFang SC","Source Han Sans SC","Noto Sans SC","Microsoft YaHei",system-ui,sans-serif;
-  --sd-mono:ui-monospace,"SF Mono","Cascadia Mono",Consolas,monospace;
-  --sd-serif:"Iowan Old Style","Palatino Linotype",Palatino,"Book Antiqua",Georgia,"Songti SC",serif;
+  --sd-num:var(--font-num);
+  --sd-zh:var(--font-sans);
+  --sd-mono:var(--font-mono);
+  --sd-serif:var(--font-serif);
   /* 图形信号色（共享图表组件按 var(--ch-*, 深色兜底) 取色；
      .hud-root 里没有这些变量，自动落回管理端暗色版原色） */
   --ch-1:#0e8a80; --ch-2:#2563eb; --ch-3:#6d5ef2;
@@ -409,10 +410,70 @@ export const STUDENT_DATA_CSS = `
   background:#5eead4; box-shadow:0 0 8px #5eead4; animation:sd-caret 1s steps(2) infinite;
 }
 
+/* ================= 工具调用助手（Function Calling + RAG） ================= */
+.sd-tool-bar{display:flex; gap:8px; margin-top:14px; flex-wrap:wrap}
+.sd-tool-input{
+  flex:1; min-width:0; height:36px; border:1px solid var(--sd-line); border-radius:10px;
+  padding:0 12px; font-size:12.5px; color:var(--sd-ink); background:rgba(255,255,255,.72);
+  outline:none; transition:border-color .15s, box-shadow .15s;
+}
+.sd-tool-input::placeholder{color:var(--sd-mute)}
+.sd-tool-input:focus{border-color:rgba(14,138,128,.65); box-shadow:0 0 0 3px rgba(14,138,128,.12)}
+.sd-tool-input:disabled{opacity:.7}
+.sd-tool-bar .sd-run{height:36px; padding:0 16px}
+.sd-tool-presets{display:flex; flex-wrap:wrap; gap:6px; margin-top:8px}
+.sd-tool-chip{
+  cursor:pointer; border:1px solid var(--sd-line); border-radius:999px;
+  background:rgba(255,255,255,.55); padding:4px 10px; font-size:10.5px; color:var(--sd-soft);
+  transition:border-color .15s, color .15s, background .15s; text-align:left; max-width:100%;
+}
+.sd-tool-chip:hover:not(:disabled){border-color:rgba(14,138,128,.5); color:var(--sd-ink); background:rgba(14,138,128,.06)}
+.sd-tool-chip:disabled{opacity:.55; cursor:default}
+.sd-tool-grid{display:grid; gap:14px; margin-top:14px; grid-template-columns:minmax(0,380px) minmax(0,1fr); align-items:start}
+.sd-tool-side{
+  border:1px dashed var(--sd-line); border-radius:12px; padding:12px 14px;
+  background:rgba(255,255,255,.55); min-width:0;
+}
+.sd-tool-hint{margin-top:8px; font-size:11px; line-height:1.8; color:var(--sd-mute)}
+.sd-tool-list{margin-top:8px; display:flex; flex-direction:column; gap:8px}
+.sd-tool-item{
+  border:1px solid var(--sd-line); border-radius:9px; padding:7px 9px;
+  background:rgba(255,255,255,.65); min-width:0;
+}
+.sd-tool-item.run{border-color:rgba(14,138,128,.45); background:rgba(14,138,128,.05)}
+.sd-tool-item.fail{border-color:rgba(194,64,47,.4); background:rgba(194,64,47,.05)}
+.sd-tool-item-top{display:flex; flex-wrap:wrap; align-items:center; gap:4px 6px}
+.sd-tool-name{
+  font-family:var(--sd-mono); font-size:10px; color:#0b6f67;
+  border:1px solid rgba(14,138,128,.32); border-radius:4px; padding:0 4px; line-height:1.6;
+  background:rgba(14,138,128,.06); white-space:nowrap;
+}
+.sd-tool-args{
+  min-width:0; flex:1; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;
+  font-family:var(--sd-mono); font-size:9.5px; color:var(--sd-mute);
+}
+.sd-tool-item-sum{margin-top:3px; font-size:10.5px; line-height:1.65; color:var(--sd-soft); word-break:break-word}
+.sd-tool-refs{margin-top:12px; border-top:1px dashed var(--sd-line); padding-top:10px}
+.sd-tool-refs ul{margin-top:6px; display:flex; flex-direction:column; gap:6px}
+.sd-tool-refs li{font-size:10.5px; line-height:1.65; color:var(--sd-soft); min-width:0; word-break:break-word}
+.sd-tool-refs .snip{display:block; margin-top:1px; color:var(--sd-mute); font-size:10px}
+.sd-tool-link{
+  color:var(--sd-ink); text-decoration:underline; text-underline-offset:2px;
+  text-decoration-color:rgba(14,138,128,.45); text-decoration-thickness:1px;
+  word-break:break-word;
+}
+.sd-tool-link:hover{color:var(--sd-teal); text-decoration-color:var(--sd-teal)}
+.sd-ref-tag{
+  display:inline-block; margin-right:5px; font-family:var(--sd-mono); font-size:9px; font-weight:600;
+  color:#0b6f67; background:rgba(14,138,128,.1); border:1px solid rgba(14,138,128,.3);
+  border-radius:4px; padding:0 4px; line-height:1.6; vertical-align:1px;
+}
+.sd-term-body .sd-ref-tag{margin:0 1px; color:#5eead4; background:rgba(20,184,166,.14); border-color:rgba(94,234,212,.35)}
+
 /* ================= 响应式 ================= */
 @media (max-width:1080px){
   .sd-cmd,.sd-cmd--rev,.sd-row--radar,.sd-row--plan,.sd-row--wide,.sd-row--half{grid-template-columns:1fr}
-  .sd-agent-grid{grid-template-columns:1fr}
+  .sd-agent-grid,.sd-tool-grid{grid-template-columns:1fr}
   .sd-cmd .sd-cmd-gauge{order:-1}
 }
 @media (max-width:640px){
@@ -426,6 +487,21 @@ export const STUDENT_DATA_CSS = `
   .sd-hero .sd-actions{width:100%}
 }
 
+/* ================= 一键执行动作芯片（Agent 建议） ================= */
+.sd-actions-label{font-family:var(--sd-zh); font-size:11px; letter-spacing:.08em; color:var(--sd-mute)}
+.sd-action-chip{
+  display:inline-flex; align-items:center; gap:4px;
+  padding:5px 11px; border-radius:999px;
+  border:1px solid var(--sd-line); background:#fff;
+  font-family:var(--sd-zh); font-size:12px; color:var(--sd-ink);
+  cursor:pointer; text-decoration:none;
+  transition:transform .12s ease, border-color .12s ease, box-shadow .12s ease;
+}
+.sd-action-chip:hover{transform:translateY(-1px); border-color:var(--sd-teal); box-shadow:0 8px 18px -12px rgba(14,138,128,.55)}
+.sd-action-chip--exec{border-style:dashed; color:var(--sd-soft)}
+.sd-action-chip--exec:hover{border-style:solid; color:var(--sd-teal)}
+.sd-actions-msg{font-family:var(--sd-zh); font-size:11px; color:var(--sd-green)}
+
 /* ================= 降低动效偏好：全部定格在终态 ================= */
 @media (prefers-reduced-motion: reduce){
   .sd-rise,.sd-arc,.sd-trace,.sd-fade,.sd-grow,.sd-fill,.sd-pop,.sd-cell,.sd-donut-in,
@@ -437,6 +513,8 @@ export const STUDENT_DATA_CSS = `
   .sd-sweep,.sd-panel::before,.sd-flow-bar i::after{animation:none !important}
   .sd-badge--run i,.sd-step-dot.run,.sd-caret,.sd-core-rot{animation:none !important}
   .sd-caret{opacity:.8}
-  .sd-panel:hover,.sd-stat:hover,.sd-link:hover,.sd-btn:hover,.sd-run:hover:not(:disabled){transform:none}
+  .sd-panel:hover,.sd-stat:hover,.sd-link:hover,.sd-btn:hover,.sd-run:hover:not(:disabled),
+  .sd-tool-chip:hover:not(:disabled){transform:none}
+  .sd-tool-chip,.sd-tool-input{transition:none}
 }
 `;

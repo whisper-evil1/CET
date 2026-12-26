@@ -14,7 +14,7 @@ import {
 import { loadLatestReport, type StoredClassReport } from "@/lib/class-agent";
 import { ClassMembers, type MemberItem } from "@/components/class-members";
 import { ClassAgentPanel, type StoredReport } from "@/components/class-agent-panel";
-import { AbilityRadar } from "@/components/charts/insight-charts";
+import { AbilityRadar } from "@/components/charts/lazy-charts";
 import { ColumnChart, RankedBars } from "@/components/charts/plot";
 
 export const dynamic = "force-dynamic";

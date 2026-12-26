@@ -1,0 +1,443 @@
+/*
+  自 globals.css 拆出 · create-glass.css
+  原文件第 1385–1820 行，顺序与层叠关系不变。
+  由 scripts 原样切分；色值与 @theme 完全一致的已改写为 var(--color-*)。
+  新增样式请放进对应功能文件，不要回写 globals.css。
+*/
+
+/* ===== 创作中心（CreateHub）作品网格 ===== */
+.hub-section-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  justify-content: space-between;
+  gap: 12px;
+}
+.hub-new-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  border-radius: 999px;
+  background: var(--color-accent);
+  padding: 9px 17px;
+  font-size: 11.5px;
+  color: #fff;
+  transition: opacity 0.2s;
+}
+.hub-new-btn:hover { opacity: 0.88; }
+
+.hub-tabs {
+  display: flex;
+  gap: 6px;
+  margin-top: 16px;
+  border-bottom: 1px solid var(--color-line);
+  overflow-x: auto;
+}
+.hub-tab {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  white-space: nowrap;
+  border: 0;
+  background: transparent;
+  padding: 10px 14px 12px;
+  font-size: 12.5px;
+  color: var(--color-ink-mute);
+  transition: color 0.2s;
+}
+.hub-tab:hover { color: var(--color-ink); }
+.hub-tab-active { color: var(--color-ink); font-weight: 500; }
+.hub-tab-active::after {
+  content: "";
+  position: absolute;
+  bottom: -1px;
+  left: 12px;
+  right: 12px;
+  height: 2px;
+  border-radius: 2px;
+  background: var(--color-accent);
+}
+.hub-tab-count {
+  border-radius: 999px;
+  background: var(--color-paper-deep);
+  padding: 1px 7px;
+  font-family: var(--font-mono);
+  font-size: 10px;
+  color: var(--color-ink-mute);
+}
+
+.hub-grid {
+  display: grid;
+  gap: 14px;
+  margin-top: 18px;
+  grid-template-columns: 1fr;
+  animation: hubFade 0.35s var(--ease-out-soft);
+}
+@media (min-width: 520px) { .hub-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (min-width: 900px) { .hub-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+@media (min-width: 1120px) { .hub-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+@keyframes hubFade {
+  from { opacity: 0; transform: translateY(6px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+.hub-work-card {
+  overflow: hidden;
+  border: 1px solid var(--color-line);
+  border-radius: 13px;
+  background: var(--color-surface);
+  box-shadow: var(--shadow-soft);
+  transition: transform 0.3s var(--ease-out-soft), border-color 0.3s;
+}
+.hub-work-card:hover { transform: translateY(-2px); border-color: var(--color-accent); }
+.hub-cover {
+  position: relative;
+  display: flex;
+  aspect-ratio: 16 / 10;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+}
+.hub-cover-novel {
+  background: linear-gradient(150deg, var(--color-tint-rose), #f6ded4);
+}
+.hub-cover-video {
+  background: linear-gradient(150deg, var(--color-tint-sky), #d7e7f0);
+}
+.hub-cover-glyph {
+  font-family: var(--font-serif);
+  font-size: 46px;
+  line-height: 1;
+  color: rgba(255, 255, 255, 0.92);
+  text-shadow: 0 2px 12px rgba(40, 32, 20, 0.12);
+}
+.hub-cover-kind {
+  position: absolute;
+  right: 10px;
+  bottom: 9px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.72);
+  padding: 2px 8px;
+  font-family: var(--font-mono);
+  font-size: 9px;
+  letter-spacing: 0.08em;
+  color: var(--color-ink-soft);
+}
+.hub-work-body { padding: 12px 13px 11px; }
+.hub-kind-tag {
+  display: inline-block;
+  border-radius: 999px;
+  padding: 2px 8px;
+  font-size: 10px;
+}
+.hub-kind-novel { background: var(--color-tint-rose); color: var(--color-rose-ink); }
+.hub-kind-video { background: var(--color-tint-sky); color: var(--color-sky-ink); }
+
+.hub-empty {
+  margin-top: 18px;
+  border: 1px dashed var(--color-line);
+  border-radius: 13px;
+  background: var(--color-surface);
+  padding: 34px 20px;
+  text-align: center;
+}
+.hub-empty-btn {
+  display: inline-block;
+  margin-top: 12px;
+  border-radius: 999px;
+  background: var(--color-ink);
+  padding: 8px 18px;
+  font-size: 11.5px;
+  color: var(--color-paper);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .hub-entry, .hub-work-card, .hub-grid { transition: none; animation: none; }
+}
+
+/* ==========================================================================
+   创作中心 · 卡片入口与作品网格（v2.1，对齐参考图 11/13/14 的结构语言）
+   只用 @theme 里已有的纸感色与页签色；不引入高饱和渐变。
+   ========================================================================== */
+
+.hub-entry {
+  position: relative;
+  display: flex;
+  min-height: 210px;
+  flex-direction: column;
+  justify-content: space-between;
+  overflow: hidden;
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-soft);
+  padding: 22px 24px;
+  box-shadow: var(--shadow-soft);
+  transition: transform 0.35s var(--ease-out-soft), box-shadow 0.35s var(--ease-out-soft);
+}
+.hub-entry:hover {
+  transform: translateY(-3px);
+  box-shadow: 0 14px 34px -18px rgba(40, 32, 20, 0.32);
+}
+.hub-entry:focus-visible {
+  outline: 2px solid var(--color-accent);
+  outline-offset: 3px;
+}
+.hub-entry-novel {
+  background: linear-gradient(135deg, var(--color-tint-rose) 0%, #f7e2da 55%, #f2d8cd 100%);
+}
+.hub-entry-video {
+  background: linear-gradient(135deg, var(--color-tint-sky) 0%, #dceaf0 55%, #d4e5ee 100%);
+}
+.hub-entry-top,
+.hub-entry-foot {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.hub-entry-eyebrow {
+  font-family: var(--font-mono);
+  font-size: 10px;
+  letter-spacing: 0.18em;
+  color: var(--color-rose-ink);
+}
+.hub-entry-video .hub-entry-eyebrow { color: var(--color-sky-ink); }
+.hub-entry-mark {
+  display: grid;
+  width: 38px;
+  height: 38px;
+  place-items: center;
+  border: 1px solid rgba(255, 255, 255, 0.7);
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.55);
+  font-family: var(--font-serif);
+  font-size: 18px;
+  color: var(--color-rose-ink);
+}
+.hub-entry-video .hub-entry-mark { color: var(--color-sky-ink); }
+.hub-entry-main {
+  position: relative;
+  z-index: 1;
+  margin-top: 18px;
+}
+.hub-entry-title {
+  font-family: var(--font-serif);
+  font-size: clamp(21px, 2.4vw, 27px);
+  line-height: 1.3;
+  color: var(--color-ink);
+}
+.hub-entry-lead {
+  margin-top: 8px;
+  font-size: 12.5px;
+  line-height: 1.8;
+  color: var(--color-ink-soft);
+  text-wrap: pretty;
+}
+.hub-entry-foot { margin-top: 20px; }
+.hub-entry-cta {
+  display: inline-flex;
+  align-items: center;
+  border-radius: 999px;
+  background: var(--color-accent);
+  padding: 8px 18px;
+  font-size: 11.5px;
+  font-weight: 500;
+  color: #fff;
+  transition: opacity 0.2s;
+}
+.hub-entry:hover .hub-entry-cta { opacity: 0.88; }
+.hub-entry-deco {
+  font-family: var(--font-serif);
+  font-size: 46px;
+  line-height: 1;
+  color: rgba(143, 74, 56, 0.13);
+}
+.hub-entry-video .hub-entry-deco { color: rgba(58, 95, 120, 0.13); }
+
+/* ==================================================================
+   磨砂液态玻璃 —— 只作用于「错题本 / 闯关」两页
+   ------------------------------------------------------------------
+   玻璃要「透」，前提是背后有东西可透。纸底是一整片纯色，直接给卡片
+   加 backdrop-filter 只会得到一层半透明白，看起来像褪色而不是玻璃。
+   所以在承载页里铺一层固定不动的彩色光斑，玻璃才有折射对象。
+   光斑 alpha 上限 0.2：再高就把正文的纸感吃掉，字会开始发灰。
+
+   承载元素加 .glass-scope（不改变布局，只建层叠上下文），
+   卡片加 .glass-card；.arcade-skin 下的 .arcade-card / .card-game
+   由下方规则直接接管，不需要改组件结构。
+   ================================================================== */
+
+.glass-scope {
+  position: relative;
+  isolation: isolate;
+}
+
+/* 环境光斑：fixed 不参与滚动，玻璃下面的色块随滚动缓慢变化，
+   这是「液态」观感的主要来源。
+   只留三团（左上暖红、右上冷蓝、中下赭黄）：
+   原来五团里有红、蓝、绿、赭各一颗，在纸色底上边界看得清，像没擦干净的印色；
+   绿色尤其容易把纸面拖成灰绿。alpha 收到 0.09~0.14、模糊 60px 之后，
+   斑点彻底化开，只剩一层不均匀的冷暖光，玻璃仍有东西可折射。 */
+/* 2026-12-26：各板块背景统一换成首页那套四色动态柔光画布 + 天蓝鼠标光晕
+   （.home-ambient，挂在 root layout）；原来这层静态三色光斑不再叠加，整层关掉。 */
+.glass-scope::before {
+  display: none;
+}
+
+/* 卡片本体。
+   背景是「右上角高光 + 斜向从亮到暗」两层渐变叠在半透底上，
+   高光直接画在 background 里而不是用 ::before 盖一层 ——
+   ::before 是定位元素，会压在文字上方，把标题洗白。
+
+   白度定在 26% / 8% / 18%：再高（曾经是 58/22/42）纸底和卡片几乎同色，
+   backdrop-filter 模糊的那层光斑透不上来，整块就退化成一张白纸。
+   另加三层极淡的环境色（左下蓝灰、右下朱砂、右上赭）—— 只靠背后光斑不够，
+   玻璃自己也要带一点折射色，否则「透」和「白」在浅色纸底上分不出来。
+   正文对比仍在 7:1 以上（ink #2b2723 对 0.9 白）。 */
+.glass-card {
+  position: relative;
+  border: 1px solid rgba(255, 255, 255, 0.72);
+  border-radius: var(--glass-radius, 16px);
+  background:
+    radial-gradient(120% 80% at 106% -30%, rgba(255, 255, 255, 0.62), rgba(255, 255, 255, 0) 56%),
+    radial-gradient(70% 64% at 2% 106%, rgba(58, 95, 120, 0.12), rgba(255, 255, 255, 0) 70%),
+    radial-gradient(62% 56% at 98% 100%, rgba(166, 57, 43, 0.11), rgba(255, 255, 255, 0) 72%),
+    radial-gradient(54% 48% at 88% 8%, rgba(138, 100, 32, 0.07), rgba(255, 255, 255, 0) 74%),
+    linear-gradient(
+      155deg,
+      rgba(255, 255, 255, 0.26),
+      rgba(255, 255, 255, 0.08) 52%,
+      rgba(255, 255, 255, 0.18)
+    );
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.95),
+    inset 0 -1px 0 rgba(255, 255, 255, 0.34),
+    inset 0 0 0 1px rgba(255, 255, 255, 0.3),
+    0 2px 6px rgba(60, 48, 40, 0.05),
+    0 24px 48px -32px rgba(60, 48, 40, 0.45);
+  -webkit-backdrop-filter: blur(22px) saturate(185%);
+  backdrop-filter: blur(22px) saturate(185%);
+}
+
+/* 玻璃里再套的小块（「你的作答」、错误提示、选项行、上传框、输入框）：
+   不要再用第二层半透明白叠上去，否则会糊成一片。
+   压成「凹槽」——低一点的白 + 内阴影，视觉上像玻璃里挖出来的一格。
+   白度比卡片再低一点（0.34）：卡片本身已经薄到 0.34，
+   这里若还是 0.4，叠上去反而比卡片亮，凹槽就浮起来了。 */
+.glass-inset {
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.34);
+  box-shadow:
+    inset 0 1px 3px rgba(60, 48, 40, 0.08),
+    inset 0 0 0 1px rgba(255, 255, 255, 0.5);
+}
+
+/* 老内核没有 backdrop-filter：退回高不透明白，
+   保证正文对比度，不会出现「卡片和背景一样白」的糊版 */
+@supports not ((-webkit-backdrop-filter: blur(1px)) or (backdrop-filter: blur(1px))) {
+  .glass-card,
+  .glass-scope .arcade-card,
+  .glass-scope .card-game {
+    background: rgba(255, 255, 255, 0.92);
+  }
+}
+
+/* ---------- 闯关页接管 ---------- */
+.glass-scope .arcade-card {
+  border: 1px solid rgba(255, 255, 255, 0.72);
+  border-radius: 22px;
+  background:
+    radial-gradient(120% 80% at 106% -30%, rgba(255, 255, 255, 0.88), rgba(255, 255, 255, 0) 55%),
+    linear-gradient(
+      155deg,
+      rgba(255, 255, 255, 0.56),
+      rgba(255, 255, 255, 0.2) 52%,
+      rgba(255, 255, 255, 0.4)
+    );
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.95),
+    inset 0 -1px 0 rgba(255, 255, 255, 0.34),
+    0 2px 6px rgba(60, 48, 40, 0.05),
+    0 24px 48px -32px rgba(60, 48, 40, 0.45);
+  -webkit-backdrop-filter: blur(22px) saturate(185%);
+  backdrop-filter: blur(22px) saturate(185%);
+}
+.glass-scope .arcade-card:hover,
+.glass-scope .arcade-card:focus-visible {
+  border-color: rgba(255, 255, 255, 0.98);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 1),
+    inset 0 -1px 0 rgba(255, 255, 255, 0.5),
+    0 3px 8px rgba(60, 48, 40, 0.06),
+    0 28px 52px -28px rgba(60, 48, 40, 0.5);
+  transform: translateY(-3px);
+}
+.glass-scope .arcade-card:focus-visible {
+  outline: 2px solid rgba(166, 57, 43, 0.45);
+  outline-offset: 3px;
+}
+
+/* 图标块：保留各关的页签色，只叠一层白 sheen，半透明显出底下的色块 */
+.glass-scope .arcade-emoji {
+  border-color: rgba(255, 255, 255, 0.72);
+  background-image: linear-gradient(158deg, rgba(255, 255, 255, 0.82), rgba(255, 255, 255, 0.26));
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.9),
+    0 6px 14px -10px rgba(60, 48, 40, 0.55);
+  -webkit-backdrop-filter: blur(10px);
+  backdrop-filter: blur(10px);
+}
+
+/* 卡片底部那行规则提示：虚线在玻璃上会发灰，换成更淡的刻线 */
+.glass-scope .arcade-card-meta {
+  border-top: 1px dashed rgba(60, 48, 40, 0.13);
+  color: #96806c;
+}
+
+/* Banner 与数据区的大块 */
+.glass-scope .card-game {
+  border: 1px solid rgba(255, 255, 255, 0.74);
+  background:
+    radial-gradient(110% 90% at 104% -40%, rgba(255, 255, 255, 0.92), rgba(255, 255, 255, 0) 56%),
+    linear-gradient(
+      160deg,
+      rgba(255, 255, 255, 0.62),
+      rgba(255, 255, 255, 0.26) 52%,
+      rgba(255, 255, 255, 0.46)
+    );
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.95),
+    inset 0 -1px 0 rgba(255, 255, 255, 0.36),
+    0 2px 8px rgba(60, 48, 40, 0.05),
+    0 28px 56px -34px rgba(60, 48, 40, 0.48);
+  -webkit-backdrop-filter: blur(24px) saturate(185%);
+  backdrop-filter: blur(24px) saturate(185%);
+}
+
+/* 小屏只留一半左右的模糊半径：十张卡片同时开 backdrop-filter，
+   手机上模糊半径按像素数平方增长，22px 会让滚动掉帧 */
+@media (max-width: 640px) {
+  .glass-card,
+  .glass-scope .arcade-card {
+    -webkit-backdrop-filter: blur(13px) saturate(160%);
+    backdrop-filter: blur(13px) saturate(160%);
+  }
+  .glass-scope .card-game {
+    -webkit-backdrop-filter: blur(15px) saturate(160%);
+    backdrop-filter: blur(15px) saturate(160%);
+  }
+  .glass-scope::before {
+    filter: blur(22px) saturate(120%);
+  }
+}
+
+/* 减少动态偏好：关掉悬停位移，玻璃本身保留 */
+@media (prefers-reduced-motion: reduce) {
+  .glass-scope .arcade-card:hover,
+  .glass-scope .arcade-card:focus-visible {
+    transform: none;
+  }
+}
+

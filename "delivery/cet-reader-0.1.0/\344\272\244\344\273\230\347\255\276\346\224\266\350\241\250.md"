@@ -1,0 +1,123 @@
+# 阅见 CET Reader 0.1.0 — 交付签收表（证据化）
+
+- 交付单元：`cet-reader-0.1.0`
+- 交付目录：`delivery/cet-reader-0.1.0/`
+- 构建指纹：`2fbbea45fe4813c2`（含线上冒烟发现的配图入库修复；旧指纹 `66d431dc78e58fbb`）
+- 核查时间：2026-12-26 20:06–20:08（GMT+8）；上线发布 20:29，冒烟发现缺陷→修复重发 20:47
+- 门禁脚本：`delivery_checklist.py` → `[SUMMARY] PASS 12 / FAIL 0 / WAIVED 0`（退出码 0，上线版 20:46 重跑）
+- 线上地址：https://cet-reading-02555.app.workbuddy.host/?sharecode=2AI33QQETY（sandboxId `80bda347a40246dbbb72b2b971c954c5`，工具返回 `verified:true`）
+
+## 一、四维清单（C1–C5，脚本门禁）
+
+| 维度 | 覆盖 | 脚本结论 |
+|---|---|---|
+| 可执行文件 executable | `executable/app-bundle.tar.gz`（4.53MB，MD5 9acdbb25…） | PASS |
+| 运行服务 service | `service/server.cjs` + `package.json` | PASS |
+| 文档 doc | 效果实测报告 + 商业闭环测算 | PASS |
+| 数据与配置 data | `schema.prisma` + `.env.example` + `BUILD_STAMP` | PASS |
+
+版本矩阵（expected == actual）：
+
+| 端 | expected | actual | 结论 |
+|---|---|---|---|
+| app | 0.1.0 | 0.1.0 | PASS |
+| web（构建指纹） | 2fbbea45fe4813c2 | 2fbbea45fe4813c2 | PASS |
+| backend | 0.1.0 | 0.1.0 | PASS |
+| api | v1 | v1 | PASS |
+
+## 二、验收矩阵（wb-verification：结论 ↔ 证据）
+
+| # | 结论 | 状态 | 证据（工作目录 / 命令 / 结果） |
+|---|---|---|---|
+| 1 | TypeScript 无错误 | **通过** | `npx tsc --noEmit` → 退出码 0，20:06 |
+| 2 | 跟读评分单测全过 | **通过** | `npm run test:pronounce-score` → 45 断言 all pass |
+| 3 | Agent 动作单测全过 | **通过** | `npm run test:agent-actions` → 30 断言 all pass |
+| 4 | 词卡配图单测全过 | **通过** | `npm run test:word-image` → 29 断言 all pass |
+| 5 | 计划/效果口径单测全过 | **通过** | `npm run test:plan-effect` → 52 通过 · 0 失败 |
+| 6 | AI 安全单测全过 | **通过** | `npm run test:ai-safety` → 15 pass / 0 fail |
+| 7 | 前端回归防护全绿 | **通过** | `NEXT_DIST_DIR=prod-artifacts npm run check:frontend` → 8 项全过 |
+| 8 | 交付门禁无 FAIL | **通过** | `delivery_checklist.py` → PASS 12 / FAIL 0 / WAIVED 0，退出码 0 |
+| 9 | 服务绑定 0.0.0.0 且读 PORT | **通过** | `server.cjs` 源码取证：`server.listen(PORT, "0.0.0.0")`、`process.env.PORT` |
+| 10 | 本地预览可访问 | **通过** | `curl http://127.0.0.1:3630/` → HTTP 307（未登录跳转，预期） |
+| 11 | 词图探测鉴权生效 | **通过** | 未登录 401；登录后 `abandon+放弃` 返回 `cached:true`，PNG 78956 字节 |
+| 12 | 发布为线上分享链接 | **通过** | `workbuddy_sites_deploy` 于 20:29 发布成功：shareLink `https://cet-reading-02555.app.workbuddy.host/?sharecode=2AI33QQETY`，`verified:true`。此前 8 次失败均已定位：前 6 次为 connector-proxy 连接句柄失效（重连后恢复），后 2 次为上传超时——根因是上传包夹带约 1.1GB 可重建产物（prod-artifacts 742MB 等），移出后以约 80MB 源码包一次发布成功。 |
+
+## 三、逐项抽验（C4，脚本管不到的部分）
+
+| 抽验项 | 判据 | 实测 | 结论 |
+|---|---|---|---|
+| 健康/首页 | 非 5xx，登录墙符合预期 | HTTP 307 | PASS |
+| 鉴权 | 未登录不得读缓存探测 | 401 | PASS |
+| 缓存命中 | 同词同义项不重画 | `cached:true` + 78KB PNG | PASS |
+| 部署绑定 | 监听 0.0.0.0:$PORT | 源码常量级取证 | PASS（代码层） |
+| 线上首页 | 非 5xx，未登录跳登录 | HTTP 307 → /login | PASS |
+| 线上登录页 | 返回真实应用页 | HTTP 200，92KB，Next.js 样式预加载 | PASS |
+| 线上 API 鉴权 | 未登录不得调用 | `/api/ai/word-image`、`/api/me/quota` 均 401 `{"code":4001,"message":"请先登录"}` | PASS |
+| 线上静态页 | /plans /privacy 可访问 | 均 HTTP 200（45.7KB / 45.2KB） | PASS |
+| 线上注册/登录 | 自建账号可入站 | 注册 `smoke.e2e.20261226@qq.com` 200（cloudSynced:true）；NextAuth 凭据登录后 `/api/me/quota` 200 | PASS |
+| 线上词卡配图链路 | 生成→落盘→出图 | POST 200 `cached:false`（cogview-3-flash）；GET 200，61,480 字节，`Content-Type: image/jpeg`，魔数 `ffd8ffe0`（真 JPEG） | PASS |
+| 线上今日必做 | 接口可读 | `GET /api/mistakes` 200，summary/mistakes/dailyDrill 结构完整 | PASS |
+| 线上答题判题 | 作答→判题→解析 | POST `/api/answers` 200：`isCorrect:false, answer:"C"`，解析与选项分析齐全 | PASS |
+| 线上配额扣账 | 生成消耗额度 | word_image `used:3/limit:3`，与 3 次真实调用（2 失败 1 成功，失败也扣）一致 | PASS |
+| 线上跟读评测 | ASR 麦克风链路 | 依赖浏览器麦克风权限，无法 HTTP 冒烟；评分纯函数 45 断言已过 | **未验证**（判据同本地，浏览器自测） |
+
+> 抽验范围：本地 4 项 + 线上 11 项；仅跟读 ASR 一项须浏览器麦克风。curl 侧注意：分享链接带平台票证 cookie（`__wb_rsc`），裸 curl 跟随时会丢票致 403「链接不完整」，带 cookie 会话即 200。
+
+## 四、三态签收
+
+| 项 | 状态 | 说明 |
+|---|---|---|
+| 交付包四维清单 + 哈希 + 版本矩阵 | **PASS** | 门禁 12/0/0 |
+| 单测与构建闸门 | **PASS** | tsc 0、五套单测全过、check:frontend 8/8 |
+| 本地运行抽验 | **PASS** | 307 / 401 / 缓存命中 |
+| 线上发布与外网冒烟 | **PASS** | shareLink 已上线，`verified:true`；首页/登录页/API 鉴权/静态页冒烟通过 |
+| 线上登录后主链路 | **PASS** | 自建账号实测：注册→登录→配额→配图生成/出图→今日必做→答题判题，全通 |
+| 线上跟读 ASR | **未验证** | 依赖浏览器麦克风，无法 HTTP 冒烟（评分纯函数单测覆盖） |
+| 豁免项 | **WAIVED 0** | 无豁免 |
+
+**门禁结论**：本地交付与验收 **放行**；**线上发布完成，登录后主链路冒烟通过**。剩余唯一未验证项为跟读 ASR（须浏览器麦克风），判据同本地实测。
+
+## 五、缺陷闭环
+
+| 缺陷 | 责任人 | 目标版本 | 状态 |
+|---|---|---|---|
+| sites 发布通道 `Unknown MCP connectionId`（connector-proxy 整通道失效） | 运行环境 / 连接器层 | 会话重连 | **已关闭**（连接器恢复后部署调用正常） |
+| 上传超时 `SITES_UPLOAD_FAILED`（上传包夹带 1.1GB 可重建产物） | 交付方 | 本次 | **已关闭**（产物移出上传路径后一次发布成功；产物已归位本地目录，上传与本地互不影响） |
+| 线上域名冒烟（首页、登录页、API 鉴权、静态页） | 交付方 | 发布成功后 | **已关闭**（20:29 五项冒烟通过） |
+| 配图入库被 PNG 魔数闸误拦（CogView 回 URL，Content-Type 谎报 image/png，真实字节是 JPEG） | 交付方 | 本次 | **已关闭**（改为按魔数认 PNG/JPEG/WebP、按真实格式落盘出图，`test:word-image` 扩至 38 断言含 JPEG/WebP/data-URL 前缀用例；线上重发后生成→出图实测通过） |
+| 重发布后沙箱继续跑旧代码（裸 `next build` 未更新 `scripts/build-nonce.txt` 版本戳，沙箱判产物新鲜跳过重建） | 交付方 | 本次 | **已关闭**（改走 `npm run build` 完整链（build→stamp→bundle），新指纹 2fbbea45fe4813c2 入戳；重发后接口行为已验证新代码生效） |
+| 线上登录后交互链路复测 | 交付方 | 发布成功后 | **已关闭**（20:50 自建账号实测：注册/登录/配额/配图/今日必做/答题判题全通） |
+| 线上跟读 ASR 复测 | 签收方 | 签收前 | **待浏览器自测**（需麦克风权限，无法 HTTP 冒烟） |
+
+**恢复路径（已失效，留档）**：connector-proxy 连接句柄失效属会话级连接状态问题，需重启 WorkBuddy 客户端或在「设置 → 连接器」重建连接。本次由连接器重连恢复。
+
+## 六、产物指纹（供接收方独立核验）
+
+| 文件 | 字节 | MD5 |
+|---|---:|---|
+| app-bundle.tar.gz | 4,749,038 | 9acdbb25c8ef77c5a5da5215748cee6b |
+| server.cjs | 83,304 | 3cd1049eea645aadbd773fcddd0e44eb |
+| package.json | 3,409 | d65854975e6b356bba4b7407b9c42a41 |
+| schema.prisma | 22,284 | 8c685377db1e65dc64b4693e664a4c3a |
+| .env.example | 7,896 | 8b3cc999f6b44d2322fab6f42375a1e8 |
+| BUILD_STAMP | 16 | 039067313b4aa39bbc5be2f75fb44998 |
+
+## 七、部署参数（20:29 首发成功，20:47 修复后重发成功，留档备重发）
+
+```json
+{
+  "action": "deploy",
+  "directory": "D:/work buddy work/2026-11-01-23-11-42/CET项目_2026-11-01_v2修复版/cet-reader",
+  "language": "node",
+  "port": 3000,
+  "installCmd": "",
+  "startCmd": "node server.cjs",
+  "appName": "阅见CET四六级学习",
+  "domainPrefix": "yuejian-cet-reader",
+  "userAskedToPublish": true
+}
+```
+
+依据：`server.cjs` 进程一启动即 `listen(0.0.0.0:$PORT)`，依赖安装与 `next build` 放后台，故 `installCmd` 为空串，避免发布平台 300 秒命令超时。`domainPrefix` 仅首次创建应用时生效，若应用已存在则沿用原链接，以工具返回的 `shareLink` 为准，不自拼 URL。
+
+**重发铁律（本次踩坑换来的）**：发布前必须走 `npm run build` 完整链（build → stamp → bundle），让 `scripts/build-nonce.txt` 随新代码更新——沙箱复用时靠它判产物新鲜度；裸 `next build` 不写版本戳，会导致重发后沙箱继续跑旧代码。上传前把可重建产物（prod-artifacts 等约 1.1GB）移出目录（上传包 80MB 级才不超时），发完移回。

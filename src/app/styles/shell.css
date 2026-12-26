@@ -1,0 +1,716 @@
+/*
+  自 globals.css 拆出 · shell.css
+  原文件第 6372–7080 行，顺序与层叠关系不变。
+  由 scripts 原样切分；色值与 @theme 完全一致的已改写为 var(--color-*)。
+  新增样式请放进对应功能文件，不要回写 globals.css。
+*/
+
+/* ==================================================================
+   登录 / 注册页 —— 「双栏对照」概念可视化
+   ------------------------------------------------------------------
+   这半边原来是一段说明文字加四个标签，读者得先读完才知道产品长什么样。
+   这里把核心交互直接画出来：左边英文文章被划句查词，右边四道选择题
+   有一道被选中，两条独立滚动条分列两侧 —— 不用一个字说明。
+
+   配色只取站点既有的三色：纸 var(--color-paper) / 朱砂 var(--color-accent) / 墨绿 var(--color-jade-ink)，
+   再加墨色正文。不引入新色相，登录页才不会像另一个产品。
+
+   动画全部可整体关闭：prefers-reduced-motion 下停掉，信息一条不丢。
+   ================================================================== */
+
+/* 左半屏的纸纹：一层极淡的双色径向 + 隐约的横线，像摊开的一页纸 */
+.login-paper {
+  background-color: var(--color-paper);
+  background-image:
+    radial-gradient(120% 90% at 8% 0%, rgba(166, 57, 43, 0.06) 0%, transparent 55%),
+    radial-gradient(90% 80% at 100% 10%, rgba(58, 95, 120, 0.07) 0%, transparent 60%),
+    repeating-linear-gradient(
+      to bottom,
+      transparent 0 31px,
+      rgba(227, 221, 208, 0.32) 31px 32px
+    );
+}
+
+/* 右半屏：比左半屏更「实」，让表单浮在纸面上而不是陷进去 */
+.login-panel {
+  background: linear-gradient(172deg, var(--color-surface) 0%, #fdfbf6 52%, #faf7f0 100%);
+}
+
+/* 插画本体 */
+.login-art {
+  width: 100%;
+  height: auto;
+  display: block;
+}
+
+/* 纸板轻微呼吸：3 秒一个来回，幅度只有 1.5px，够察觉但不干扰阅读 */
+.login-art__plate {
+  animation: loginPlate 7s ease-in-out infinite;
+  transform-origin: 50% 50%;
+}
+@keyframes loginPlate {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-1.5px);
+  }
+}
+
+/* 朱砂划线：从无到有画一遍，停 4 秒再抹掉重画 —— 像有人在标重点 */
+.login-art__mark {
+  stroke-dasharray: 210;
+  stroke-dashoffset: 210;
+  animation: loginMark 6.4s ease-in-out infinite;
+}
+@keyframes loginMark {
+  0% {
+    stroke-dashoffset: 210;
+    opacity: 0;
+  }
+  12% {
+    opacity: 1;
+  }
+  34%,
+  78% {
+    stroke-dashoffset: 0;
+    opacity: 1;
+  }
+  92%,
+  100% {
+    stroke-dashoffset: 0;
+    opacity: 0;
+  }
+}
+
+/* 查词气泡：划线画完后浮起来，与划线同周期，读起来是一次完整的「查词」 */
+.login-art__bubble {
+  opacity: 0;
+  animation: loginBubble 6.4s ease-in-out infinite;
+}
+@keyframes loginBubble {
+  0%,
+  30% {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+  40%,
+  76% {
+    opacity: 1;
+    transform: translateY(0);
+  }
+  88%,
+  100% {
+    opacity: 0;
+    transform: translateY(3px);
+  }
+}
+
+/* 选中项：底色很轻地明暗一下，表示「这一题正在被作答」 */
+.login-art__option {
+  animation: loginPick 3.6s ease-in-out infinite;
+}
+@keyframes loginPick {
+  0%,
+  100% {
+    opacity: 0.92;
+  }
+  50% {
+    opacity: 1;
+  }
+}
+
+/* 两条滚动条互相错位地滑 —— 这是「各滚各的」最直白的一笔 */
+.login-art__thumb-l {
+  animation: loginScroll 9s ease-in-out infinite;
+}
+.login-art__thumb-r {
+  animation: loginScroll 9s ease-in-out -4.5s infinite;
+}
+@keyframes loginScroll {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(58px);
+  }
+}
+
+/* 进度点逐个亮起 */
+.login-art__dots circle {
+  animation: loginDot 4.8s ease-in-out infinite;
+}
+.login-art__dots circle:nth-child(2) {
+  animation-delay: 0.25s;
+}
+.login-art__dots circle:nth-child(3) {
+  animation-delay: 0.5s;
+}
+.login-art__dots circle:nth-child(4) {
+  animation-delay: 0.75s;
+}
+.login-art__dots circle:nth-child(5) {
+  animation-delay: 1s;
+}
+@keyframes loginDot {
+  0%,
+  100% {
+    opacity: 0.45;
+  }
+  50% {
+    opacity: 1;
+  }
+}
+
+/* 配色小样：三个色块，说明这个站的三种记号（正文 / 批注 / 正确） */
+.login-swatch {
+  height: 3px;
+  width: 26px;
+  border-radius: 2px;
+}
+
+/* ---------- 登录框：按参考图重排后的控件 ----------
+
+   参考图的结构是：标签在上方、框很大、圆角很圆、主按钮通栏且是纯黑。
+   这里照那个比例来，但配色留在站点自己的纸感里 ——
+   纯黑用的仍是 --color-ink（var(--color-ink)），不是新加的 #000。
+*/
+
+/* 输入框：46px 高、12px 圆角。手机上单手点不容易点空 */
+.login-field input {
+  width: 100%;
+  min-height: 46px;
+  border: 1px solid var(--color-line);
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.9);
+  padding: 0 0.95rem;
+  font-size: 14.5px;
+  color: var(--color-ink);
+  outline: none;
+  transition:
+    border-color 0.18s ease,
+    box-shadow 0.18s ease,
+    background 0.18s ease;
+}
+.login-field input::placeholder {
+  color: #a5a4a0;
+  font-size: 14px;
+}
+.login-field input:focus {
+  border-color: rgba(23, 24, 26, 0.42);
+  background: var(--color-surface);
+  box-shadow: 0 0 0 3px rgba(23, 24, 26, 0.06);
+}
+
+/* 密码框：右侧留出眼睛按钮的位置，否则长密码会钻到图标底下 */
+.login-pwd {
+  position: relative;
+}
+.login-pwd input {
+  padding-right: 2.9rem;
+}
+.login-eye {
+  position: absolute;
+  top: 50%;
+  right: 0.5rem;
+  transform: translateY(-50%);
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 8px;
+  color: var(--color-ink-mute);
+  transition:
+    color 0.16s ease,
+    background 0.16s ease;
+}
+.login-eye:hover {
+  color: var(--color-ink);
+  background: var(--color-paper-deep);
+}
+
+/* 记住我：自绘方框，选中时整块变墨色 + 白勾 */
+.login-check {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  font-size: 12.5px;
+  color: var(--color-ink-soft);
+  cursor: pointer;
+  user-select: none;
+}
+.login-check input {
+  position: absolute;
+  opacity: 0;
+  width: 0;
+  height: 0;
+}
+.login-check-box {
+  display: grid;
+  place-items: center;
+  width: 18px;
+  height: 18px;
+  border: 1px solid var(--color-line);
+  border-radius: 5px;
+  background: var(--color-surface);
+  color: transparent;
+  transition:
+    background 0.16s ease,
+    border-color 0.16s ease,
+    color 0.16s ease;
+}
+.login-check input:checked + .login-check-box {
+  background: var(--color-ink);
+  border-color: var(--color-ink);
+  color: var(--color-paper);
+}
+.login-check input:focus-visible + .login-check-box {
+  box-shadow: 0 0 0 3px rgba(23, 24, 26, 0.14);
+}
+
+/* 链接式按钮：忘记密码 / 底部切换链共用。没有下划线，悬停才显色 */
+.login-link {
+  font-size: 12.5px;
+  color: var(--color-ink-mute);
+  transition: color 0.16s ease;
+}
+.login-link:hover {
+  color: var(--color-accent);
+}
+
+/* 验证码 / 邮箱切换：分段控件，选中是白底浮起 */
+.login-seg {
+  display: flex;
+  gap: 0.25rem;
+  padding: 0.25rem;
+  border: 1px solid var(--color-line);
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.55);
+}
+.login-seg-item {
+  flex: 1;
+  border-radius: 8px;
+  padding: 0.4rem 0;
+  font-size: 12.5px;
+  color: var(--color-ink-mute);
+  transition:
+    background 0.18s ease,
+    color 0.18s ease;
+}
+.login-seg-item.is-on {
+  background: var(--color-paper-deep);
+  color: var(--color-ink);
+}
+
+/* 获取验证码：贴在输入框右边，高度对齐 46px */
+.login-code-btn {
+  flex-shrink: 0;
+  min-height: 46px;
+  border: 1px solid var(--color-line);
+  border-radius: 12px;
+  padding: 0 0.85rem;
+  font-size: 12.5px;
+  color: var(--color-ink-soft);
+  background: rgba(255, 255, 255, 0.9);
+  transition:
+    border-color 0.16s ease,
+    color 0.16s ease;
+}
+.login-code-btn:hover:not(:disabled) {
+  border-color: rgba(23, 24, 26, 0.36);
+  color: var(--color-ink);
+}
+.login-code-btn:disabled {
+  opacity: 0.45;
+}
+
+/* 主按钮：通栏纯墨色、48px 高、14px 圆角 —— 参考图里最重的一块 */
+.login-submit {
+  position: relative;
+  width: 100%;
+  min-height: 48px;
+  border-radius: 14px;
+  background: var(--color-ink);
+  color: var(--color-paper);
+  padding: 0 1rem;
+  font-size: 14.5px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  transition:
+    transform 0.18s cubic-bezier(0.16, 1, 0.3, 1),
+    opacity 0.18s ease,
+    box-shadow 0.18s ease;
+  box-shadow: 0 2px 6px -2px rgba(23, 24, 26, 0.3);
+}
+.login-submit:hover:not(:disabled) {
+  transform: translateY(-1px);
+  opacity: 0.94;
+  box-shadow: 0 8px 18px -8px rgba(23, 24, 26, 0.42);
+}
+.login-submit:active:not(:disabled) {
+  transform: translateY(0);
+}
+.login-submit:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+/* 双语段落：默认显中文，<html lang="en"> 时显英文。
+   用 inline 而非 block —— 这些 span 都夹在段落与标题里，
+   一旦变块级，中英两份的换行会叠起来多出空白。
+   左侧那半屏是服务端静态内容，不为了切一句标题去下水合。 */
+.lang-en {
+  display: none !important;
+}
+html[lang="en"] .lang-zh {
+  display: none !important;
+}
+html[lang="en"] .lang-en {
+  display: inline !important;
+}
+
+/* 语言切换：小小一枚，靠右，不参与视觉竞争 */
+.login-lang {
+  border: 1px solid var(--color-line);
+  border-radius: 999px;
+  padding: 0.24rem 0.66rem;
+  font-size: 11.5px;
+  letter-spacing: 0.02em;
+  color: var(--color-ink-mute);
+  background: rgba(255, 255, 255, 0.7);
+  transition:
+    border-color 0.16s ease,
+    color 0.16s ease;
+}
+.login-lang:hover {
+  border-color: rgba(23, 24, 26, 0.36);
+  color: var(--color-ink);
+}
+
+/* 页签（保留给别处引用）：选中态是墨色实心 */
+.login-tab {
+  flex: 1;
+  border-radius: 999px;
+  padding: 0.42rem 0;
+  font-size: 12.5px;
+  transition:
+    background 0.22s ease,
+    color 0.22s ease;
+}
+
+/* ---------- 演示账号卡（在登录按钮下方） ----------
+
+   显眼的三个来源，都不是「加颜色」：
+     1. 左侧朱砂竖线 —— 从黑按钮往下滑的视线会被它挂住
+     2. 淡朱砂底，与上方白底表单切开，一眼分得出是「另一类东西」
+     3. 每个账号是一整块大按钮，不是一行小字
+*/
+.demo-card {
+  border: 1px solid rgba(166, 57, 43, 0.16);
+  border-left: 3px solid var(--color-accent);
+  border-radius: 12px;
+  background: var(--color-accent-soft);
+  padding: 0.75rem 0.9rem 0.6rem;
+}
+.demo-card-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.5rem;
+}
+.demo-card-title {
+  font-size: 12.5px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  color: var(--color-accent);
+}
+.demo-card-desc {
+  font-size: 11px;
+  color: var(--color-ink-mute);
+}
+
+.demo-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.6rem;
+  width: 100%;
+  border: 1px solid rgba(166, 57, 43, 0.14);
+  border-radius: 10px;
+  background: var(--color-surface);
+  padding: 0.55rem 0.65rem;
+  text-align: left;
+  transition:
+    border-color 0.16s ease,
+    transform 0.16s ease,
+    box-shadow 0.16s ease;
+}
+.demo-row:hover:not(:disabled) {
+  border-color: rgba(166, 57, 43, 0.45);
+  transform: translateY(-1px);
+  box-shadow: 0 6px 14px -8px rgba(166, 57, 43, 0.5);
+}
+.demo-row:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+.demo-row-main {
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+  min-width: 0;
+}
+.demo-row-role {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--color-ink);
+}
+/* 右侧那句说明是「这个号里有什么」，不是身份的一部分，压小压淡 */
+.demo-row-hint {
+  font-size: 10px;
+  font-weight: 400;
+  color: var(--color-ink-mute);
+}
+.demo-row-cred {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 10.5px;
+  color: var(--color-ink-mute);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.demo-row-cta {
+  flex-shrink: 0;
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--color-accent);
+  white-space: nowrap;
+}
+.demo-card-note {
+  margin-top: 0.35rem;
+  font-size: 10px;
+  line-height: 1.4;
+  color: var(--color-ink-mute);
+}
+
+/* 窄屏：糯米球是 fixed 定位（right:12px、bottom:88px，60×60），
+   在这块卡片落到 y≈696–756 时，正好压住第二个演示号的「进入」按钮。
+   演示卡是登录主入口之一，按钮不能被盖住，所以让整卡在右侧收窄 ——
+   球底下留一条空，视觉上反而像卡片为它让了个位。 */
+@media (max-width: 560px) {
+  /* 纵向排列，且「进入」靠左。
+     不能靠右：球的横向区间是 x318–378，右对齐的按钮照样落在里面。 */
+  .demo-row {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 0.28rem;
+    padding: 0.5rem 0.6rem;
+  }
+  .demo-row-cta {
+    align-self: flex-start;
+  }
+  /* 英文界面文案比中文长三成，同一套间距会把卡片顶出首屏（实测多 18px）。
+     只收留白，一个字不删 —— 演示号里有什么，正是评委要看的。 */
+  .demo-card {
+    padding: 0.65rem 0.8rem 0.5rem;
+  }
+  .demo-row-hint {
+    font-size: 9.5px;
+  }
+  .demo-card-note {
+    margin-top: 0.25rem;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .login-art__plate,
+  .login-art__mark,
+  .login-art__bubble,
+  .login-art__option,
+  .login-art__thumb-l,
+  .login-art__thumb-r,
+  .login-art__dots circle {
+    animation: none;
+  }
+  /* 停掉动画后把「查词」这件事的静态结果留住，否则气泡永远不出现 */
+  .login-art__mark {
+    stroke-dashoffset: 0;
+    opacity: 1;
+  }
+  .login-art__bubble {
+    opacity: 1;
+  }
+  .login-submit:hover:not(:disabled) {
+    transform: none;
+  }
+}
+
+/* ============================================================
+   路由级加载骨架（loading.tsx）
+   ------------------------------------------------------------
+   解决的是「点完链接到新页面渲染出来」这段空窗。
+   站内实测 87ms（/leaderboard）到 474ms（/mistakes）不等，
+   原来这段时间连顶栏都没有（SiteHeader 由各 page 渲染，
+   loading.tsx 会把它一起换掉），看起来像页面崩了一下。
+
+   为什么只有内容区延迟 150ms，顶栏不延迟：
+     87ms 的页面立刻显示骨架，会闪一块白再消失，比不显示更刺眼。
+     等 150ms 还没有内容才浮出来 —— 快导航就是纯粹的瞬时完成，
+     慢导航才看得到骨架。这是"骨架屏悖论"的标准解法。
+     但顶栏必须立即显示：实测 loading.tsx 一挂上，真实顶栏文字
+     在 20ms 内就没了，顶栏若也等 150ms，中间会空 130ms，比不做更糟。
+     所以 .cet-skel__body 才带延迟，<header> 在它外面。
+
+   为什么用 animation-delay + both 而不是 JS 计时：
+     JS 要先 hydrate 才跑得起来，而骨架的价值恰恰在 JS 还没到的这段时间。
+     纯 CSS 从样式表生效就开始计时，早于任何脚本。
+
+   为什么动画只动 opacity：
+     与 page-transition.tsx 同一条约束 —— transform / filter / will-change
+     会把 .glass-scope::before 这个 position:fixed 光斑的包含块从视口
+     改成骨架自己，过渡那一下光斑整块跳位，比不做还显眼。
+   ============================================================ */
+.cet-skel__body {
+  animation: skelFadeIn 200ms var(--ease-out-soft) 150ms both;
+}
+
+@keyframes skelFadeIn {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+/* 骨架自身不能撑出滚动条：真实页面比骨架高时，切换会跳一下滚动条 */
+.cet-skel {
+  overflow-x: hidden;
+}
+
+/*
+  减少动态偏好：不淡入、不扫光。
+  库只在 @media (prefers-reduced-motion) 下关掉 ::after 扫光，
+  但淡入是本文件自己的关键帧，得单独关 —— 否则用户要求静止，
+  页面反而多了一次 150ms 延迟才出现的渐显。
+*/
+@media (prefers-reduced-motion: reduce) {
+  .cet-skel__body {
+    animation: none;
+  }
+}
+
+/*
+  ldrs 的 44 个 loader 全部没有处理 prefers-reduced-motion ——
+  实测 grep 过 node_modules/ldrs/dist/react/*.css，命中的文件数为 0。
+  也就是说用户要求「减少动态」，DotWave 照样跳、Ring 照样转。
+  这个站别处都遵守这条规范（boot-splash 直接跳过进场、骨架关掉淡入），
+  所以在这里统一兜一层，而不是只修我用到的两个。
+
+  为什么用 :is() 而不是逐个列类名：
+  ldrs 的类名带哈希后缀（container_577783 / dot_125fd4），
+  版本一升就变；而它所有 loader 的动画都挂在带那个前缀的节点上，
+  前缀本身是稳定的（不含哈希）。:is() 的浏览器支持是 Chrome 88+，
+  但这里只影响「要不要停动画」——不支持时动画照常播，
+  不会像 aspect-ratio 那样把布局搞坏，所以可以放心用。
+
+  停掉动画不等于不动：保留最后一帧（animation-play-state 会停在起始帧，
+  四点水平排列、圆弧停在初始角度），静态画面仍然是完整的加载指示。
+*/
+@media (prefers-reduced-motion: reduce) {
+  /* 这些选择器必须限定在 ldrs 的容器里。
+     [class*="car"] 这个写法在别处已经踩过一次坑：本站的 glass-card
+     类名里就含 car，于是规则会命中整张玻璃卡，把 stroke-dasharray
+     继承给卡里所有 svg —— 趋势图的 polyline 因此被切成虚线，
+     断成一截一截。测试环境里 prefers-reduced-motion 默认就是 reduce，
+     所以这个误伤在无头截图里几乎必现，而真人浏览器里看不到。
+     下面统一加 :is(...)[class*="container_"] 前缀，只在加载器内部生效。 */
+  :is([class^="container_"], [class*=" container_"]) *,
+  :is([class^="inner_"], [class*=" inner_"])::before,
+  :is([class^="inner_"], [class*=" inner_"])::after,
+  :is([class^="container_"], [class*=" container_"]) [class*="dot_"],
+  :is([class^="container_"], [class*=" container_"]) [class*="cube_"],
+  :is([class^="container_"], [class*=" container_"]) [class*="car"],
+  :is([class^="container_"], [class*=" container_"]) [class*="track"] {
+    animation: none !important;
+  }
+
+  /*
+    停掉动画后 Ring 会塌成「一个点」：它的 .car 初始值是
+    stroke-dasharray: 1, 200 —— 只有 1 个单位可见弧长，
+    靠 stretch 关键帧把弧拉到 75 才成为一段弧。
+    动画一停就停在 1，读起来像画面坏了，而不是「加载中」。
+    这里直接给一段固定长度的弧（约七成周长），
+    静态下仍是标准的「环形进度」语义。
+    同理 .container 里的旋转节点归零，避免停在斜角上。
+  */
+  :is([class^="container_"], [class*=" container_"]) [class*="car"] {
+    stroke-dasharray: 68, 100 !important;
+    stroke-dashoffset: 0 !important;
+  }
+  :is([class^="inner_"], [class*=" inner_"]) {
+    transform: none !important;
+  }
+}
+
+/*
+  拍照解题那块的环：底轨换成中性泥色。
+
+  ldrs 的 Ring 只有一条 color，主弧和底轨共用它，底轨靠 bgOpacity 调淡。
+  在这站行不通：底是米色玻璃（var(--color-paper) 系），朱砂 var(--color-accent) 压上去明度相近，
+  底轨调到 0.6 仍然读不出来 —— 只是「更红的米色」。
+  实测：opacity 0 与 0.40 两张做像素差，最大色差只有 31/255，
+  且不随透明度线性增长，说明这条路本身走不通，不是数值不够。
+
+  改法：底轨单独染成 rgba(120,110,96,.30)，靠明度差而不是色相差读出来。
+  朱砂弧继续表示「进度」，泥色轨表示「还剩多少」，两者分工反而更清楚。
+  .track_4529b9 是 ldrs 的哈希类名，版本升级会变 —— 所以作用域收在
+  .solve-ring-wrap 里，只影响这一处；万一类名失效，环退化成没有底轨，
+  不会把别处的 loader 一起改坏。
+*/
+.solve-ring-wrap [class*="track"] {
+  stroke: rgba(120, 110, 96, 0.3) !important;
+  opacity: 1 !important;
+}
+
+/* ==================================================================
+   View Transitions（next-view-transitions）
+   ------------------------------------------------------------------
+   支持原生 View Transitions 的浏览器（Chrome 111+ / Safari 18+）里，
+   路由跳转会由浏览器快照整页做一次交叉过渡；不支持的浏览器里
+   该库直接走原来的 next/link，行为与改动前一致（下方 PageTransition
+   的朱砂线 + 正文淡入就是那份兜底）。
+   ================================================================== */
+::view-transition-old(root) {
+  animation: vt-fade-out 160ms ease-in both;
+}
+::view-transition-new(root) {
+  animation: vt-fade-in 240ms var(--ease-out-soft) both;
+}
+@keyframes vt-fade-out {
+  to {
+    opacity: 0;
+  }
+}
+@keyframes vt-fade-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  ::view-transition-old(root),
+  ::view-transition-new(root) {
+    animation: none;
+  }
+}

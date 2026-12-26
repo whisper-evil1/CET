@@ -4,6 +4,7 @@ import { prisma } from "@/lib/prisma";
 import { rateLimit } from "@/lib/rate-limit";
 import { aiConfig, type ChatMessage } from "@/lib/ai";
 import { createGenSchema } from "@/lib/validators";
+import { consumeQuota, quotaExceededMessage } from "@/lib/plan";
 import {
   DEFAULT_NOVEL_OPTIONS,
   DEFAULT_VIDEO_OPTIONS,
@@ -132,6 +133,12 @@ export const POST = withApi(async (request: Request) => {
   const limited = rateLimit(`create-gen:${meId}`, { windowMs: 10 * 60_000, max: 20 });
   if (!limited.allowed) {
     return Errors.tooMany(`生成太频繁了，${limited.retryAfterSec} 秒后再试`);
+  }
+
+  // 套餐每日配额（创作工坊）——与 /api/agent/creation 同一口径
+  const quota = await consumeQuota(meId, "creation");
+  if (!quota.ok) {
+    return Errors.tooMany(quotaExceededMessage(quota.state));
   }
 
   const body = await parseBody(request, createGenSchema);

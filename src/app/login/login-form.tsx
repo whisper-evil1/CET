@@ -800,6 +800,20 @@ export function LoginForm({
                 <p className="rounded-[6px] bg-wrong-soft px-3 py-2 text-[12px] text-wrong">{error}</p>
               )}
 
+              {mode === "register" && (
+                <p className="text-[11px] leading-relaxed text-ink-mute">
+                  注册即表示你已阅读并同意
+                  <a href="/terms" target="_blank" rel="noreferrer" className="mx-0.5 text-accent underline underline-offset-2">
+                    《用户协议》
+                  </a>
+                  与
+                  <a href="/privacy" target="_blank" rel="noreferrer" className="mx-0.5 text-accent underline underline-offset-2">
+                    《隐私政策》
+                  </a>
+                  。
+                </p>
+              )}
+
               <button
                 type="submit"
                 disabled={loading || !mounted}
