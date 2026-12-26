@@ -5025,8 +5025,8 @@ html.page-turning body {
   border-radius: 50%;
   opacity: 0;
   pointer-events: none;
-  /* 浅天蓝光晕：比上一版再浅一档（中心 alpha 0.48→0.42，外圈 0.24→0.20），色相不变 */
-  background: radial-gradient(circle, rgba(126, 200, 250, 0.42) 0%, rgba(118, 196, 248, 0.2) 38%, rgba(118, 196, 248, 0) 74%);
+  /* 浅天蓝光晕：再收浅一档（中心 alpha 0.42→0.32，外圈 0.20→0.14），色相/尺寸/混合模式不变 */
+  background: radial-gradient(circle, rgba(126, 200, 250, 0.32) 0%, rgba(118, 196, 248, 0.14) 38%, rgba(118, 196, 248, 0) 74%);
   mix-blend-mode: multiply;
   transition: opacity 0.4s ease;
   will-change: transform;

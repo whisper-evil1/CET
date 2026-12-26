@@ -334,11 +334,11 @@ try {
   await sleep(900);
   const glowB = await readGlowLive();
   check(
-    "鼠标光晕：400px 小一圈、透亮浅天蓝（中心 alpha 0.42、蓝通道 250）且跟随指针移动",
+    "鼠标光晕：400px 小一圈、透亮浅天蓝（中心 alpha 0.32、蓝通道 250）且跟随指针移动",
     !!glowA && !!glowB && glowA.op === "1" && glowB.op === "1" &&
       glowA.size === 400 && glowA.blend === "multiply" &&
       !!glowA.rgb && glowA.rgb[0] >= 100 && glowA.rgb[0] <= 150 && glowA.rgb[1] >= 180 && glowA.rgb[1] <= 215 && glowA.rgb[2] >= 230 && glowA.rgb[2] <= 255 &&
-      (glowA.bg || "").includes("rgba(126, 200, 250, 0.42") && (glowA.bg || "").includes("rgba(118, 196, 248, 0.2)") &&
+      (glowA.bg || "").includes("rgba(126, 200, 250, 0.32") && (glowA.bg || "").includes("rgba(118, 196, 248, 0.14)") &&
       Math.abs(glowB.cx - 1100) <= 80 && Math.abs(glowB.cy - 620) <= 80 && glowB.cx !== glowA.cx,
     { glowA, glowB },
   );

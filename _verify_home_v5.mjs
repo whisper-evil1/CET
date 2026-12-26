@@ -506,7 +506,7 @@ check(
   !!glow1 && !!glow2 && glow1.op === "1" && glow2.op === "1" &&
     glow1.size >= 360 && glow1.size <= 460 &&
     glow1.rgb && glow1.rgb[0] >= 100 && glow1.rgb[0] <= 150 && glow1.rgb[1] >= 180 && glow1.rgb[1] <= 215 && glow1.rgb[2] >= 230 && glow1.rgb[2] <= 255 &&
-    (glow1.bg || "").includes("rgba(126, 200, 250, 0.42") && (glow1.bg || "").includes("rgba(118, 196, 248, 0.2)") && glow1.blend === "multiply" &&
+    (glow1.bg || "").includes("rgba(126, 200, 250, 0.32") && (glow1.bg || "").includes("rgba(118, 196, 248, 0.14)") && glow1.blend === "multiply" &&
     Math.abs(glow1.cx - 500) <= 60 && Math.abs(glow1.cy - 320) <= 60 &&
     Math.abs(glow2.cx - 980) <= 60 && Math.abs(glow2.cy - 560) <= 60 && glow2.cx > glow1.cx + 300,
   { glow1, glow2 },
