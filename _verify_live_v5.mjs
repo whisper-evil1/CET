@@ -151,6 +151,7 @@ try {
           heroBg: hc.backgroundColor,
           heroBgImg: hc.backgroundImage.slice(0, 300),
           heroBackdrop: hc.backdropFilter || "none",
+          heroShadow: hc.boxShadow,
           headerBg: hd ? hd.backgroundColor : null,
           headerBd: hd ? hd.backdropFilter || "none" : null,
         };
@@ -211,6 +212,15 @@ try {
       L.homePage.heroBackdrop === "none" &&
       /^rgb\(250, 248, 243\)$/.test(L.homePage.headerBg || "") && L.homePage.headerBd === "none",
     L.homePage,
+  );
+  check(
+    "线上大框（hero 卡）立体纸板：3px/5px 厚边台阶 + 顶内高光 + 奶油外晕",
+    /rgb\(253, 248, 238\) 0px 1px 0px/.test(L.homePage?.heroShadow || "") &&
+      /rgb\(241, 229, 206\) 0px 4px 0px/.test(L.homePage?.heroShadow || "") &&
+      /rgb\(232, 217, 188\) 0px 7px 0px/.test(L.homePage?.heroShadow || "") &&
+      /rgba\(255, 246, 224, 0\.42\) 0px 0px 0px 5px/.test(L.homePage?.heroShadow || "") &&
+      /inset/.test(L.homePage?.heroShadow || ""),
+    { shadow: L.homePage?.heroShadow },
   );
   const motion = await home.evaluate(async () => {
     const c = document.querySelector(".home-ambient-canvas");
@@ -470,6 +480,11 @@ try {
       demoLineOff: (() => { const el = act?.querySelector(".ai-demo-line"); return el ? parseFloat(getComputedStyle(el).strokeDashoffset) : null; })(),
       demoAreaOp: (() => { const el = act?.querySelector(".ai-demo-area"); return el ? parseFloat(getComputedStyle(el).opacity) : null; })(),
       demoDots: [...(act?.querySelectorAll(".ai-demo-dot") ?? [])].map((x) => parseFloat(getComputedStyle(x).opacity)),
+      demoBg: (() => { const d = act?.querySelector(".ai-demo"); return d ? getComputedStyle(d).backgroundImage.slice(0, 1000) : null; })(),
+      demoShadow: (() => { const d = act?.querySelector(".ai-demo"); return d ? getComputedStyle(d).boxShadow : null; })(),
+      demoLineStop: document.querySelector("#aiDemoLine stop") ? getComputedStyle(document.querySelector("#aiDemoLine stop")).stopColor : null,
+      demoAreaStop: document.querySelector("#aiDemoOrange stop") ? getComputedStyle(document.querySelector("#aiDemoOrange stop")).stopColor : null,
+      demoRidgeStop: document.querySelector("#aiDemoTeal stop") ? getComputedStyle(document.querySelector("#aiDemoTeal stop")).stopColor : null,
     };
   });
   if (hasData) {
@@ -484,7 +499,16 @@ try {
     const txt = `${slide2.note} ${slide2.cap}`;
     check("图 2 底部说明为真实统计（题数 / 正确率 / 最高日）", txt.includes(`作答 ${d.answered} 题`) && txt.includes(`${d.accuracy}%`) && txt.includes("最高"), { note: slide2.note, cap: slide2.cap, answered: d.answered, accuracy: d.accuracy });
   } else {
-    check("零作答窗口显示深色示例图并标注「示例图」", slide2.hasDemo && slide2.demoTags.includes("示例图"), { hasDemo: slide2.hasDemo, demoTags: slide2.demoTags });
+    check(
+      "零作答窗口显示淡黄奶油立体示例图并标注「示例图」",
+      slide2.hasDemo && slide2.demoTags.includes("示例图") &&
+        /linear-gradient\(150deg, rgb\(255, 253, 245\).*rgb\(255, 248, 223\).*rgb\(251, 238, 195\)/.test(slide2.demoBg || "") &&
+        !/17, 28, 41|34, 42, 59|125, 90, 58|74, 44, 26/.test(slide2.demoBg || "") &&
+        slide2.demoLineStop === "rgb(234, 169, 47)" && slide2.demoAreaStop === "rgb(255, 232, 143)" && slide2.demoRidgeStop === "rgb(255, 233, 166)" &&
+        /rgb\(245, 231, 192\) 0px 3px 0px/.test(slide2.demoShadow || "") && /rgb\(239, 220, 174\) 0px 5px 0px/.test(slide2.demoShadow || "") &&
+        /rgba\(255, 240, 190, 0\.4\) 0px 0px 0px 4px/.test(slide2.demoShadow || ""),
+      { hasDemo: slide2.hasDemo, demoTags: slide2.demoTags, bg: slide2.demoBg, lineStop: slide2.demoLineStop, areaStop: slide2.demoAreaStop, ridgeStop: slide2.demoRidgeStop, shadow: slide2.demoShadow },
+    );
     check("示例曲线从 0 描出（dashoffset 下降、面积淡入、数据点显示）", slide2Early.lineOff !== null && slide2Early.lineOff > 0.3 && slide2.demoLineOff !== null && slide2.demoLineOff < 0.05 && slide2.demoAreaOp === 1 && slide2.demoDots.length > 0 && slide2.demoDots.every((o) => o === 1), { early: slide2Early.lineOff, late: slide2.demoLineOff, areaOp: slide2.demoAreaOp, dots: slide2.demoDots });
     // 近 7 天零作答：cap 的累计正确率按全量历史规则渲染（累计 ≥5 题显示真实百分比，不足 5 题显示 —）
     check("零作答文案提示示例图将换成真实数据", slide2.note.includes("示例图") && slide2.note.includes("真实数据") && /累计正确率(\d+%|—)$/.test(slide2.cap.replace(/\s+/g, "")), { note: slide2.note, cap: slide2.cap });
