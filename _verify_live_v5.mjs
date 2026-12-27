@@ -692,6 +692,7 @@ try {
           headerBackdrop: hdr ? getComputedStyle(hdr).backdropFilter : null,
           oldSpots: gs ? getComputedStyle(gs, "::before").display : "none",
           cardBg: cc ? cc.backgroundColor : null,
+          cardBgImg: cc ? cc.backgroundImage : null,
           cardBackdrop: cc ? cc.backdropFilter : null,
           dx: document.documentElement.scrollWidth - window.innerWidth,
         };
@@ -703,7 +704,9 @@ try {
         x.glowInAmbient && x.glowSky && x.bodyBg === "rgba(0, 0, 0, 0)" &&
         x.headerBg === "rgb(250, 248, 243)" && x.headerBackdrop === "none" &&
         x.oldSpots === "none" && x.dx <= 1 &&
-        (x.cardBg === null || (/^rgb\(/.test(x.cardBg) && x.cardBackdrop === "none")),
+        // ds-skin 台面卡片是「不透明渐变底」：background 用 linear-gradient 时 backgroundColor 会算成 rgba(0,0,0,0)，
+        // 渐变底或实色底都算不透明，且都不能带毛玻璃透背景
+        (x.cardBg === null || ((/^rgb\(/.test(x.cardBg) || /^linear-gradient\(/.test(x.cardBgImg || "")) && x.cardBackdrop === "none")),
     );
     check(
       "线上其他板块背景：11 页统一淡一档四色动态画布 + 天蓝光晕（z-index:-1 在组件之下、opacity .55）；卡片不透明不透背景；页头实色纸底；旧静态光斑关闭；无溢出",
