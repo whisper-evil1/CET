@@ -25,10 +25,7 @@ import { requireAdminPage } from "@/lib/admin";
 import { parseRange, RANGE_OPTIONS, STATE_LABEL, type UserState } from "@/lib/admin-stats";
 import { loadPlatformSnapshot } from "@/lib/platform-analytics";
 import { loadLatestPlatformReport } from "@/lib/platform-agent";
-import {
-  ANALYTICS_CSS,
-  ANALYTICS_FONTS,
-} from "@/components/admin-analytics-theme";
+import { AnalyticsThemeLayer } from "@/components/admin-analytics-theme";
 import { AdminAnalyticsAiPanel, type StoredPlatformReport } from "@/components/admin-analytics-ai-panel";
 import { AdminHudHeader } from "@/components/admin-hud-header";
 
@@ -348,7 +345,7 @@ export default async function AdminAnalyticsPage({ searchParams }: { searchParam
 
   return (
     <div className="analytics-root">
-      <style dangerouslySetInnerHTML={{ __html: ANALYTICS_FONTS + ANALYTICS_CSS }} />
+      <AnalyticsThemeLayer />
 
       <div className="an-shell">
         <AdminHudHeader active="analytics" />

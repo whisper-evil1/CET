@@ -2,7 +2,7 @@ import { Link } from "next-view-transitions";
 import { notFound } from "next/navigation";
 import { prisma } from "@/lib/prisma";
 import { AdminHudHeader } from "@/components/admin-hud-header";
-import { ANALYTICS_CSS, ANALYTICS_FONTS } from "@/components/admin-analytics-theme";
+import { AnalyticsThemeLayer } from "@/components/admin-analytics-theme";
 import { accuracyOf, requireAdminPage } from "@/lib/admin";
 import {
   STATE_LABEL,
@@ -246,7 +246,7 @@ export default async function AdminUserPage({ params }: { params: Promise<{ id: 
 
   return (
     <div className="hud-root">
-      <style dangerouslySetInnerHTML={{ __html: ANALYTICS_FONTS + ANALYTICS_CSS }} />
+      <AnalyticsThemeLayer />
 
       <div className="an-shell">
         <AdminHudHeader active="users" />

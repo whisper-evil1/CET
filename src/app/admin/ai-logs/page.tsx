@@ -1,5 +1,5 @@
 import { AdminHudHeader } from "@/components/admin-hud-header";
-import { ANALYTICS_CSS, ANALYTICS_FONTS } from "@/components/admin-analytics-theme";
+import { AnalyticsThemeLayer } from "@/components/admin-analytics-theme";
 import { requireAdminPage } from "@/lib/admin";
 import { aiCallStats, feedbackStats, recentAiCalls } from "@/lib/ai-audit";
 
@@ -74,7 +74,7 @@ export default async function AdminAiLogsPage() {
 
   return (
     <div className="hud-root">
-      <style dangerouslySetInnerHTML={{ __html: ANALYTICS_FONTS + ANALYTICS_CSS }} />
+      <AnalyticsThemeLayer />
 
       <div className="an-shell">
         <AdminHudHeader active="ailogs" />

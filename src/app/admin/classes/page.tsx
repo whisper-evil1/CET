@@ -1,7 +1,7 @@
 import { Link } from "next-view-transitions";
 import { prisma } from "@/lib/prisma";
 import { AdminHudHeader } from "@/components/admin-hud-header";
-import { ANALYTICS_CSS, ANALYTICS_FONTS } from "@/components/admin-analytics-theme";
+import { AnalyticsThemeLayer } from "@/components/admin-analytics-theme";
 import { requireAdminPage } from "@/lib/admin";
 import { NewClassForm } from "@/components/class-manager";
 
@@ -48,7 +48,7 @@ export default async function AdminClassesPage() {
 
   return (
     <div className="hud-root">
-      <style dangerouslySetInnerHTML={{ __html: ANALYTICS_FONTS + ANALYTICS_CSS }} />
+      <AnalyticsThemeLayer />
 
       <div className="an-shell">
         <AdminHudHeader active="classes" />

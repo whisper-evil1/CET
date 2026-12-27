@@ -1,6 +1,7 @@
 import { Link } from "next-view-transitions";
 import { BarChart3, GraduationCap, LayoutDashboard, ShieldCheck, SlidersHorizontal, Users } from "lucide-react";
 import { AnalyticsLogoutButton } from "./admin-analytics-ai-panel";
+import { AdminThemeToggle } from "./admin-theme-toggle";
 
 /**
  * 管理后台统一顶栏（暗色 HUD，服务端组件）。
@@ -67,6 +68,7 @@ export function AdminHudHeader({ active }: { active: AdminSection }) {
             </Link>
           );
         })}
+        <AdminThemeToggle />
         <AnalyticsLogoutButton />
       </nav>
     </header>

@@ -2,7 +2,7 @@ import { Link } from "next-view-transitions";
 import { Activity, ArrowRight, CalendarCheck, Database, Download, FileText, PenLine, TrendingUp, UserPlus, Users } from "lucide-react";
 import { prisma } from "@/lib/prisma";
 import { AdminHudHeader } from "@/components/admin-hud-header";
-import { ANALYTICS_CSS, ANALYTICS_FONTS } from "@/components/admin-analytics-theme";
+import { AnalyticsThemeLayer } from "@/components/admin-analytics-theme";
 import { ResetPasswordButton } from "@/components/reset-password-button";
 import { ADMIN_PAGE_SIZE, accuracyOf, getAdminEmails, requireAdminPage } from "@/lib/admin";
 import {
@@ -392,7 +392,7 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
 
   return (
     <div className="hud-root">
-      <style dangerouslySetInnerHTML={{ __html: ANALYTICS_FONTS + ANALYTICS_CSS }} />
+      <AnalyticsThemeLayer />
 
       <div className="an-shell">
         <AdminHudHeader active="users" />
