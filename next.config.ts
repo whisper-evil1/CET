@@ -31,6 +31,39 @@ const nextConfig: NextConfig = {
    * 留给 `npm run lint` 与 CI，不拖慢每次构建。
    */
   eslint: { ignoreDuringBuilds: true },
+
+  /**
+   * 公共静态资源缓存策略。
+   *
+   * Next 对 /_next/static 已是 immutable 一年，但 /public 下的字体/宠物图/演示素材
+   * 默认 `max-age=0` —— 每次访问都回源 304 协商，首访与二次访问都多一轮往返。
+   * 这批文件随整站打包发布、文件名稳定，改为可缓存 + SWR：
+   *   - 字体/演示素材：7 天强缓存（变动只发生在整站重发时）
+   *   - 宠物图（按角色分文件、内容会换）：1 天 + SWR 1 小时
+   * 不写 immutable，避免紧急热修时被浏览器钉死一整年。
+   */
+  async headers() {
+    return [
+      {
+        source: "/fonts/:path*",
+        headers: [
+          { key: "Cache-Control", value: "public, max-age=604800, stale-while-revalidate=86400" },
+        ],
+      },
+      {
+        source: "/demo/:path*",
+        headers: [
+          { key: "Cache-Control", value: "public, max-age=604800, stale-while-revalidate=86400" },
+        ],
+      },
+      {
+        source: "/pet/:path*",
+        headers: [
+          { key: "Cache-Control", value: "public, max-age=86400, stale-while-revalidate=3600" },
+        ],
+      },
+    ];
+  },
 };
 
 export default nextConfig;

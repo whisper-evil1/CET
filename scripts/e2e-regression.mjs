@@ -99,9 +99,10 @@ async function main() {
   // 0. 平台凭证
   if (SHARE) {
     const boot = await req(`/?sharecode=${SHARE}`);
+    // 平台握手：200 直出或 307 设 cookie 后跳 /login 均算通；403 才是凭证失败
     record(
       "平台 sharecode 握手",
-      boot.status === 200 && !boot.isPlatformBlock,
+      (boot.status === 200 || boot.status === 307) && !boot.isPlatformBlock,
       `HTTP ${boot.status} cookie=${[...jar.keys()].join(",") || "无"}`,
     );
   }

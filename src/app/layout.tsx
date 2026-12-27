@@ -48,6 +48,22 @@ export default function RootLayout({
             Next 自己的运行时就会抛 TypeError，页面直接失去交互（见 lib/compat-scripts.ts）。 */}
         <script dangerouslySetInnerHTML={{ __html: POLYFILLS }} />
         <script dangerouslySetInnerHTML={{ __html: LEGACY_CSS_PROBE }} />
+        {/* 数字展示字体（KPI/图表）三字重：woff2 各约 20KB，提前预热，
+            避免首屏数字先用系统字再跳变。crossOrigin 必填，否则 preload 不生效。 */}
+        <link
+          rel="preload"
+          href="/fonts/Rajdhani-SemiBold.woff2"
+          as="font"
+          type="font/woff2"
+          crossOrigin="anonymous"
+        />
+        <link
+          rel="preload"
+          href="/fonts/Rajdhani-Bold.woff2"
+          as="font"
+          type="font/woff2"
+          crossOrigin="anonymous"
+        />
       </head>
       <body className="min-h-full antialiased">
         {/* 语法都解析不了的内核里，任何脚本都跑不起来，这里给一句人话解释 */}

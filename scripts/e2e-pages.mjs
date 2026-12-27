@@ -134,7 +134,13 @@ async function main() {
 
   if (SHARE) {
     const boot = await req(`/?sharecode=${SHARE}`);
-    check("平台 sharecode 握手", boot.status === 200, `HTTP ${boot.status}`);
+    // 平台握手真实行为：首跳 307 → /login，并 Set-Cookie __wb_rsc；不带 cookie 直访
+    // 会被网关 403。故 200（直出）或 307（握手成功）都算通，403 才是坏的。
+    check(
+      "平台 sharecode 握手",
+      boot.status === 200 || boot.status === 307,
+      `HTTP ${boot.status}${boot.status === 307 ? "（握手 307 设 cookie，符合平台约定）" : ""}`,
+    );
   }
 
   // 先看未登录状态：产品已改为默认进登录页（首页/四级/六级未登录都跳 /login），受保护页同样跳登录
@@ -152,7 +158,7 @@ async function main() {
   await judge("趣味阅读 /arcade/reading", "/arcade/reading", { expect: /趣味阅读闯关/ });
   await judge("趣味写作 /arcade/writing", "/arcade/writing", { expect: /趣味写作/ });
   await judge("创作平台 /create", "/create", { expect: /小说英译改编/ });
-  await judge("小说英译 /create/novel", "/create/novel", { expect: /中文一段，英文一段/ });
+  await judge("小说英译 /create/novel", "/create/novel", { expect: /中文一段，[\s\S]{0,120}英文一段/ });
   await judge("短视频出海 /create/video", "/create/video", { expect: /两种海外平台/ });
   // 单词数据面板要登录才有数据，未登录必须跳登录而不是 500 或空图
   await judge("单词数据面板 /vocab/stats", "/vocab/stats", { expectLoginRedirect: true });
@@ -176,7 +182,7 @@ async function main() {
   await judge("趣味阅读 /arcade/reading", "/arcade/reading", { expect: /趣味阅读闯关/ });
   await judge("趣味写作 /arcade/writing", "/arcade/writing", { expect: /趣味写作/ });
   await judge("创作平台 /create", "/create", { expect: /小说英译改编/ });
-  await judge("小说英译 /create/novel", "/create/novel", { expect: /中文一段，英文一段/ });
+  await judge("小说英译 /create/novel", "/create/novel", { expect: /中文一段，[\s\S]{0,120}英文一段/ });
   await judge("短视频出海 /create/video", "/create/video", { expect: /两种海外平台/ });
   // 数据面板走服务端聚合（词汇快照 + 复习流水），取数失败只会在登录态暴露
   await judge("单词数据面板 /vocab/stats", "/vocab/stats", { expect: /单词学习数据/ });

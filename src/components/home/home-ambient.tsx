@@ -25,6 +25,8 @@ import { usePathname } from "next/navigation";
 
 const SCALE = 0.25;
 const MORPH_POINTS = 10;
+/** 背景柔光限帧 30fps：装饰层无需 60fps，限帧后 CPU 约减半、肉眼无感差 */
+const FRAME_MS = 1000 / 30;
 
 type Blob = {
   rgb: [number, number, number];
@@ -169,6 +171,7 @@ export function HomeAmbient() {
     const t0 = performance.now();
     let raf = 0;
     let running = true;
+    let lastPaintAt = 0;
 
     // 光晕：目标点（鼠标）与当前点（缓动跟随）
     let tx = window.innerWidth / 2;
@@ -207,7 +210,11 @@ export function HomeAmbient() {
 
     const loop = (now: number) => {
       if (!running) return;
-      safePaint(now);
+      // 限帧：距上一帧不足 FRAME_MS 时只挂下一帧不重绘
+      if (now - lastPaintAt >= FRAME_MS) {
+        lastPaintAt = now;
+        safePaint(now);
+      }
       if (!running) return;
       raf = window.requestAnimationFrame(loop);
     };
