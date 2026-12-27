@@ -37,6 +37,9 @@ import {
  *      进度画面期间 html[data-waking="1"] 也兜底隐藏可能残留的骨架类名。
  *   4. 不重复提示：导航胶囊「正在打开…」已移除，顶部细进度线也已移除，
  *      等待反馈统一由本组件承担。
+ *   5. 画面分级：全屏像素书桌只在登录 / 退出 / 冷启动唤醒 / 进场动画时出现；
+ *      站内切换（route）降级为顶部 3px 细进度线（data-compact="1"），
+ *      不遮内容、不挡点击。
  *
  * 会话模型：startProgress(kind) 增加一段会话，finishProgress(token) 收掉一段；
  * 多段并存（例如切板块时又撞上冷启动唤醒）取最大进度，全部结束才走到 100%
@@ -533,7 +536,8 @@ export function PixelProgress() {
       data-wake-cover={phase}
       data-boot-splash={kind === "boot" ? phase : undefined}
       data-progress-kind={kind}
-      data-blocking={kind === "boot" ? "0" : "1"}
+      data-blocking={kind === "boot" || kind === "route" ? "0" : "1"}
+      data-compact={kind === "route" ? "1" : "0"}
       data-pct="0"
     >
       <div className={styles.frame}>

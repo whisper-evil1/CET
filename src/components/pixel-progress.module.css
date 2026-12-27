@@ -37,6 +37,46 @@
   pointer-events: none;
 }
 
+/* 站内切换（route）：不弹整页像素书桌，只留顶部一条细进度线。
+   全屏书桌只在登录 / 退出 / 冷启动唤醒 / 进场动画时出现。 */
+.cover[data-compact="1"] {
+  top: 0;
+  bottom: auto;
+  display: block;
+  padding: 0;
+  background: transparent;
+  pointer-events: none;
+}
+
+.cover[data-compact="1"] .frame {
+  max-width: none;
+}
+
+.cover[data-compact="1"] .window,
+.cover[data-compact="1"] .mark,
+.cover[data-compact="1"] .status,
+.cover[data-compact="1"] .tagline {
+  display: none;
+}
+
+.cover[data-compact="1"] .bar {
+  height: 3px;
+  margin: 0;
+  border: none;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+}
+
+.cover[data-compact="1"] .barFill {
+  border-radius: 0;
+  box-shadow: none;
+}
+
+.cover[data-compact="1"].out {
+  transition: opacity 0.12s ease;
+}
+
 /* JS 未执行 / 首帧 hydrate 失败时的 CSS 兜底：1.35s 后自己淡出，绝不永久盖住页面 */
 .cover[data-progress-kind="boot"] {
   animation: ppAutoHide 0.01s linear 1.35s forwards;
