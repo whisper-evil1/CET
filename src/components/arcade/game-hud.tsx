@@ -15,15 +15,15 @@ import { praiseFor } from "@/lib/praise";
 
 export function Hearts({ left, total = 3 }: { left: number; total?: number }) {
   return (
-    <span className="flex items-center gap-[3px]" aria-label={`剩余 ${left} 条命`}>
+    <span className="flex items-center gap-[4px]" aria-label={`剩余 ${left} 条命`}>
       {Array.from({ length: total }).map((_, i) => (
         <svg
           key={i}
           viewBox="0 0 24 24"
-          className="h-[13px] w-[13px]"
+          className={`h-[15px] w-[15px] ${i < left ? "heart-glow" : ""}`}
           aria-hidden="true"
-          fill={i < left ? "var(--game-heart, var(--color-accent))" : "none"}
-          stroke={i < left ? "var(--game-heart, var(--color-accent))" : "var(--color-line)"}
+          fill={i < left ? "var(--glow-coral, var(--color-accent))" : "none"}
+          stroke={i < left ? "var(--glow-coral, var(--color-accent))" : "var(--color-line)"}
           strokeWidth="2"
         >
           <path d="M12 20s-7-4.35-7-9.5A4.5 4.5 0 0 1 12 7a4.5 4.5 0 0 1 7 3.5C19 15.65 12 20 12 20z" />
@@ -36,7 +36,8 @@ export function Hearts({ left, total = 3 }: { left: number; total?: number }) {
 export function ComboBadge({ combo }: { combo: number }) {
   if (combo < 2) return null;
   return (
-    <span className="pop inline-flex items-center gap-1 rounded-full bg-tint-amber px-2 py-[3px] text-[11px] font-medium text-amber-ink">
+    <span className="combo-glow pop">
+      <span aria-hidden="true">⚡</span>
       连击 ×{combo}
     </span>
   );
@@ -81,14 +82,15 @@ export function ComboBurst({ combo }: { combo: number }) {
 export function StarRow({ stars, size = 20 }: { stars: number; size?: number }) {
   const filled = Math.max(0, Math.min(3, stars));
   return (
-    <span className="inline-flex items-center gap-[2px]" aria-label={`${filled} 星`}>
+    <span className="inline-flex items-center gap-[3px]" aria-label={`${filled} 星`}>
       {[0, 1, 2].map((i) => (
         <svg
           key={i}
           viewBox="0 0 24 24"
           style={{ width: size, height: size }}
-          fill={i < filled ? "var(--color-accent)" : "none"}
-          stroke={i < filled ? "var(--color-accent)" : "var(--color-line)"}
+          className={i < filled ? "star-glow" : ""}
+          fill={i < filled ? "var(--glow-gold, var(--color-accent))" : "none"}
+          stroke={i < filled ? "var(--glow-gold-deep, var(--color-accent))" : "var(--color-line)"}
           strokeWidth="1.6"
           aria-hidden="true"
         >
@@ -99,29 +101,32 @@ export function StarRow({ stars, size = 20 }: { stars: number; size?: number }) 
   );
 }
 
-/** 每题倒计时环：秒数在圈里，颜色随剩余时间从墨色转朱砂 */
+/** 每题倒计时环：白底触感壳 + 渐变描边，颜色随剩余时间从天蓝转珊瑚 */
 export function TimerRing({ left, total, seconds }: { left: number; total: number; seconds?: boolean }) {
   const r = 15;
   const c = 2 * Math.PI * r;
   const ratio = Math.max(0, Math.min(1, total > 0 ? left / total : 0));
   const low = left <= Math.max(3, Math.round(total * 0.25));
   return (
-    <span className="relative inline-flex h-[38px] w-[38px] shrink-0 items-center justify-center">
+    <span className="timer-shell relative inline-flex h-[42px] w-[42px] shrink-0 items-center justify-center">
       <svg viewBox="0 0 36 36" className="absolute inset-0 h-full w-full -rotate-90" aria-hidden="true">
-        <circle cx="18" cy="18" r={r} fill="none" stroke="var(--color-line-soft)" strokeWidth="3" />
+        <circle cx="18" cy="18" r={r} fill="none" stroke="#f3ece2" strokeWidth="3.5" />
         <circle
           cx="18"
           cy="18"
           r={r}
           fill="none"
-          stroke={low ? "var(--color-accent)" : "var(--color-ink-soft)"}
-          strokeWidth="3"
+          stroke={low ? "var(--glow-coral)" : "var(--glow-sky)"}
+          strokeWidth="3.5"
           strokeLinecap="round"
           strokeDasharray={c}
           strokeDashoffset={c * (1 - ratio)}
+          style={{ filter: low ? "drop-shadow(0 1px 3px rgba(239,109,79,0.5))" : "none" }}
         />
       </svg>
-      <span className={`relative font-mono text-[11px] ${low ? "text-accent" : "text-ink-mute"}`}>
+      <span
+        className={`relative font-mono text-[11px] font-semibold ${low ? "text-accent" : "text-ink-mute"}`}
+      >
         {seconds ? `${left}s` : left}
       </span>
     </span>
@@ -140,20 +145,20 @@ export function LevelDots({ states }: { states: DotState[] }) {
   const done = states.filter((s) => s === "done-right" || s === "done-wrong").length;
   return (
     <span
-      className="flex items-center gap-[5px]"
+      className="flex items-center gap-[6px]"
       role="img"
       aria-label={`已完成 ${done} / ${states.length} 题`}
     >
       {states.map((s, i) => (
         <span
           key={i}
-          className={`h-[6px] w-[6px] rounded-full ${
+          className={`h-[7px] w-[7px] rounded-full ${
             s === "done-right"
               ? "bg-correct"
               : s === "done-wrong"
                 ? "bg-accent"
                 : s === "current"
-                  ? "bg-ink"
+                  ? "dot-now bg-ink"
                   : "bg-line"
           }`}
         />
@@ -182,11 +187,13 @@ export function GameHud({
   timer?: { left: number; total: number };
 }) {
   return (
-    <div className="flex flex-wrap items-center gap-x-3 gap-y-2 border-b border-line bg-surface/70 px-4 py-2.5 sm:px-6">
+    <div className="flex flex-wrap items-center gap-x-3.5 gap-y-2 border-b border-line bg-surface/80 px-4 py-3 sm:px-6">
       <Hearts left={hearts} total={maxHearts} />
       <ComboBadge combo={combo} />
       {typeof score === "number" && (
-        <span className="font-mono text-[11.5px] text-ink-mute">{score} 分</span>
+        <span className="rounded-full bg-[#fff6ee] px-2.5 py-1 font-mono text-[11.5px] font-semibold text-[#a4631e]">
+          {score} 分
+        </span>
       )}
       <span className="ml-auto flex items-center gap-3">
         <LevelDots states={dots} />

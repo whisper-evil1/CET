@@ -160,58 +160,64 @@ const OUTPUT_GAMES: Game[] = [
   },
 ];
 
-/** 掌握度环：和 /vocab/stats 同一套画法（stroke-dasharray），不引图表库 */
+/** 掌握度环：渐变描边 + 发光（stroke-dasharray，不引图表库） */
 function ScoreRing({ pct, hasData }: { pct: number; hasData: boolean }) {
   const r = 34;
   const c = 2 * Math.PI * r;
   const len = (Math.max(0, Math.min(100, pct)) / 100) * c;
   return (
-    <div className="relative h-[92px] w-[92px] shrink-0">
+    <div className="relative h-[102px] w-[102px] shrink-0">
       <svg viewBox="0 0 84 84" className="h-full w-full -rotate-90" aria-hidden="true">
-        <circle cx="42" cy="42" r={r} fill="none" stroke="#f1ece4" strokeWidth="7" />
+        <defs>
+          <linearGradient id="ringGlow" x1="0" y1="0" x2="1" y2="1">
+            <stop offset="0%" stopColor="var(--glow-coral)" />
+            <stop offset="100%" stopColor="var(--glow-amber)" />
+          </linearGradient>
+        </defs>
+        <circle cx="42" cy="42" r={r} fill="none" stroke="#f3ece2" strokeWidth="8" />
         {hasData && pct > 0 && (
           <circle
             cx="42"
             cy="42"
             r={r}
             fill="none"
-            stroke="var(--game-blue)"
-            strokeWidth="7"
+            stroke="url(#ringGlow)"
+            strokeWidth="8"
             strokeLinecap="round"
             strokeDasharray={`${len} ${c - len}`}
+            style={{ filter: "drop-shadow(0 2px 5px rgba(239,109,79,0.4))" }}
           />
         )}
       </svg>
       <div className="absolute inset-0 flex flex-col items-center justify-center">
-        <span className="font-mono text-[20px] leading-none font-semibold g-ink">
+        <span className="font-mono text-[22px] leading-none font-semibold g-ink">
           {hasData ? `${pct}%` : "—"}
         </span>
-        <span className="mt-1 text-[10px] g-mute">已掌握</span>
+        <span className="mt-1 text-[10px] font-medium g-mute">已掌握</span>
       </div>
     </div>
   );
 }
 
-/** 近 14 天复习量迷你柱：固定像素高度，避免父级 auto 时塌成 0 */
+/** 近 14 天复习量迷你柱：渐变柱 + 顶部光点 */
 function MiniTrend({ trend }: { trend: VocabAnalytics["trend"] }) {
   const max = Math.max(...trend.map((t) => t.total), 1);
-  const H = 46;
+  const H = 52;
   return (
     <div
-      className="flex items-end gap-[3px] border-b border-[#f1ece4] pb-[1px]"
+      className="flex items-end gap-[4px] border-b border-[#f1ece4] pb-[2px]"
       style={{ height: H }}
       aria-hidden="true"
     >
       {trend.map((t) => {
-        const h = t.total ? Math.max(Math.round((t.total / max) * H), 4) : 3;
+        const h = t.total ? Math.max(Math.round((t.total / max) * H), 5) : 3;
         return (
           <span
             key={t.key}
-            className="min-w-0 flex-1 rounded-t-[2px]"
+            className={`min-w-0 flex-1 ${t.total ? "trend-glow-bar" : "rounded-t-[3px]"}`}
             style={{
               height: h,
-              background: t.total ? "var(--game-blue)" : "#efe8dd",
-              opacity: t.total ? 0.72 : 1,
+              background: t.total ? undefined : "#efe8dd",
             }}
           />
         );
@@ -220,24 +226,23 @@ function MiniTrend({ trend }: { trend: VocabAnalytics["trend"] }) {
   );
 }
 
-/** 闯关卡片：自绘图标块 + 居中标题/说明 + 底部一行规则提示 */
+/** 闯关卡片：渐变图标块 + 居中标题/说明 + 底部规则药丸 */
 function GameCard({ game }: { game: Game }) {
   const Icon = game.icon;
   return (
-    <Link href={game.href} className="arcade-card">
-      {/* 图标颜色跟随 currentColor，由 .arcade-emoji 的页签色决定；
-          不在组件里写死颜色 —— 玻璃底上写死深色会脏 */}
-      <span className={`arcade-emoji tint-${game.tint}`} aria-hidden="true">
-        <Icon size={26} />
+    <Link href={game.href} className="arc-card">
+      {/* 图标颜色跟随 currentColor，由 .arc-emoji 的 tint 渐变决定 */}
+      <span className={`arc-emoji arc-tint-${game.tint}`} aria-hidden="true">
+        <Icon size={28} />
       </span>
-      <span className="arcade-card-title">{game.title}</span>
-      <span className="arcade-card-desc">{game.desc}</span>
-      <span className="arcade-card-meta">{game.meta}</span>
+      <span className="arc-card-title">{game.title}</span>
+      <span className="arc-card-desc">{game.desc}</span>
+      <span className="arc-card-meta">{game.meta}</span>
     </Link>
   );
 }
 
-/** 分区：标题在卡片之外，卡片各自独立，不再用一个大白框把它们裹成一块 */
+/** 分区：渐变序号 + 标题在卡片之外，卡片各自独立 */
 function GameSection({
   index,
   title,
@@ -252,13 +257,13 @@ function GameSection({
   cols: string;
 }) {
   return (
-    <section className="mt-9">
+    <section className="mt-11">
       <div className="border-b border-white/60 pb-3">
-        <p className="arcade-kicker">{index}</p>
-        <h2 className="mt-1 font-serif text-[20px] leading-tight g-ink">{title}</h2>
+        <p className="arc-kicker">{index}</p>
+        <h2 className="mt-2 font-serif text-[22px] leading-tight g-ink">{title}</h2>
         <p className="mt-1.5 max-w-[68ch] text-[11.5px] leading-[1.75] g-mute">{intro}</p>
       </div>
-      <div className={`mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2 ${cols}`}>
+      <div className={`mt-5 grid grid-cols-1 gap-4 sm:grid-cols-2 ${cols}`}>
         {games.map((g) => (
           <GameCard key={g.href} game={g} />
         ))}
@@ -288,35 +293,44 @@ export default async function ArcadePage() {
     <div className="min-h-screen">
       <SiteHeader active="arcade" />
       <main className="arcade-skin glass-scope mx-auto w-full max-w-[1180px] px-4 pt-5 pb-16 sm:px-5 sm:pt-7">
-        <div className="grid gap-3.5 lg:grid-cols-12">
-          {/* ---------- 主 Banner ---------- */}
-          <section className="card-game overflow-hidden lg:col-span-12">
-            <div className="flex flex-col-reverse sm:grid sm:grid-cols-[minmax(0,1fr)_300px] sm:items-center">
-              <div className="min-w-0 px-5 py-5 sm:px-7 sm:py-7">
-                <p className="text-[10.5px] font-medium tracking-[0.24em] g-blue uppercase">Arcade</p>
-                <h1 className="mt-2 font-serif text-[24px] leading-[1.25] g-ink sm:text-[32px]">
+        <div className="grid gap-4 lg:grid-cols-12">
+          {/* ---------- 主 Banner：暖光斑 hero ---------- */}
+          <section className="arc-hero lg:col-span-12">
+            <span className="arc-float arc-float-a" aria-hidden="true" />
+            <span className="arc-float arc-float-b" aria-hidden="true" />
+            <span className="arc-float arc-float-c" aria-hidden="true" />
+            <div className="relative flex flex-col-reverse sm:grid sm:grid-cols-[minmax(0,1fr)_320px] sm:items-center">
+              <div className="min-w-0 px-6 py-7 sm:px-9 sm:py-9">
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="arc-chip">Arcade</span>
+                  {userId && streakDays > 0 && (
+                    <span className="arc-pill-gold arc-pill">🔥 连续 {streakDays} 天</span>
+                  )}
+                  {userId && (
+                    <span className="arc-pill-jade arc-pill">已掌握 {mastered} 词</span>
+                  )}
+                </div>
+                <h1 className="mt-3.5 font-serif text-[27px] leading-[1.22] g-ink sm:text-[36px]">
                   每一次挑战，都是一次成长
                 </h1>
-                {/* 题词：用户给定的两句，原句不改。
-                    上句是对句（学海 / 求知），下句是长一点的铺陈，所以拆成两段：
-                    第一段压在 g-ink 上提一点分量，第二段仍用 g-mute，避免四句平铺成一段灰字。 */}
-                <p className="mt-2.5 max-w-[48ch] text-[12.5px] leading-[1.9] sm:text-[13px]">
+                {/* 题词：用户给定的两句，原句不改。 */}
+                <p className="mt-3 max-w-[48ch] text-[12.5px] leading-[1.9] sm:text-[13.5px]">
                   <span className="block g-ink">学海无涯，贵在日积月累；求知有径，始于步履不停。</span>
                   <span className="mt-1 block g-mute">
                     将知识融入挑战，把坚持化作习惯，在点滴积累中厚植语言功底，于循序渐进中遇见更好的自己。
                   </span>
                 </p>
-                <div className="mt-5 flex flex-wrap items-center gap-2.5">
-                  <Link href="/arcade/vocab" className="btn-game">
+                <div className="mt-6 flex flex-wrap items-center gap-3">
+                  <Link href="/arcade/vocab" className="btn-tact-lg">
                     开始闯关
                     <span aria-hidden="true">→</span>
                   </Link>
-                  <Link href="/create" className="btn-game-ghost">
+                  <Link href="/create" className="btn-tact-ghost-lg">
                     成为创作者
                   </Link>
                 </div>
               </div>
-              <div className="h-[124px] sm:h-[228px] sm:pr-4">
+              <div className="h-[136px] sm:h-[248px] sm:pr-5">
                 <BannerArt />
               </div>
             </div>
@@ -357,12 +371,12 @@ export default async function ArcadePage() {
                 <div className="mt-5">
                   <div className="flex items-baseline justify-between gap-2">
                     <p className="text-[11.5px] g-mute">今日复习进度</p>
-                    <p className="font-mono text-[11.5px] g-ink">
+                    <p className="font-mono text-[11.5px] font-semibold g-ink">
                       {reviewedToday} / {target}
                     </p>
                   </div>
-                  <div className="bar-game mt-2">
-                    <span style={{ width: dayPct === 0 ? "0%" : `${Math.max(dayPct, 2)}%` }} />
+                  <div className="bar-glow mt-2">
+                    <span style={{ width: dayPct === 0 ? "0%" : `${Math.max(dayPct, 3)}%` }} />
                   </div>
                 </div>
 
@@ -386,7 +400,7 @@ export default async function ArcadePage() {
                     登录后这里会显示你的掌握度环、连续打卡天数和今日待复习量。
                   </p>
                 </div>
-                <Link href="/login?next=/arcade" className="btn-game mt-5 self-start">
+                <Link href="/login?next=/arcade" className="btn-tact mt-5 self-start">
                   登录查看我的数据
                 </Link>
               </>
@@ -403,15 +417,15 @@ export default async function ArcadePage() {
             </div>
 
             <div className="mt-4">
-              <div className="bar-game">
-                <span style={{ width: dayPct === 0 ? "0%" : `${Math.max(dayPct, 2)}%` }} />
+              <div className="bar-glow">
+                <span style={{ width: dayPct === 0 ? "0%" : `${Math.max(dayPct, 3)}%` }} />
               </div>
-              <p className="mt-2 font-mono text-[11px] g-mute">
+              <p className="mt-2 font-mono text-[11px] font-medium g-mute">
                 {userId ? `已完成 ${dayPct}%` : "登录后开始记录"}
               </p>
             </div>
 
-            <ul className="mt-4 space-y-2.5">
+            <ul className="mt-4 space-y-3">
               <CheckRow
                 done={doneRound}
                 title="打一关背单词"
@@ -424,19 +438,19 @@ export default async function ArcadePage() {
               />
             </ul>
 
-            <div className="mt-4 grid grid-cols-2 gap-2">
-              <Link href="/arcade/reading" className="arcade-mini-link">
+            <div className="mt-5 grid grid-cols-2 gap-2.5">
+              <Link href="/arcade/reading" className="mini-tact">
                 练一关阅读
               </Link>
-              <Link href="/arcade/writing" className="arcade-mini-link">
+              <Link href="/arcade/writing" className="mini-tact">
                 写一段批改
               </Link>
             </div>
 
             <div className="mt-auto pt-4">
-              <div className="rounded-[14px] bg-[#faf5f2] px-4 py-3">
-                <p className="text-[12.5px] font-medium text-[#8a665d]">坚持，让热爱发光 ✦</p>
-                <p className="mt-1 text-[11px] leading-[1.7] text-[#9c8377]">
+              <div className="nudge-glow px-4 py-3.5">
+                <p className="text-[12.5px] font-semibold text-[#a4631e]">坚持，让热爱发光 ✦</p>
+                <p className="mt-1 text-[11px] leading-[1.7] text-[#9c7a4e]">
                   {userId
                     ? streakDays > 0
                       ? `已连续 ${streakDays} 天，每一份努力都在靠近更大的世界。`
@@ -492,7 +506,7 @@ export default async function ArcadePage() {
             </div>
 
             <div className="mt-auto flex flex-wrap items-center gap-2 pt-4">
-              <Link href="/arcade/vocab" className="btn-game">
+              <Link href="/arcade/vocab" className="btn-tact">
                 继续闯关
               </Link>
               <div className="ml-auto flex flex-wrap items-center gap-2">
@@ -561,18 +575,14 @@ export default async function ArcadePage() {
 function CheckRow({ done, title, hint }: { done: boolean; title: string; hint: string }) {
   return (
     <li className="flex items-start gap-2.5">
-      <span
-        className={`mt-[1px] flex h-[18px] w-[18px] shrink-0 items-center justify-center rounded-full border ${
-          done ? "g-green-bg" : "border-[#ddd4c7] bg-white"
-        }`}
-      >
+      <span className={`check-glow mt-[1px] shrink-0 ${done ? "is-done" : ""}`}>
         {done && (
           <svg viewBox="0 0 14 14" className="h-[10px] w-[10px]" aria-hidden="true">
             <path
               d="M2.5 7.4l3 3 6-6.4"
               fill="none"
               stroke="#fff"
-              strokeWidth="2"
+              strokeWidth="2.2"
               strokeLinecap="round"
               strokeLinejoin="round"
             />
@@ -583,7 +593,13 @@ function CheckRow({ done, title, hint }: { done: boolean; title: string; hint: s
         <span className={`block text-[12.5px] ${done ? "g-mute line-through" : "g-ink"}`}>{title}</span>
         <span className="mt-0.5 block text-[10.5px] g-mute">{hint}</span>
       </span>
-      <span className="ml-auto shrink-0 text-[10.5px] g-mute">{done ? "完成" : "进行中"}</span>
+      <span
+        className={`ml-auto shrink-0 rounded-full px-2 py-0.5 text-[10.5px] font-medium ${
+          done ? "arc-pill-jade arc-pill" : "arc-pill"
+        }`}
+      >
+        {done ? "完成" : "进行中"}
+      </span>
     </li>
   );
 }
@@ -602,11 +618,11 @@ function Badge({
   return (
     <Link
       href={href}
-      className="flex items-center gap-1.5 rounded-full border g-line px-2.5 py-1.5 text-[11px] g-mute transition-colors hover:border-[#ddd2c4] hover:g-ink"
+      className="arc-pill inline-flex items-center gap-1.5 transition-transform hover:-translate-y-[1px]"
     >
       <BadgeIcon kind={kind} />
       <span>{label}</span>
-      {extra && <span className="font-mono text-[10.5px] g-blue">{extra}</span>}
+      {extra && <span className="font-mono text-[10.5px]">{extra}</span>}
     </Link>
   );
 }

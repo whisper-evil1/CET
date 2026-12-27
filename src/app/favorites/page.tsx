@@ -64,24 +64,30 @@ export default async function FavoritesPage() {
   const hasRows = rows.length > 0;
 
   return (
-    <div className="min-h-screen">
+    <div className="ds-skin min-h-screen">
       <SiteHeader active="favorites" />
 
-      <main className="glass-scope glass-scope--paper mx-auto max-w-[1080px] px-5 pb-24">
-        <div className="flex flex-wrap items-end justify-between gap-3 border-b border-line py-7">
-          <div>
-            <h1 className="font-serif text-[26px] text-ink">收藏的题目</h1>
-            <p className="mt-1.5 text-[12.5px] text-ink-mute">
+      <header className="ds-hero">
+        <div className="ds-hero-inner mx-auto max-w-[1080px] px-5">
+          <div className="ds-rise">
+            <p className="ds-kicker">Favorites</p>
+            <h1 className="ds-title">收藏的题目 · <em>你的难点清单</em></h1>
+            <p className="ds-sub">
               共 {insight.total} 道 · 已练 {insight.done} · 未练 {insight.pending}
             </p>
           </div>
-          <Link
-            href="/mistakes"
-            className="rounded-full border border-line px-3.5 py-1.5 text-[12px] text-ink-soft transition-colors hover:border-ink-mute hover:text-ink"
-          >
-            看错题本 →
-          </Link>
+          <div className="ds-hero-pills ds-rise">
+            <span className="ds-pill is-accent"><b>{insight.total}</b>已收藏</span>
+            <span className="ds-pill is-jade"><b>{insight.done}</b>已练过</span>
+            <span className="ds-pill"><b>{insight.pending}</b>待回看</span>
+            <Link href="/mistakes" className="ds-chip is-on is-accent" style={{ textDecoration: "none" }}>
+              看错题本 →
+            </Link>
+          </div>
         </div>
+      </header>
+
+      <main className="mx-auto max-w-[1080px] px-5 pb-24">
 
         {!hasRows ? (
           <div className="py-24 text-center">
@@ -250,12 +256,12 @@ export default async function FavoritesPage() {
 
         {[...groups.values()].map((group) => (
           <section key={group.paperId} className="mt-10">
-            <div className="flex items-baseline gap-3">
-              <span className="font-mono text-[11px] text-accent">{group.level}</span>
-              <h2 className="font-serif text-[17px] text-ink">{group.paperTitle}</h2>
-              <span className="ml-auto font-mono text-[10.5px] text-ink-mute">
-                {group.items.length} 道
+            <div className="ds-section-head">
+              <span className={`ds-icon-badge ${group.level === "CET4" ? "is-jade" : "is-sky"}`} aria-hidden>
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/><path d="M16 13H8"/><path d="M16 17H8"/></svg>
               </span>
+              <h2>{group.paperTitle}</h2>
+              <span className="ds-note">{group.level} · {group.items.length} 道</span>
             </div>
 
             <ul className="mt-3 border-t border-line">
@@ -263,18 +269,16 @@ export default async function FavoritesPage() {
                 <li key={item.id} className="border-b border-line">
                   <Link
                     href={`/practice/${group.paperId}?q=${item.id}`}
-                    className="group flex items-start gap-4 py-4"
+                    className="ds-row group"
                   >
-                    <span className="mt-0.5 font-mono text-[11px] text-ink-mute">
-                      {item.number}
-                    </span>
+                    <span className="ds-row-num">{item.number}</span>
                     <span className="min-w-0 flex-1">
-                      <span className="block font-serif text-[14.5px] leading-[1.6] text-ink group-hover:text-accent">
+                      <span className="ds-row-title block">
                         {item.stem}
                       </span>
                       {item.type && (
-                        <span className="mt-1 inline-block rounded-full border border-line px-2 py-0.5 text-[10.5px] text-ink-mute">
-                          {item.type}
+                        <span className="ds-row-meta">
+                          <span className="ds-tag">{item.type}</span>
                         </span>
                       )}
                     </span>

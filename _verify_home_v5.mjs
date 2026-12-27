@@ -1247,6 +1247,7 @@ await page.evaluate(() => localStorage.setItem("cet.login.lang", "zh"));
         headerBackdrop: hc ? hc.backdropFilter : null,
         oldSpots: gs ? getComputedStyle(gs, "::before").display : "none",
         cardBg: cc ? cc.backgroundColor : null,
+        cardBgImg: cc ? cc.backgroundImage : null,
         cardBackdrop: cc ? cc.backdropFilter : null,
         dx: document.documentElement.scrollWidth - window.innerWidth,
       };
@@ -1267,7 +1268,10 @@ await page.evaluate(() => localStorage.setItem("cet.login.lang", "zh"));
       x.htmlBg === "rgb(250, 248, 243)" && x.bodyBg === "rgba(0, 0, 0, 0)" &&
       x.headerBg === "rgb(250, 248, 243)" && x.headerBackdrop === "none" &&
       x.oldSpots === "none" && x.dx <= 1 &&
-      (x.cardBg === null || (/^rgb\(/.test(x.cardBg) && x.cardBackdrop === "none")),
+      // 卡片不透明：ds-skin 的台面卡片是「渐变底」（background: linear-gradient 不透明两色，
+      // backgroundColor 会算成 rgba(0,0,0,0)）—— 渐变底或实色底都算不透明，且都不能带毛玻璃透背景
+      (x.cardBg === null ||
+        ((/^rgb\(/.test(x.cardBg) || /^linear-gradient\(/.test(x.cardBgImg || "")) && x.cardBackdrop === "none")),
   );
   const secReal = secErrors.filter((e) => !e.includes("/.cloud/auth/v1/signin") && !(e.startsWith("console:") && e.includes("status of 400")));
   check(

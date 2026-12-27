@@ -111,33 +111,30 @@ export function PaperLibrary({
 
   return (
     <div id={sectionId} className={sectionId ? "scroll-mt-20" : undefined}>
-      <div className="mb-2.5 flex flex-wrap items-baseline justify-between gap-2">
-        <div className="flex items-baseline gap-2">
-          {!hideTitle && <h2 className="font-serif text-[20px] text-ink">试卷库</h2>}
-          <span className="text-[12px] text-ink-mute">2021.6 — 2026.6 · 共 {papers.length} 套</span>
+      <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
+        <div className="ds-section-head" style={{ margin: 0 }}>
+          <span className="ds-icon-badge is-gold" aria-hidden>
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg>
+          </span>
+          {!hideTitle && <h2>试卷库</h2>}
+          <span className="ds-note">2021.6 — 2026.6 · 共 {papers.length} 套</span>
         </div>
-        <div className="flex items-center gap-0.5 rounded-full border border-white/70 bg-white/45 p-0.5 text-[12px]">
+        <div className="ds-seg">
           <Link
             href={filterHref()}
-            className={`rounded-full px-2.5 py-1 transition-colors ${
-              !activeLevel ? "bg-ink text-paper" : "text-ink-soft hover:text-ink"
-            }`}
+            className={!activeLevel ? "is-on" : ""}
           >
             全部
           </Link>
           <Link
             href={filterHref("CET4")}
-            className={`rounded-full px-2.5 py-1 transition-colors ${
-              activeLevel === "CET4" ? "bg-accent text-white" : "text-ink-soft hover:text-ink"
-            }`}
+            className={activeLevel === "CET4" ? "is-on" : ""}
           >
             四级 {cet4Count}
           </Link>
           <Link
             href={filterHref("CET6")}
-            className={`rounded-full px-2.5 py-1 transition-colors ${
-              activeLevel === "CET6" ? "bg-accent text-white" : "text-ink-soft hover:text-ink"
-            }`}
+            className={activeLevel === "CET6" ? "is-on" : ""}
           >
             六级 {cet6Count}
           </Link>

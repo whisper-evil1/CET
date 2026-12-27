@@ -62,7 +62,7 @@ export function AudioPlayer({ words, onExit }: Props) {
 
 function PanelTabs({ panel, onChange }: { panel: Panel; onChange: (p: Panel) => void }) {
   return (
-    <div className="mx-auto flex max-w-[720px] items-center gap-1 px-5 pt-4">
+    <div className="vocab-skin mx-auto flex max-w-[720px] items-center gap-1 px-5 pt-4">
       {(
         [
           {

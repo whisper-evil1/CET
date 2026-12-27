@@ -29,9 +29,15 @@ const DAY_KEY_RE = /^\d{4}-\d{2}-\d{2}$/;
 /** 记一次登录日（同一天重复调用无副作用）；失败不影响登录本身 */
 export async function recordLoginDay(userId: string, now: Date = new Date()): Promise<void> {
   try {
-    await prisma.loginDay.create({ data: { userId, day: loginDayKey(now) } });
+    const day = loginDayKey(now);
+    // upsert：并发进首页时 create 会撞 (userId, day) 唯一键并打出 prisma:error 日志
+    await prisma.loginDay.upsert({
+      where: { userId_day: { userId, day } },
+      create: { userId, day },
+      update: {},
+    });
   } catch {
-    /* 唯一键冲突 = 今天已记过；其它错误也只是少记一个登录日，不影响登录 */
+    /* 其它错误也只是少记一个登录日，不影响登录 */
   }
 }
 

@@ -28,25 +28,25 @@ export default async function LeaderboardAllPage({ searchParams }: { searchParam
   const initialPeriod = rawPeriod === "month" ? "month" : "week";
 
   return (
-    <div className="min-h-screen">
+    <div className="ds-skin min-h-screen">
       <SiteHeader active="leaderboard" />
-      <main className="glass-scope glass-scope--paper mx-auto max-w-[1080px] px-5 py-8">
-        <div className="mb-6 flex flex-wrap items-start justify-between gap-3">
-          <div>
-            <p className="text-[10.5px] tracking-[0.24em] text-accent uppercase">Full Ranking</p>
-            <h1 className="mt-1.5 font-serif text-[28px] text-ink">总排名</h1>
-            <p className="mt-2 max-w-[62ch] text-[12.5px] leading-[1.8] text-ink-soft">
-              这里是这个榜单上的全部参与者：名次、正确率、答题量、打卡天数与积分逐行列出。
-              前三名用奖牌标出，你自己那一行会高亮显示；想换级别或周期，就在下面切换。
+      <header className="ds-hero">
+        <div className="ds-hero-inner mx-auto max-w-[1080px] px-5">
+          <div className="ds-rise">
+            <p className="ds-kicker">Full Ranking</p>
+            <h1 className="ds-title">总排名 · <em>全部参与者</em></h1>
+            <p className="ds-sub">
+              名次、正确率、答题量、打卡天数与积分逐行列出。前三名用奖牌标出，你自己那一行会高亮显示。
             </p>
           </div>
-          <Link
-            href="/leaderboard"
-            className="shrink-0 rounded-full border border-accent/30 bg-accent-soft/50 px-3.5 py-1.5 text-[12.5px] text-accent transition-colors hover:border-accent/60 hover:bg-accent-soft"
-          >
-            ← 返回排行榜
-          </Link>
+          <div className="ds-hero-pills ds-rise">
+            <Link href="/leaderboard" className="ds-chip" style={{ textDecoration: "none" }}>
+              ← 返回排行榜
+            </Link>
+          </div>
         </div>
+      </header>
+      <main className="mx-auto max-w-[1080px] px-5 pb-24 pt-6">
         <LeaderboardAllClient initialLevel={initialLevel} initialPeriod={initialPeriod} />
       </main>
     </div>

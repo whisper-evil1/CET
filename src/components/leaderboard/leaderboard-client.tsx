@@ -658,16 +658,17 @@ function Podium({ list }: { list: LeaderboardEntry[] }) {
 
 function RankRow({ entry }: { entry: LeaderboardEntry }) {
   const acc = Math.round(entry.accuracy);
+  const me = (entry as { isMe?: boolean }).isMe === true;
   return (
-    <div className="flex items-center gap-3 px-5 py-3">
-      <span className="w-6 shrink-0 text-center font-mono text-[12px] text-ink-mute">
-        {entry.rank}
-      </span>
-      <span className="grid h-7 w-7 shrink-0 place-items-center rounded-full bg-paper-deep text-[11px] text-ink">
-        {(entry.userName ?? "?").slice(0, 1).toUpperCase()}
-      </span>
+    <div
+      className={`ds-rank-row ${me ? "is-me" : ""} ${
+        entry.rank === 1 ? "is-top1" : entry.rank === 2 ? "is-top2" : entry.rank === 3 ? "is-top3" : ""
+      }`}
+      style={{ marginLeft: 12, marginRight: 12 }}
+    >
+      <span className="ds-rank-no">{entry.rank}</span>
       <div className="min-w-0 flex-1">
-        <p className="truncate text-[12.5px] text-ink">{entry.userName ?? "匿名"}</p>
+        <p className="ds-rank-name truncate">{entry.userName ?? "匿名"}</p>
         <div className="mt-1 flex items-center gap-2">
           {/* 正确率微条：一眼看出高分是刷量还是准 */}
           <span
@@ -675,7 +676,7 @@ function RankRow({ entry }: { entry: LeaderboardEntry }) {
               height: 3,
               width: 46,
               borderRadius: 99,
-              background: "var(--color-line-soft)",
+              background: "var(--sd-meter-track)",
               overflow: "hidden",
               flex: "0 0 auto",
             }}
@@ -685,7 +686,7 @@ function RankRow({ entry }: { entry: LeaderboardEntry }) {
                 display: "block",
                 height: "100%",
                 width: `${acc}%`,
-                background: acc >= 70 ? "var(--color-correct)" : "var(--color-accent)",
+                background: acc >= 70 ? "var(--sd-jade)" : "var(--sd-accent)",
               }}
             />
           </span>
@@ -694,8 +695,8 @@ function RankRow({ entry }: { entry: LeaderboardEntry }) {
           </span>
         </div>
       </div>
-      <span className="shrink-0 font-serif text-[14px] text-ink">
-        {Math.round(entry.totalScore)}
+      <span className="ds-rank-score">
+        {Math.round(entry.totalScore)}<small>分</small>
       </span>
     </div>
   );

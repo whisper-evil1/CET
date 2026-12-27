@@ -59,11 +59,11 @@ export function CreateHub({
   );
 
   return (
-    <section className="mt-10" aria-labelledby="hub-works-title">
+    <section className="mt-12" aria-labelledby="hub-works-title">
       <div className="hub-section-head">
         <div>
-          <p className="text-[10.5px] tracking-[0.26em] text-accent uppercase">My Works</p>
-          <h2 id="hub-works-title" className="mt-1 font-serif text-[20px] text-ink sm:text-[22px]">
+          <p className="text-[10.5px] tracking-[0.26em] text-accent uppercase">02 / My Works</p>
+          <h2 id="hub-works-title" className="mt-1 font-serif text-[22px] text-ink sm:text-[24px]">
             我的创作
           </h2>
         </div>

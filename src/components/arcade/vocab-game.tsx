@@ -618,21 +618,30 @@ export function VocabGame() {
             const isPicked = picked === option.key;
             const revealed = picked !== null;
             const tone = !revealed
-              ? "border-line bg-surface text-ink-soft hover:border-accent hover:text-ink"
+              ? "opt-tact"
               : isAnswer
-                ? "border-correct bg-correct-soft text-correct"
+                ? "opt-tact is-correct"
                 : isPicked
-                  ? "border-wrong bg-wrong-soft text-wrong"
-                  : "border-line bg-surface text-ink-mute/70";
+                  ? "opt-tact is-wrong"
+                  : "opt-tact is-dim";
             return (
               <li key={option.key}>
                 <button
                   type="button"
                   disabled={revealed}
                   onClick={() => decide(option.key)}
-                  className={`flex min-h-[58px] w-full items-start gap-3 rounded-[12px] border px-4 py-3.5 text-left text-[13.5px] leading-[1.6] transition-colors ${tone}`}
+                  className={`${tone} text-[13.5px] leading-[1.6]`}
                 >
-                  <span className="mt-[1px] shrink-0 font-mono text-[11px] opacity-70">
+                  <span
+                    className="mt-[1px] flex h-[22px] w-[22px] shrink-0 items-center justify-center rounded-full font-mono text-[11px] font-semibold text-white"
+                    style={{
+                      background: revealed && isAnswer
+                        ? "linear-gradient(150deg, var(--glow-jade), var(--glow-jade-deep))"
+                        : revealed && isPicked
+                          ? "linear-gradient(150deg, var(--glow-coral), var(--glow-coral-deep))"
+                          : "linear-gradient(150deg, #d9cfc2, #bfb3a2)",
+                    }}
+                  >
                     {option.key}
                   </span>
                   <span className="min-w-0 flex-1">{option.text}</span>

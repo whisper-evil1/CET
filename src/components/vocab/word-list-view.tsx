@@ -5,11 +5,17 @@ import { delJson, patchJson } from "@/lib/api-client";
 import { VOCAB_RATE } from "@/lib/pronounce";
 import type { VocabItem, VocabQueue } from "@/lib/types";
 import { useConfirm } from "@/components/ui/confirm-dialog";
-import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
-
 import { Input } from "@/components/ui/input";
-import { Button } from "@/components/ui/button";
-import { BookOpen, Brain, Headphones, Layers } from "lucide-react";
+import {
+  BookOpenText,
+  Brain,
+  Headphones,
+  Layers,
+  Search,
+  Volume2,
+  X,
+} from "lucide-react";
+
 type Props = {
   tab: "learning" | "mastered";
   sort: "recent" | "priority";
@@ -28,17 +34,28 @@ type Props = {
   onStartStory: () => void;
 };
 
-/** 优先级分档上色：80 以上最该背，60-80 次之，其余灰 */
-function priorityTone(score: number): string {
-  if (score >= 80) return "border-accent/45 text-accent";
-  if (score >= 60) return "border-line text-ink-soft";
-  return "border-line-soft text-ink-mute";
+/** 优先级分档：决定左饰条与计量条颜色 */
+function priorityBand(score: number): "is-high" | "is-mid" | "is-low" {
+  if (score >= 80) return "is-high";
+  if (score >= 60) return "is-mid";
+  return "is-low";
+}
+
+/** 词性 → 学术色标（名词绿 / 动词琥珀 / 形容词靛 / 副词紫 / 其它灰） */
+function posClass(pos: string): string {
+  const p = (pos || "").toLowerCase();
+  if (p.startsWith("n")) return "is-noun";
+  if (p.startsWith("v")) return "is-verb";
+  if (p.startsWith("adj") || p.startsWith("a")) return "is-adj";
+  if (p.startsWith("adv") || p.startsWith("r")) return "is-adv";
+  return "is-other";
 }
 
 /**
  * 词表视图：释义直接可见、搜索、发音、快速移除。
  * v2.1 起每行带优先级与到期状态——这两个数就是「先背哪个」的依据，
  * 不用点进去才知道为什么它排在这儿。
+ * 视觉（vocab-studio）：词典式词条卡 + 学术词性标 + 进度点 + 优先级计量条。
  */
 export function WordListView({
   tab,
@@ -46,7 +63,6 @@ export function WordListView({
   onSortChange,
   onTabChange,
   words,
-  queue,
   isLoading,
   error,
   onMutate,
@@ -96,119 +112,108 @@ export function WordListView({
     void onMutate();
   };
 
-  const dueBadge =
-    queue && queue.dueCount > 0
-      ? `今日待复习 ${queue.dueCount} 个 · 其中新词 ${queue.newCount} 个`
-      : "";
-
   return (
     <div>
       {/* 学习中 / 已掌握 + 排序 */}
-      <div className="flex flex-wrap items-center justify-between gap-2 pt-4">
-        <Tabs
-          value={tab}
-          onValueChange={(v) => onTabChange(v as "learning" | "mastered")}
-          className="flex-none"
-        >
-          <TabsList className="flex h-auto gap-1 rounded-none bg-transparent p-0 group-data-horizontal/tabs:h-auto">
-            <TabsTrigger
-              value="learning"
-              className="flex-none rounded-full px-4 py-2 text-[13.5px] text-ink-soft hover:bg-paper-deep data-active:bg-ink data-active:text-paper"
-            >
-              学习中 {tab === "learning" ? words.length : ""}
-            </TabsTrigger>
-            <TabsTrigger
-              value="mastered"
-              className="flex-none rounded-full px-4 py-2 text-[13.5px] text-ink-soft hover:bg-paper-deep data-active:bg-ink data-active:text-paper"
-            >
-              已掌握 {tab === "mastered" ? words.length : ""}
-            </TabsTrigger>
-          </TabsList>
-        </Tabs>
+      <div className="vw-section-head">
+        <div className="vw-tabs" role="tablist" aria-label="学习状态">
+          <button
+            type="button"
+            role="tab"
+            aria-selected={tab === "learning"}
+            className={`vw-tab ${tab === "learning" ? "is-on" : ""}`}
+            onClick={() => onTabChange("learning")}
+          >
+            学习中 {tab === "learning" ? words.length : ""}
+          </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={tab === "mastered"}
+            className={`vw-tab ${tab === "mastered" ? "is-on" : ""}`}
+            onClick={() => onTabChange("mastered")}
+          >
+            已掌握 {tab === "mastered" ? words.length : ""}
+          </button>
+        </div>
 
-        <Tabs
-          value={sort}
-          onValueChange={(v) => onSortChange(v as "recent" | "priority")}
-          className="flex-none text-[12.5px]"
-        >
-          <TabsList className="flex h-auto gap-1 rounded-none bg-transparent p-0 group-data-horizontal/tabs:h-auto">
-            <TabsTrigger
-              value="recent"
-              className="flex-none rounded-full px-3 py-1.5 text-[12.5px] text-ink-mute hover:text-ink-soft data-active:bg-paper-deep data-active:text-ink"
-            >
-              最近添加
-            </TabsTrigger>
-            <TabsTrigger
-              value="priority"
-              className="flex-none rounded-full px-3 py-1.5 text-[12.5px] text-ink-mute hover:text-ink-soft data-active:bg-paper-deep data-active:text-ink"
-            >
-              优先级
-            </TabsTrigger>
-          </TabsList>
-        </Tabs>
+        <div className="vw-sort" role="tablist" aria-label="排序">
+          <button
+            type="button"
+            role="tab"
+            aria-selected={sort === "recent"}
+            className={`vw-sort-btn ${sort === "recent" ? "is-on" : ""}`}
+            onClick={() => onSortChange("recent")}
+          >
+            最近添加
+          </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={sort === "priority"}
+            className={`vw-sort-btn ${sort === "priority" ? "is-on" : ""}`}
+            onClick={() => onSortChange("priority")}
+          >
+            优先级
+          </button>
+        </div>
       </div>
 
-      {dueBadge && words.length > 0 && (
-        <p className="mt-2.5 text-[12.5px] text-ink-mute">{dueBadge}</p>
-      )}
-
       {/*
-        背单词入口长在生词本里，而不是游戏厅里多一关：
-        它考的就是这份生词本，指标（连对次数、到期时间）也直接写回这里，
-        放在列表顶部用户一眼就能看到，不用先跳去游戏厅再找。
+        背单词 / 单词串故事入口：并排两张动作卡。
+        背单词考的就是这份生词本，指标直接写回这里；
+        单词串故事从随身听二级 tab 提升为一眼可见的独立入口。
       */}
       {tab === "learning" && words.length > 0 && (
-        <button
-          type="button"
-          onClick={onStartReview}
-          className="group mt-3 flex w-full items-center gap-3 rounded-[12px] border border-line bg-paper-deep/50 px-4 py-3 text-left transition-colors hover:border-accent"
-        >
-          <Brain size={19} className="shrink-0 text-ink-mute" aria-hidden />
-          <span className="min-w-0 flex-1">
-            <span className="block text-[15px] font-medium text-ink">
-              背单词 · 连对 3 次才算过
+        <div className="vw-action-grid vw-rise">
+          <button type="button" onClick={onStartReview} className="vw-action-card">
+            <span className="vw-action-icon" aria-hidden>
+              <Brain size={21} strokeWidth={1.8} />
             </span>
-            <span className="mt-1 block text-[13px] leading-relaxed text-ink-mute">
-              先给词不给义，近义词当干扰；全部过关后再走一轮回顾
+            <span className="min-w-0 flex-1">
+              <span className="vw-action-title">背单词 · 连对 3 次才算过</span>
+              <span className="vw-action-desc">
+                先给词不给义，近义词当干扰；全部过关后再走一轮回顾
+              </span>
             </span>
-          </span>
-          <span className="shrink-0 text-[13.5px] text-accent">开始 →</span>
-        </button>
-      )}
+            <span className="vw-action-cta">
+              开始
+              <svg width="12" height="12" viewBox="0 0 12 12" fill="none" aria-hidden>
+                <path d="M2.5 6h7M6.5 3l3 3-3 3" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
+              </svg>
+            </span>
+          </button>
 
-      {/*
-        单词串故事：独立入口，和「背单词」并列。
-        之前藏在「随身听」的二级 tab 里太隐蔽，用户进随身听默认看到「单词连播」，
-        根本发现不了「故事串联」；这里做成一眼可见的卡片直接进入。
-      */}
-      {tab === "learning" && words.length > 0 && (
-        <button
-          type="button"
-          onClick={onStartStory}
-          className="group mt-3 flex w-full items-center gap-3 rounded-[12px] border border-line bg-paper-deep/50 px-4 py-3 text-left transition-colors hover:border-accent"
-        >
-          <BookOpen size={19} className="shrink-0 text-ink-mute" aria-hidden />
-          <span className="min-w-0 flex-1">
-            <span className="block text-[15px] font-medium text-ink">
-              单词串故事 · 边读边记
+          <button type="button" onClick={onStartStory} className="vw-action-card is-story">
+            <span className="vw-action-icon" aria-hidden>
+              <BookOpenText size={21} strokeWidth={1.8} />
             </span>
-            <span className="mt-1 block text-[13px] leading-relaxed text-ink-mute">
-              随机挑 8 个生词串成一篇英文小故事，目标词加粗并附中文释义，还能熄屏连续听
+            <span className="min-w-0 flex-1">
+              <span className="vw-action-title">单词串故事 · 边读边记</span>
+              <span className="vw-action-desc">
+                随机挑 8 个生词串成一篇英文小故事，目标词加粗并附中文释义，还能熄屏连续听
+              </span>
             </span>
-          </span>
-          <span className="shrink-0 text-[13.5px] text-accent">开始 →</span>
-        </button>
+            <span className="vw-action-cta">
+              开始
+              <svg width="12" height="12" viewBox="0 0 12 12" fill="none" aria-hidden>
+                <path d="M2.5 6h7M6.5 3l3 3-3 3" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
+              </svg>
+            </span>
+          </button>
+        </div>
       )}
 
       {/* 搜索框 */}
       {words.length > 0 && (
-        <div className="mt-3">
+        <div className="vw-search">
+          <Search size={15} className="vw-search-icon" aria-hidden />
           <Input
             type="text"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             placeholder="搜索单词或释义…"
-            className="w-full rounded-[8px] border border-line bg-surface px-4 py-2.5 text-[14.5px] text-ink outline-none transition-colors placeholder:text-ink-mute/60 focus:border-accent h-auto"
+            className="h-auto border-0 bg-transparent p-0 shadow-none focus-visible:ring-0"
           />
         </div>
       )}
@@ -222,11 +227,11 @@ export function WordListView({
       )}
 
       {!isLoading && error == null && words.length === 0 && (
-        <div className="py-16 text-center">
-          <p className="text-[15px] text-ink-soft">
+        <div className="vw-empty vw-rise">
+          <p className="vw-empty-title">
             {tab === "learning" ? "生词本还是空的" : "还没有已掌握的单词"}
           </p>
-          <p className="mt-2.5 max-w-[48ch] text-[13.5px] leading-[1.8] text-ink-mute">
+          <p className="vw-empty-desc">
             {tab === "learning"
               ? "上面「词书」里可以一键导入四六级高频词，「导入」里可以粘自己的词表，刷题时点单词也能加进来"
               : "认识满 3 次的词会自动移到这里"}
@@ -234,111 +239,121 @@ export function WordListView({
         </div>
       )}
 
-      {/* 词表 */}
+      {/* 词表：词典式词条卡 */}
       {!isLoading && error == null && filtered.length > 0 && (
-        <ul className="mt-3 divide-y divide-line-soft border-t border-line">
-          {filtered.map((word) => (
-            <li key={word.id} data-vl-row="" className="flex items-start gap-3.5 py-[18px]">
-              {/* 发音 */}
-              <Button variant="bare" size="auto"
-                type="button"
-                onClick={() => speak(word.word)}
-                aria-label={`朗读 ${word.word}`}
-                className="mt-0.5 h-9 w-9 shrink-0 rounded-full border border-line text-[14px] text-ink-soft transition-colors hover:border-accent hover:text-accent"
+        <ul className="vw-list">
+          {filtered.map((word, idx) => {
+            const band = priorityBand(word.priority);
+            const shownPos = word.definitions[0]?.pos ?? "";
+            return (
+              <li
+                key={word.id}
+                data-vl-row=""
+                className={`vw-entry vw-rise ${band} ${word.overdue ? "is-overdue" : ""}`}
+                style={{ animationDelay: `${Math.min(idx, 8) * 35}ms` }}
               >
-                🔊
-              </Button>
-
-              {/* 单词 + 释义（全部直接可见） */}
-              <div className="min-w-0 flex-1">
-                <div className="flex flex-wrap items-baseline gap-x-2 gap-y-1">
-                  <span data-vl-word="" className="font-serif text-[20px] text-ink">{word.word}</span>
-                  {word.phonetic && (
-                    <span className="font-mono text-[13px] text-ink-mute">{word.phonetic}</span>
-                  )}
-                  <span
-                    className={`rounded-full border px-2 py-[1px] font-mono text-[11px] ${priorityTone(word.priority)}`}
-                    title={word.reason || "优先级"}
-                  >
-                    {Math.round(word.priority)}
-                  </span>
-                  <span
-                    className={`text-[11.5px] ${word.overdue ? "text-wrong" : "text-ink-mute"}`}
-                  >
-                    {word.dueLabel}
-                  </span>
-                  {tab === "learning" && (
-                    <span className="ml-auto shrink-0 font-mono text-[12px] text-ink-mute">
-                      {word.reviewCount}/3
-                    </span>
-                  )}
-                </div>
-                {word.definitions.length > 0 ? (
-                  <p data-vl-def="" className="mt-1.5 text-[15.5px] leading-[1.7] text-ink-soft">
-                    {word.definitions.map((d) => `${d.pos} ${d.zh}`).join("；")}
-                  </p>
-                ) : (
-                  <p className="mt-1.5 text-[14px] italic text-ink-mute">释义待补</p>
-                )}
-                {word.example && (
-                  <p className="mt-2 font-serif text-[13.5px] leading-[1.7] text-ink-mute">
-                    {word.example}
-                  </p>
-                )}
-                {word.reason && (
-                  <p className="mt-1.5 text-[11.5px] text-ink-mute/80">{word.reason}</p>
-                )}
-              </div>
-
-              {/* 操作 */}
-              <div className="flex shrink-0 flex-col items-end gap-1.5">
+                {/* 发音 */}
                 <button
                   type="button"
-                  onClick={() => void removeWord(word.word)}
-                  className="text-[12.5px] text-ink-mute transition-colors hover:text-wrong"
-                  aria-label={`移除 ${word.word}`}
+                  onClick={() => speak(word.word)}
+                  aria-label={`朗读 ${word.word}`}
+                  className="vw-speak"
                 >
-                  ✕
+                  <Volume2 size={17} strokeWidth={1.8} aria-hidden />
                 </button>
-                {tab === "mastered" && (
+
+                {/* 单词 + 释义 */}
+                <div className="vw-entry-main">
+                  <div className="vw-word-line">
+                    <span data-vl-word="" className="vw-word">
+                      {word.word}
+                    </span>
+                    {word.phonetic && <span className="vw-phon">{word.phonetic}</span>}
+                    {shownPos && (
+                      <span className={`vw-pos ${posClass(shownPos)}`}>{shownPos}</span>
+                    )}
+                    <span
+                      className="vw-meter"
+                      title={word.reason || `优先级 ${Math.round(word.priority)}`}
+                    >
+                      <span className="vw-meter-bar" aria-hidden>
+                        <i style={{ width: `${Math.min(100, Math.max(8, word.priority))}%` }} />
+                      </span>
+                      {Math.round(word.priority)}
+                    </span>
+                    {tab === "learning" && (
+                      <span className="vw-dots" title={`已背对 ${word.reviewCount}/3 次`}>
+                        {[0, 1, 2].map((i) => (
+                          <span
+                            key={i}
+                            className={`vw-dot ${i < word.reviewCount ? "is-on" : ""}`}
+                          />
+                        ))}
+                      </span>
+                    )}
+                    <span className={`vw-due ${word.overdue ? "is-overdue" : ""}`}>
+                      {word.dueLabel}
+                    </span>
+                  </div>
+
+                  {word.definitions.length > 0 ? (
+                    <p data-vl-def="" className="vw-def">
+                      {word.definitions.map((d) => `${d.pos} ${d.zh}`).join("；")}
+                    </p>
+                  ) : (
+                    <p className="vw-def" style={{ opacity: 0.55, fontStyle: "italic" }}>
+                      释义待补
+                    </p>
+                  )}
+                  {word.example && <p className="vw-example">{word.example}</p>}
+                  {word.reason && (
+                    <div className="vw-meta">
+                      <span className="vw-tag">{word.reason}</span>
+                    </div>
+                  )}
+                </div>
+
+                {/* 操作 */}
+                <div className="vw-entry-side">
                   <button
                     type="button"
-                    onClick={() => void resetWord(word.id)}
-                    className="text-[12.5px] text-ink-soft underline-offset-2 hover:text-accent hover:underline"
+                    onClick={() => void removeWord(word.word)}
+                    className="vw-remove"
+                    aria-label={`移除 ${word.word}`}
                   >
-                    移回
+                    <X size={14} strokeWidth={2} aria-hidden />
                   </button>
-                )}
-              </div>
-            </li>
-          ))}
+                  {tab === "mastered" && (
+                    <button
+                      type="button"
+                      onClick={() => void resetWord(word.id)}
+                      className="vw-reset"
+                    >
+                      移回
+                    </button>
+                  )}
+                </div>
+              </li>
+            );
+          })}
         </ul>
       )}
 
       {/* 底部固定操作栏 */}
       {!isLoading && error == null && tab === "learning" && words.length > 0 && (
-        <div className="fixed inset-x-0 bottom-0 z-10 border-t border-line bg-surface/95 backdrop-blur-sm">
-          <div className="mx-auto flex max-w-[1180px] gap-2.5 px-5 py-3.5">
-            <button
-              type="button"
-              onClick={onStartFlash}
-              className="min-h-[46px] flex-1 rounded-[10px] bg-ink py-3 text-[13.5px] font-medium text-paper transition-opacity hover:opacity-90"
-            >
-              <Layers className="inline size-4" aria-hidden /> 刷词
+        <div className="vw-dock">
+          <div className="vw-dock-inner">
+            <button type="button" onClick={onStartFlash} className="vw-dock-btn is-primary">
+              <Layers size={15} strokeWidth={1.8} aria-hidden />
+              刷词
             </button>
-            <button
-              type="button"
-              onClick={onStartReview}
-              className="min-h-[46px] flex-1 rounded-[10px] border border-accent/55 bg-accent/[0.06] py-3 text-[13.5px] font-medium text-accent transition-colors hover:bg-accent/10"
-            >
-              <Brain className="inline size-4" aria-hidden /> 背单词
+            <button type="button" onClick={onStartReview} className="vw-dock-btn is-accent">
+              <Brain size={15} strokeWidth={1.8} aria-hidden />
+              背单词
             </button>
-            <button
-              type="button"
-              onClick={onStartAudio}
-              className="min-h-[46px] flex-1 rounded-[10px] border border-line py-3 text-[13.5px] font-medium text-ink-soft transition-colors hover:border-accent hover:text-accent"
-            >
-              <Headphones className="inline size-4" aria-hidden /> 随身听
+            <button type="button" onClick={onStartAudio} className="vw-dock-btn">
+              <Headphones size={15} strokeWidth={1.8} aria-hidden />
+              随身听
             </button>
           </div>
         </div>

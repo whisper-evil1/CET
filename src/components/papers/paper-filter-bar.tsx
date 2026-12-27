@@ -50,10 +50,7 @@ export function PaperFilterBar({ years, total, shown, basePath }: Props) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [keyword]);
 
-  const chip = (active: boolean) =>
-    `rounded-full px-2.5 py-1 text-[12px] transition-colors ${
-      active ? "bg-ink text-paper" : "border border-line text-ink-soft hover:border-accent hover:text-accent"
-    }`;
+  const chip = (active: boolean) => `ds-chip ${active ? "is-on" : ""}`;
 
   return (
     <div className="glass-inset mb-4 rounded-[14px] px-3 py-3">

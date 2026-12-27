@@ -190,6 +190,7 @@ export function buildNovelPrompt(
     "只输出 JSON，不要任何解释文字、不要 Markdown 代码块围栏。JSON 结构：",
     '{"title":"英文标题","subtitle":"中文原名或一句话说明","paragraphs":[{"zh":"第1段中文原文","en":"第1段英文改编"}],"glossary":[{"term":"专名或文化词","gloss":"英文解释，≤20词"}],"notes":["改编处理说明，2-4条"]}',
     "paragraphs 的数量必须和输入段数一致，顺序一致；zh 原样回填，不要改写中文。",
+    "交稿前自检（不输出本行内容）：每段英文是否独立成句、是否漏掉原文的转折与因果；书名/篇名是否已取英文名。",
   ]
     .filter((line) => line.length > 0)
     .join("\n");
@@ -432,6 +433,31 @@ export function auditVideoOutput(output: VideoOutput): string[] {
   if (emptyVo > 0) issues.push(`${emptyVo} 个镜头没写英文口播`);
   if (output.hashtags.length === 0) issues.push("没有话题标签");
   if (output.hashtags.some((t) => /\s/.test(t))) issues.push("话题标签里有空格");
+  return issues;
+}
+
+/**
+ * 小说产出质检：确定性纯函数，不依赖模型自评。
+ * 与 auditVideoOutput 同级——发布/存库前把「段落漏译、篇名没取、译文过短」
+ * 这类可机械判定的问题直接标出来，不让用户自己逐段找。
+ */
+export function auditNovelOutput(output: NovelOutput): string[] {
+  const issues: string[] = [];
+  if (output.paragraphs.length === 0) {
+    issues.push("没有生成任何段落");
+    return issues;
+  }
+  const missing = output.paragraphs.filter((p) => !p.en.trim()).length;
+  if (missing > 0) issues.push(`${missing} 段没有英文译文`);
+  if (!output.title.trim() || output.title === "Untitled") issues.push("篇名还没取，仍是 Untitled");
+  // 译文过短：中文超过 30 字而英文少于 8 词，基本是漏译
+  const tooShort = output.paragraphs.filter(
+    (p) => p.zh.trim().length > 30 && p.en.trim().split(/\s+/).filter(Boolean).length < 8,
+  ).length;
+  if (tooShort > 0) issues.push(`${tooShort} 段英文明显偏短，疑似漏译`);
+  // 段落回填：zh 应非空（parseNovelOutput 会兜底，这里防手改后存库的旧数据）
+  const emptyZh = output.paragraphs.filter((p) => !p.zh.trim()).length;
+  if (emptyZh > 0) issues.push(`${emptyZh} 段缺中文原文对照`);
   return issues;
 }
 

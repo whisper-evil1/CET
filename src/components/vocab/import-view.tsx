@@ -131,8 +131,8 @@ export function ImportView({ onImported }: Props) {
   };
 
   return (
-    <div className="pt-4">
-      <p className="text-[11.5px] leading-[1.75] text-ink-mute">
+    <div className="vw-import-panel vw-rise">
+      <p className="text-[12px] leading-[1.8] text-ink-mute">
         一行一个词，词和释义之间用空格、逗号、Tab 或竖线隔开都行。
         只写单词也可以——释义会自动从本地词库补齐（1.5 万条，不联网）。
         一次最多 800 个词。
@@ -148,7 +148,7 @@ export function ImportView({ onImported }: Props) {
         rows={9}
         spellCheck={false}
         placeholder={"abandon\t放弃\nambiguous  adj. 模糊的\ntake into account 把…考虑在内"}
-        className="field-sizing-fixed min-h-0 mt-3 w-full resize-y rounded-[10px] border border-line bg-surface px-3.5 py-3 font-mono text-[13px] leading-[1.7] text-ink outline-none transition-colors placeholder:text-ink-mute/50 focus:border-accent"
+        className="field-sizing-fixed min-h-0 w-full resize-y border-0 bg-transparent p-0 shadow-none outline-none focus-visible:ring-0"
       />
 
       <div className="mt-3 flex flex-wrap items-center gap-2">
@@ -179,7 +179,7 @@ export function ImportView({ onImported }: Props) {
           type="button"
           disabled={busy}
           onClick={() => void submit()}
-          className="ml-auto min-h-[40px] rounded-[10px] bg-ink px-5 text-[13px] font-medium text-paper transition-opacity hover:opacity-90 disabled:opacity-40"
+          className="ml-auto min-h-[40px] rounded-[11px] bg-ink px-5 text-[13px] font-medium text-paper transition-opacity hover:opacity-90 disabled:opacity-40"
         >
           {busy ? "导入中…" : "导入到生词本"}
         </button>

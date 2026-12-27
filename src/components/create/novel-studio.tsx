@@ -11,6 +11,7 @@ import {
   MAX_SOURCE_CHARS,
   NOVEL_AUDIENCE_LABEL,
   NOVEL_STYLE_LABEL,
+  auditNovelOutput,
   novelToMarkdown,
   splitParagraphs,
   type NovelAudience,
@@ -60,6 +61,9 @@ export function NovelStudio({ workId }: { workId?: string }) {
   const [exporting, setExporting] = useState(false);
   const fileRef = useRef<HTMLInputElement | null>(null);
   const resultRef = useRef<HTMLElement | null>(null);
+
+  /** 确定性质检：漏译、篇名未取、译文过短——和视频侧 auditVideoOutput 同口径 */
+  const issues = output ? auditNovelOutput(output) : [];
 
   const loadSaved = useCallback(async (id: string) => {
     try {
@@ -256,7 +260,7 @@ export function NovelStudio({ workId }: { workId?: string }) {
   return (
     <div className="mt-5 grid gap-4 lg:grid-cols-[380px_minmax(0,1fr)]">
       {/* 左：输入与参数 */}
-      <section className="card-soft h-fit p-4 sm:p-5">
+      <section className="cs-panel h-fit p-4 sm:p-5">
         {interrupted && (
           <div className="mb-3 rounded-[10px] border border-accent/30 bg-accent-soft/50 px-3 py-2 text-[11.5px] leading-[1.7] text-ink-soft">
             上次生成似乎被中断了，输入已从草稿恢复，可以重新生成。
@@ -300,13 +304,13 @@ export function NovelStudio({ workId }: { workId?: string }) {
           onChange={(e) => setSource(e.target.value.slice(0, MAX_SOURCE_CHARS))}
           rows={9}
           placeholder="粘贴一段中文小说/散文，一次建议 300–1500 字。"
-          className="field-sizing-fixed min-h-0 mt-2 w-full resize-y rounded-[11px] border border-line bg-surface px-3.5 py-3 text-[13.5px] leading-[1.85] text-ink outline-none transition-colors placeholder:text-ink-mute/60 focus:border-accent"
+          className="cs-field field-sizing-fixed min-h-0 mt-2 w-full resize-y px-3.5 py-3 text-[13.5px] leading-[1.85] text-ink placeholder:text-ink-mute/60"
         />
         <div className="mt-2 flex flex-wrap items-center gap-2">
           <Button variant="bare" size="auto"
             type="button"
             onClick={() => setSource(SAMPLE)}
-            className="rounded-full border border-line px-3 py-1 text-[11.5px] text-ink-soft transition-colors hover:border-accent hover:text-accent"
+            className="cs-chip-opt"
           >
             填入示例（《故乡》）
           </Button>
@@ -319,7 +323,7 @@ export function NovelStudio({ workId }: { workId?: string }) {
               setNote("");
               setSavedTip("");
             }}
-            className="rounded-full border border-line px-3 py-1 text-[11.5px] text-ink-mute transition-colors hover:text-ink"
+            className="cs-chip-opt"
           >
             清空
           </Button>
@@ -334,11 +338,7 @@ export function NovelStudio({ workId }: { workId?: string }) {
                   key={key}
                   type="button"
                   onClick={() => setOptions((o) => ({ ...o, style: key }))}
-                  className={`rounded-full border px-3 py-1 text-[11.5px] transition-colors ${
-                    options.style === key
-                      ? "border-accent bg-accent-soft text-accent"
-                      : "border-line text-ink-soft hover:border-accent"
-                  }`}
+                  className={`cs-chip-opt ${options.style === key ? "cs-chip-opt-on" : ""}`}
                 >
                   {NOVEL_STYLE_LABEL[key].split("（")[0]}
                 </button>
@@ -354,11 +354,7 @@ export function NovelStudio({ workId }: { workId?: string }) {
                   key={key}
                   type="button"
                   onClick={() => setOptions((o) => ({ ...o, audience: key }))}
-                  className={`rounded-full border px-3 py-1 text-[11.5px] transition-colors ${
-                    options.audience === key
-                      ? "border-accent bg-accent-soft text-accent"
-                      : "border-line text-ink-soft hover:border-accent"
-                  }`}
+                  className={`cs-chip-opt ${options.audience === key ? "cs-chip-opt-on" : ""}`}
                 >
                   {NOVEL_AUDIENCE_LABEL[key]}
                 </button>
@@ -410,7 +406,7 @@ export function NovelStudio({ workId }: { workId?: string }) {
           type="button"
           onClick={() => void run()}
           disabled={busy}
-          className="mt-4 min-h-[46px] w-full rounded-[10px] bg-ink py-3 text-[13.5px] font-medium text-paper transition-opacity hover:opacity-90 disabled:opacity-50"
+          className="cs-generate mt-4"
         >
           {busy ? "生成中…（可切走，完成后自动保存）" : `生成英文改编（${paragraphs} 段）`}
         </button>
@@ -445,8 +441,12 @@ export function NovelStudio({ workId }: { workId?: string }) {
                 <p className="mt-2 flex flex-wrap items-center gap-2 text-[11px] text-ink-mute">
                   {mode && (
                     <span
-                      className={`rounded-full px-2 py-0.5 ${
-                        mode === "offline" ? "tile-amber" : "tile-jade"
+                      className={`cs-mode-badge ${
+                        mode === "offline"
+                          ? "cs-mode-offline"
+                          : mode === "cloud"
+                            ? "cs-mode-cloud"
+                            : "cs-mode-server"
                       }`}
                     >
                       {MODE_LABEL[mode]}
@@ -455,6 +455,18 @@ export function NovelStudio({ workId }: { workId?: string }) {
                   <span>{output.paragraphs.length} 段</span>
                   <span>英文 {output.wordCount} 词</span>
                 </p>
+                {issues.length > 0 && (
+                  <div className="mt-2 rounded-[10px] border border-[var(--glow-amber)] bg-[var(--glow-gold-50)] px-3 py-2">
+                    <p className="text-[11px] text-[var(--glow-amber-deep)]">发布前待修：</p>
+                    <ul className="mt-1 space-y-0.5">
+                      {issues.map((issue) => (
+                        <li key={issue} className="text-[11px] leading-[1.65] text-[var(--glow-amber-deep)]">
+                          · {issue}
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                )}
               </div>
               <div className="flex flex-wrap gap-2">
                 <Button variant="bare" size="auto"

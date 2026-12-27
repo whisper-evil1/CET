@@ -35,18 +35,15 @@ function TabBar({
           key={key}
           type="button"
           onClick={() => onChange(key)}
-          className={`rounded-full px-3 py-1 text-[12px] transition-colors ${
-            active === key
-              ? "bg-ink text-paper"
-              : "border border-line text-ink-soft hover:border-accent hover:text-accent"
-          }`}
+          className={`cs-tab ${active === key ? "cs-tab-active" : ""}`}
         >
           {label}
         </button>
       ))}
       <Link
         href={createHref}
-        className="ml-auto rounded-full bg-accent px-3 py-1 text-[12px] text-white transition-opacity hover:opacity-85"
+        className="hub-entry-cta ml-auto"
+        style={{ padding: "6px 15px", fontSize: "11.5px" }}
       >
         开始创作 →
       </Link>
@@ -56,10 +53,8 @@ function TabBar({
 
 function StepRow({ n, title, hint }: { n: number; title: string; hint: string }) {
   return (
-    <li className="flex items-start gap-2.5">
-      <span className="mt-[1px] flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-accent-soft font-mono text-[10px] text-accent">
-        {n}
-      </span>
+    <li className="cs-step">
+      <span className="cs-step-num">{n}</span>
       <span className="min-w-0">
         <span className="block text-[12px] text-ink">{title}</span>
         <span className="mt-0.5 block text-[12px] leading-[1.7] text-ink-mute">{hint}</span>
@@ -140,15 +135,15 @@ export function CreationShowcase({
   const [videoTab, setVideoTab] = useState<Tab>("sample");
 
   return (
-    <section className="mt-8">
-      <div className="mb-3 flex flex-wrap items-baseline justify-between gap-2">
-        <h2 className="font-serif text-[20px] text-ink">{heading}</h2>
-        <span className="text-[12px] text-ink-mute">{note}</span>
+    <section className="mt-10">
+      <div className="cs-section-head">
+        <h2 data-orn="01 / SHOWCASE">{heading}</h2>
+        <span className="cs-section-note">{note}</span>
       </div>
 
       <div className="grid gap-3 md:grid-cols-2">
         {/* ================= 小说英译改编 ================= */}
-        <div className="card-soft flex flex-col p-5">
+        <div className="cs-showcase-card flex flex-col p-5" data-tone="novel">
           <div className="flex items-center gap-2">
             <span className="tile-rose flex h-9 w-9 items-center justify-center rounded-[9px] font-serif text-[16px]">
               译
@@ -167,11 +162,9 @@ export function CreationShowcase({
                 示例：鲁迅《故乡》开篇 · 文学化风格 · 段级对照
               </p>
               {NOVEL_PAIRS.map((pair, i) => (
-                <div key={i} className="rounded-[10px] border border-line-soft p-3">
-                  <p className="text-[12px] leading-[1.8] text-ink-soft">{pair.zh}</p>
-                  <div className="mt-2 border-t border-line-soft pt-2">
-                    <p className="font-serif text-[12px] leading-[1.85] text-ink">{pair.en}</p>
-                  </div>
+                <div key={i} className="cs-sample-pair">
+                  <p className="cs-sample-zh">{pair.zh}</p>
+                  <p className="cs-sample-en">{pair.en}</p>
                 </div>
               ))}
               <div className="rounded-[10px] bg-paper-deep p-3">
@@ -212,7 +205,7 @@ export function CreationShowcase({
         </div>
 
         {/* ================= 短视频出海 ================= */}
-        <div className="card-soft flex flex-col p-5">
+        <div className="cs-showcase-card flex flex-col p-5" data-tone="video">
           <div className="flex items-center gap-2">
             <span className="tile-sky flex h-9 w-9 items-center justify-center rounded-[9px] font-serif text-[16px]">
               影

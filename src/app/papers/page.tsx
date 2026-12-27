@@ -97,17 +97,27 @@ export default async function PapersPage({
   }
 
   return (
-    <div className="min-h-screen">
+    <div className="ds-skin min-h-screen">
       <SiteHeader active="papers" />
 
-      <main className="glass-scope glass-scope--paper mx-auto max-w-[1180px] px-4 pb-16 pt-6 sm:px-5">
-        <div className="mb-4">
-          <p className="text-[10px] tracking-[0.24em] text-accent uppercase">Papers</p>
-          <h1 className="mt-1.5 font-serif text-[28px] leading-tight text-ink">试卷库</h1>
-          <p className="mt-1.5 text-[12px] text-ink-mute">
-            2021 年 6 月至 2026 年 6 月，每场三套；按年份收在抽屉里，点开就摊平。
-          </p>
+      <header className="ds-hero">
+        <div className="ds-hero-inner mx-auto max-w-[1180px] px-5">
+          <div className="ds-rise">
+            <p className="ds-kicker">Papers</p>
+            <h1 className="ds-title">试卷库 · <em>真题档案柜</em></h1>
+            <p className="ds-sub">
+              2021 年 6 月至 2026 年 6 月，每场三套；按年份收在抽屉里，点开就摊平。
+            </p>
+          </div>
+          <div className="ds-hero-pills ds-rise">
+            <span className="ds-pill is-jade"><b>CET4</b>{cet4Count} 套</span>
+            <span className="ds-pill is-sky"><b>CET6</b>{cet6Count} 套</span>
+            <span className="ds-pill is-accent"><b>{papers.length}</b>套真题</span>
+          </div>
         </div>
+      </header>
+
+      <main className="mx-auto max-w-[1180px] px-5 pb-16 pt-6">
 
         <PaperLibrary
           papers={visiblePapers}
