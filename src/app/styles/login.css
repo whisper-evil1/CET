@@ -16,6 +16,15 @@
    ============================================================ */
 
 /* ---------- 左栏舞台 ---------- */
+/* 登录页整体禁止横向滚动：任何溢出元素（词环、光标点）都不会造成
+   浏览器焦点滚动，把左栏标语 / 说明挤出视口左缘。
+   先 hidden 兜底老内核；clip 不会把 overflow-y 逼成 auto，
+   不会在整屏布局里生出内滚动条（hidden 会）。 */
+.auth-page {
+  overflow-x: hidden;
+  overflow-x: clip;
+}
+
 .auth-stage {
   position: relative;
   overflow: hidden;

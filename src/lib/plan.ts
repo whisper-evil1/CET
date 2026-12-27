@@ -108,6 +108,46 @@ export function planOf(plan: string | null | undefined, expiresAt: Date | null |
   return PLANS[effectivePlanId(plan, expiresAt)];
 }
 
+/**
+ * 演示账号白名单：全部 AI 入口不限量。
+ * 比赛 / 演示场合高频点按不被配额拦截，页面上的额度面板显示「不限」。
+ */
+const DEMO_EMAILS = new Set(["demo@cet.local", "admin@cet.local", "alice@cet.local"]);
+
+const UNLIMITED_LIMITS: PlanLimits = {
+  ai_assistant: -1,
+  ai_chat: -1,
+  photo_solve: -1,
+  creation: -1,
+  word_image: -1,
+};
+
+export function isDemoEmail(email: string | null | undefined): boolean {
+  return !!email && DEMO_EMAILS.has(email.trim().toLowerCase());
+}
+
+/** 演示账号的档位：不限量，展示名「演示版」 */
+function demoPlan(): PlanDef {
+  return {
+    id: "free",
+    name: "演示版",
+    price: "演示不限量",
+    monthlyCny: 0,
+    limits: UNLIMITED_LIMITS,
+    perks: ["演示账号 · 全部 AI 入口不限量"],
+  };
+}
+
+/** 按用户解析档位：演示账号一律不限量，其余按订阅档位/有效期 */
+export function planForUser(user: {
+  plan?: string | null;
+  planExpiresAt?: Date | null;
+  email?: string | null;
+}): PlanDef {
+  if (isDemoEmail(user?.email)) return demoPlan();
+  return planOf(user?.plan, user?.planExpiresAt);
+}
+
 /** UTC+8 本地日 YYYY-MM-DD（与 LoginDay / SignIn 同口径） */
 export function localDay(d = new Date()): string {
   const t = new Date(d.getTime() + 8 * 3600_000);
@@ -127,9 +167,9 @@ export interface QuotaState {
 export async function peekQuota(userId: string, surface: QuotaSurface): Promise<QuotaState> {
   const user = await prisma.user.findUnique({
     where: { id: userId },
-    select: { plan: true, planExpiresAt: true },
+    select: { plan: true, planExpiresAt: true, email: true },
   });
-  const plan = planOf(user?.plan, user?.planExpiresAt);
+  const plan = planForUser(user ?? {});
   const limit = plan.limits[surface];
   const day = localDay();
   const row = await prisma.planUsage.findUnique({

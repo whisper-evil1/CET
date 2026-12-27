@@ -478,8 +478,15 @@ const WORDS = buildWords();
 /** 与 CSS 里 .wg-stage 的 left / top 保持一致（53% / 50%） */
 const STAGE_X_RATIO = 0.53;
 const STAGE_Y_RATIO = 0.5;
-/** 外圈约 118 秒转一圈：大环慢转，够大气也不抢注意力 */
-const RAD_PER_SEC = (Math.PI * 2) / 118;
+/** 外圈约 42 秒转一圈：此前 118 秒/圈慢到看不出在转，演示时像静帧；42s 一眼可感又不抢注意力 */
+const RAD_PER_SEC = (Math.PI * 2) / 42;
+/** reduce-motion 下不冻结而是降到 35% 转速：演示机常关系统动画，全冻结会像坏了 */
+const REDUCE_SPEED_SCALE = 0.35;
+/** 每个词的漂浮振幅（px）与角频率（rad/ms）：约 7s 一个来回，整条环有呼吸感 */
+const FLOAT_Y_PX = 5;
+const FLOAT_X_PX = 3;
+const FLOAT_Y_W = 0.0009;
+const FLOAT_X_W = 0.00065;
 /** 横向收窄系数：整条环横向压到 0.87，不铺满整屏但仍是大气的大环 */
 const X_STRETCH = 0.87;
 /** 相机距离（以整条银河半径 R 为单位）：近大远小；取 7 让近侧（底部）不被拉得太散，环更匀实 */
@@ -569,13 +576,15 @@ export function WordGalaxy() {
       lastProtectRead = performance.now();
     };
 
-    const place = () => {
+    const place = (nowMs: number) => {
       const stage = stageRef.current;
       if (!stage) return;
       const R = computeRadius();
       stage.style.setProperty("--wg-r", `${R}px`);
       const cx = window.innerWidth * STAGE_X_RATIO;
       const cy = window.innerHeight * STAGE_Y_RATIO;
+      // 漂浮相位：每个词错开，整条环像有呼吸，而不是整体平移
+      const t = nowMs;
 
       for (let i = 0; i < WORDS.length; i++) {
         const w = WORDS[i];
@@ -595,6 +604,10 @@ export function WordGalaxy() {
         // 每条词带按自己的斜放角度旋转
         const x = px * w.cosTilt - py * w.sinTilt;
         const y = px * w.sinTilt + py * w.cosTilt;
+
+        // 逐词漂浮（reduce-motion 下关闭）：叠加在轨道运动上，让环始终「活着」
+        const floatY = reduce ? 0 : Math.sin(t * FLOAT_Y_W + w.baseAngle * 2.7) * FLOAT_Y_PX;
+        const floatX = reduce ? 0 : Math.cos(t * FLOAT_X_W + w.baseAngle * 1.9) * FLOAT_X_PX;
 
         // 界面遮挡：词的四角落到玻璃卡 / 标语 / 说明等区域里就隐藏并让出指针
         const halfW = ((sizes[i]?.w ?? 0) / 2) * persp;
@@ -627,7 +640,7 @@ export function WordGalaxy() {
         }
 
         const front = (sinA + 1) / 2;
-        el.style.transform = `translate3d(calc(${x.toFixed(2)}px - 50%), calc(${y.toFixed(2)}px - 50%), 0) scale(${persp.toFixed(3)})`;
+        el.style.transform = `translate3d(calc(${(x + floatX).toFixed(2)}px - 50%), calc(${(y + floatY).toFixed(2)}px - 50%), 0) scale(${persp.toFixed(3)})`;
         el.style.opacity = masked ? "0" : isOn ? "1" : (0.36 + 0.58 * front).toFixed(3);
         el.style.pointerEvents = masked ? "none" : "auto";
         el.style.zIndex = isOn ? "99" : String(Math.round(front * 30));
@@ -638,23 +651,25 @@ export function WordGalaxy() {
       if (!last) last = now;
       const dt = Math.min((now - last) / 1000, 0.05);
       last = now;
-      if (!frozenRef.current && !reduce) {
-        angleRef.current += dt * RAD_PER_SEC;
+      if (!frozenRef.current) {
+        // reduce-motion 降速到 35% 而不是冻结：演示机常关掉系统动画，
+        // 全冻结会被当成「环坏了」；慢速漂移对前庭也友好。
+        angleRef.current += dt * RAD_PER_SEC * (reduce ? REDUCE_SPEED_SCALE : 1);
       }
       if (now - lastProtectRead > 180) {
         readProtected();
         lastProtectRead = now;
       }
-      place();
+      place(now);
       raf = window.requestAnimationFrame(tick);
     };
 
     refreshGeometry();
-    place();
+    place(performance.now());
     // 字体加载完后宽度会变，重新量一次词的盒子
     void document.fonts?.ready.then(() => {
       measure();
-      place();
+      place(performance.now());
     });
     window.addEventListener("resize", refreshGeometry);
     raf = window.requestAnimationFrame(tick);

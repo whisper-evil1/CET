@@ -4,7 +4,7 @@ import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { getAdminEmails } from "@/lib/admin";
 import { loadProfileInsights } from "@/lib/insights";
-import { peekQuota, planOf, surfaceLabel, PLANS, type QuotaSurface } from "@/lib/plan";
+import { peekQuota, planForUser, surfaceLabel, PLANS, type QuotaSurface } from "@/lib/plan";
 import { SiteHeader } from "@/components/site-header";
 import { LogoutButton } from "@/components/logout-button";
 import { AccountSecurity } from "@/components/account-security";
@@ -46,7 +46,7 @@ export default async function ProfilePage() {
    */
   if (isAdmin) redirect("/admin/account");
 
-  const plan = planOf(user?.plan, user?.planExpiresAt);
+  const plan = planForUser(user ?? {});
   // 与 PLANS 同源枚举：新增配额入口（如 word_image）自动进额度卡
   const SURFACES = Object.keys(PLANS.free.limits) as QuotaSurface[];
   const quotas = await Promise.all(SURFACES.map((s) => peekQuota(userId, s)));

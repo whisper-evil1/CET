@@ -29,7 +29,7 @@ export default async function LoginPage({
 
   return (
     <LoginLangProvider>
-      <main className="grid min-h-screen md:grid-cols-[1fr_minmax(420px,46%)]">
+      <main className="auth-page grid min-h-screen md:grid-cols-[1fr_minmax(420px,46%)]">
         {/* 全屏氛围层：星点闪烁铺满整屏（右栏透过玻璃卡看是柔化星斑），
             指针划过留流星拖尾，双击任意位置划过流星 */}
         <StarTrail />
@@ -38,13 +38,13 @@ export default async function LoginPage({
         <WordGalaxy />
 
         {/* 左侧：说清楚这个产品是什么，登录页也不浪费。 */}
-        <section className="auth-stage hidden border-r border-line p-12 md:flex">
+        <section className="auth-stage hidden border-r border-line p-12 md:flex min-w-0">
           <LoginHero />
         </section>
 
         {/* 右侧：暖色光晕上浮一张白色登录卡，表单与切换都收在里面；
             右上角是简体中文 / English (UK) 语言切换；演示账号链接由 LoginForm 压在卡片下方 */}
-        <section className="auth-right flex flex-col items-center justify-center px-4 py-8 sm:px-6">
+        <section className="auth-right flex flex-col items-center justify-center px-4 py-8 sm:px-6 min-w-0">
           <LoginLangSwitch />
           <Suspense fallback={null}>
             <LoginForm nextPath={next ?? "/"} initialMode={wantsCloudSession ? "otp" : "login"} />

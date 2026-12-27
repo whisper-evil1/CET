@@ -1,7 +1,7 @@
 import { prisma } from "@/lib/prisma";
 import { Errors, ok, withApi } from "@/lib/api-helpers";
 import { currentUserId } from "@/lib/auth";
-import { peekQuota, planOf, surfaceLabel, PLANS, type QuotaSurface } from "@/lib/plan";
+import { peekQuota, planForUser, surfaceLabel, PLANS, type QuotaSurface } from "@/lib/plan";
 
 /** 与 PLANS 同源枚举：新增配额入口（如 word_image）自动出现在额度面板 */
 const SURFACES = Object.keys(PLANS.free.limits) as QuotaSurface[];
@@ -16,9 +16,9 @@ export const GET = withApi(async () => {
 
   const user = await prisma.user.findUnique({
     where: { id: meId },
-    select: { plan: true, planExpiresAt: true },
+    select: { plan: true, planExpiresAt: true, email: true },
   });
-  const plan = planOf(user?.plan, user?.planExpiresAt);
+  const plan = planForUser(user ?? {});
 
   const states = await Promise.all(SURFACES.map((s) => peekQuota(meId, s)));
 
